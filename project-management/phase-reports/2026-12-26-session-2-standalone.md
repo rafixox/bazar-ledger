@@ -48,10 +48,10 @@
   preview/import failure with live data untouched, non-backup rejection,
   safety backup existence, legacy `.db` import, schema-v3 migration
   preserving data, accounting/edit/void reconciliation).
-- `npm run lint` — passed. `npm test` — **11 passed** (2 i18n, 9 controls:
+- `pnpm lint` — passed. `pnpm test` — **11 passed** (2 i18n, 9 controls:
   filtering, keyboard search-select, arrows/Escape, date math/Bangla
   format, date keyboard select, PageDown month nav, time parse/format,
-  time segment change, checkbox click/Space). `npm run build` — passed.
+  time segment change, checkbox click/Space). `pnpm build` — passed.
 - Grep proof: no `<select`, `type="date"|"time"|"checkbox"|"search"` in
   `src/`; no server URL/token/pending-sync text in UI/README/docs
   (DECISIONS/CHANGE_LOG history excepted).
@@ -63,7 +63,7 @@
 
 ## Installer verification (TASK-108)
 
-- Release workflow `workflow_dispatch` builds `npm run tauri build` on
+- Release workflow `workflow_dispatch` builds `pnpm tauri build` on
   ubuntu/macos(universal)/windows and uploads installer artifacts
   (`if-no-files-found: error`); tag pushes still draft a GitHub release.
 - Run 51914971464: Linux success, macOS success (artifacts

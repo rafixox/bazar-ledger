@@ -12,7 +12,7 @@ Key fixes: manual price beats price rules, merged parties cannot be
 reactivated or transacted, restore/import rollback safety with preview
 checksum, custom reason dialogs instead of native prompts, busy guards
 against double submits, stale-state and price-autofill fixes, schema v5
-indexes. Tests: cargo 49 passed, npm 36 passed, clippy/lint/typecheck/build
+indexes. Tests: cargo 49 passed, pnpm 36 passed, clippy/lint/typecheck/build
 pass, CI green.
 
 ## Repository
@@ -84,8 +84,8 @@ server/sync without a new owner decision.
 - `cargo test --workspace`: **16 passed** (7 domain, 9 infrastructure incl.
   backup round-trip, corrupt-import, safety-backup, legacy `.db`, schema-v3
   migration preserving data), 0 failed.
-- `npm run lint`, `npm test` (**11 passed**: 2 i18n + 9 custom-controls),
-  `npm run build`: passed.
+- `pnpm lint`, `pnpm test` (**11 passed**: 2 i18n + 9 custom-controls),
+  `pnpm build`: passed.
 - Grep proof: `src/` contains no `<select`, `type="date"`, `type="time"`,
   `type="checkbox"`, or `type="search"`.
 - CI green on `6857904` (after clippy fix `80ecc95`), `4925a48` (run
@@ -116,7 +116,7 @@ server/sync without a new owner decision.
 
 Schema v4 with party codes and duplicate prevention. Enrollment, merge,
 PDF reports, resizable panels, left drawer, hand-drawn logo and icons are
-in. Cargo 31 tests and npm 24 tests pass; CI green; release dispatch
+in. Cargo 31 tests and pnpm 24 tests pass; CI green; release dispatch
 51917961196 built unsigned installers on Linux, macOS, and Windows.
 Evidence in `phase-reports/2026-12-26-session-3.md`.
 

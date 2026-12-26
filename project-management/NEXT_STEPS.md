@@ -21,7 +21,7 @@ dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 ## Startup checklist
 
 - [ ] `git status --short --branch` and `git log --oneline -5`
-- [ ] `cargo test --workspace` and `npm run build`
+- [ ] `cargo test --workspace` and `pnpm build`
 - [ ] Check CI status on `rafixox/bazar-ledger`
 
 ## Next task

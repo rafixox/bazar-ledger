@@ -18,7 +18,7 @@ Regenerate the PNG and every platform icon (Tauri PNG sizes, Windows
 
 ```sh
 rsvg-convert -w 1024 -h 1024 docs/branding/logo-mark.svg -o docs/branding/logo-mark.png
-npm run tauri icon docs/branding/logo-mark.png
+pnpm tauri icon docs/branding/logo-mark.png
 rm -rf src-tauri/icons/android src-tauri/icons/ios
 cp docs/branding/logo-mark.svg public/favicon.svg
 ```

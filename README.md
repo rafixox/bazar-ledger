@@ -148,17 +148,18 @@ data-file location, and last backup under Reports.
 
 ## Development
 
-You need the latest stable Rust (rustup), Node.js 24, and the Tauri 2
-system libraries for your OS.
+You need the latest stable Rust (rustup), Node.js 24, pnpm 10.15.0
+(the pinned package manager for this project), and the Tauri 2 system
+libraries for your OS.
 
 ```sh
-npm install
-npm run build          # frontend typecheck + build
-npm test               # frontend component tests
+pnpm install
+pnpm build          # frontend typecheck + build
+pnpm test               # frontend component tests
 cargo test --workspace # Rust domain and database tests
 cargo clippy --workspace --all-targets -- -D warnings
-npm run tauri dev      # desktop app (needs Tauri system libraries)
-npm run tauri build    # installers for your OS
+pnpm tauri dev      # desktop app (needs Tauri system libraries)
+pnpm tauri build    # installers for your OS
 ```
 
 ### Layout of the code

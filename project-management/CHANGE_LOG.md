@@ -10,7 +10,7 @@
 Module-by-module report with bugs, fixes, and verification:
 `project-management/phase-reports/2026-12-26-qa-session.md`.
 Verification: cargo fmt/clippy `-D warnings` pass, cargo test 49 passed,
-npm lint/typecheck/test (36)/build pass, Tauri cargo check pass, CI green.
+pnpm lint/typecheck/test (36)/build pass, Tauri cargo check pass, CI green.
 
 ## 2026-12-26 - First full implementation session
 
@@ -42,7 +42,7 @@ Verification: `cargo test --workspace` 16 passed (7 domain, 7 infrastructure,
 local `cargo check --manifest-path src-tauri/Cargo.toml` passed after installing
 GUI libraries; CI runs through `86dd13b` all passed (rust, frontend,
 tauri-linux, postgres-sync). A local release binary build
-(`npm run tauri build -- --no-bundle`) was started but stopped after ~7 minutes
+(`pnpm tauri build -- --no-bundle`) was started but stopped after ~7 minutes
 under LTO before completion, so no local release binary is claimed; installer
 verification remains Phase 10 / TASK-108.
 
@@ -63,8 +63,8 @@ no native dropdown/date/time/checkbox/search components.
 - docs: standalone README/docs, refreshed screenshots, PM evidence
 
 Verification: `cargo fmt --check` passed; clippy `-D warnings` passed;
-`cargo test --workspace` 16 passed; `npm run lint` passed; `npm test` 11
-passed; `npm run build` passed; grep proof no native controls in `src/`.
+`cargo test --workspace` 16 passed; `pnpm lint` passed; `pnpm test` 11
+passed; `pnpm build` passed; grep proof no native controls in `src/`.
 CI green runs 51914336544, 51914683071, 51914953822, 51914969455,
 51915923224. Installer evidence in
 `phase-reports/2026-12-26-session-2-standalone.md`.
@@ -80,7 +80,7 @@ CI green runs 51914336544, 51914683071, 51914953822, 51914969455,
 - `2109c20` docs: refreshed screenshots and counter save bar fix
 - `3ab586e` feat: left drawer navigation and settings
 
-Verification: cargo fmt/clippy/test (31 passed), npm lint/typecheck/test
+Verification: cargo fmt/clippy/test (31 passed), pnpm lint/typecheck/test
 (24 passed)/build, CI green on pushed commits, release dispatch
 51917961196 success on Linux/macOS/Windows unsigned. Screenshots from the
 real Tauri app under Xvfb with fictional data; temporary initial-state
@@ -93,7 +93,7 @@ patch reverted and verified absent from the tree. Details in
   TASK-411). Tokens `--radius-sm: 2px` and `--radius: 4px` used for every
   border-radius; status dot no longer a circle; in-app logo mark corner
   at most 4px at display size; guard test `src/app/styles.test.ts` fails
-  on any radius above 4px or percentage radius. npm test 26 passed at
+  on any radius above 4px or percentage radius. pnpm test 26 passed at
   that stage.
 - Party profiles (TASK-412): farmer profile (overview, selling history,
   payments to farmer, ledger, items sold, details) and wholesaler
@@ -106,7 +106,7 @@ patch reverted and verified absent from the tree. Details in
   reports. Back returns to the origin view.
 
 Verification: cargo fmt --check, clippy -D warnings, cargo test
---workspace 32 passed, src-tauri cargo check, npm lint/typecheck/test
+--workspace 32 passed, src-tauri cargo check, pnpm lint/typecheck/test
 (28 passed)/build, grep proof for native controls, em dashes, and
 tokenized radius. Screenshots refreshed from the real Tauri app under
 Xvfb with fictional data: counter-light (4px radius), farmer-profile,

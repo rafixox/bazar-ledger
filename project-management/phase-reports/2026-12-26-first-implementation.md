@@ -14,7 +14,7 @@ CI (Rust, frontend, Tauri Linux, PostgreSQL smoke) and release workflow.
 - Commits: c9d9d5f, aa2882e, 5e324e3, acda020, a698e28, eaf785d, c060995, bdf462f (all pushed; repo later made public after secret scan).
 - `cargo test --workspace`: 14 passed, 0 failed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
-- `npm run build` / `npm test` (2 passed) / `npm run lint`: passed.
+- `pnpm build` / `pnpm test` (2 passed) / `pnpm lint`: passed.
 - rustc 1.101.0 (latest stable), Node v24.22.1.
 
 ## Not verified / known gaps

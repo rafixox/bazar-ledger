@@ -160,7 +160,7 @@ For each substantial task, add or link a detail section:
 - Rust: `rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0`.
 - `cargo test --workspace`: 14 tests passed (7 domain, 5 infrastructure, 2 server), 0 failed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
-- `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
+- `pnpm build`, `pnpm test` (2 passed), `pnpm lint`: passed.
 - CI run 51912125785: rust, frontend, tauri-linux, and postgres-sync (live PostgreSQL) jobs all passed.
 - Remaining known gaps: PRD.md missing (BLK-009), automatic backup (TASK-802), remote sync events are recorded/conflict-checked locally but not yet materialized into local business tables (BLK-011), PostgreSQL live check only in CI, macOS/Windows installers unverified.
 
@@ -174,7 +174,7 @@ For each substantial task, add or link a detail section:
 - `024f3ee` ci: verify desktop installers on manual release runs (CI 51914969455 success).
 - `9b39d4c` fix: add Windows and macOS app icons for installers (CI 51915923224 success; also carried the staged `docs/API_SPECIFICATION.md` deletion from the standalone docs sweep).
 - `11f1fbe` fix: wrap long diagnostics values inside the panel.
-- Tests: `cargo test --workspace` 16 passed; clippy `-D warnings` passed; `npm run lint`/`npm test` (11)/`npm run build` passed; grep proof no native controls in `src/`.
+- Tests: `cargo test --workspace` 16 passed; clippy `-D warnings` passed; `pnpm lint`/`pnpm test` (11)/`pnpm build` passed; grep proof no native controls in `src/`.
 - Installers: release dispatch 51914971464 built Linux + macOS, Windows failed on missing `icon.ico` (fixed `9b39d4c`); re-dispatch 51915926982 all three jobs success with artifacts (TASK-108/1001/1002/1003 DONE, unsigned).
 - Screenshots refreshed from the real Tauri app under Xvfb (fictional data; temporary demo patch reverted, never committed).
 
@@ -188,11 +188,11 @@ For each substantial task, add or link a detail section:
 - `a815e05` feat: hand-drawn logo, icon set, and plain human copy (CI 51918413515 success).
 - `2109c20` docs: refreshed screenshots and counter save bar fix.
 - `3ab586e` feat: left drawer navigation and settings.
-- Tests at session end: cargo workspace 31 passed, clippy `-D warnings` passed, npm lint/typecheck/build passed, npm test 24 passed. Layout visually checked at 1366x768 and 1920x1080 with fictional data.
+- Tests at session end: cargo workspace 31 passed, clippy `-D warnings` passed, pnpm lint/typecheck/build passed, pnpm test 24 passed. Layout visually checked at 1366x768 and 1920x1080 with fictional data.
 
 ## QA session (2026-12-26)
 
-- [x] TASK-1201 `DONE` - Full module-by-module QA: domain, application, SQLite/backup, PDF/CSV, Tauri commands, shell, counter/live ledger, master data/enrollment/profiles, payments/reports, custom controls, state/races, end-to-end interlinks. Baseline at `d949060`: cargo 32 tests passed, npm 28 tests passed, tree clean, CI green. Findings so far include manual price override ignored when a price rule exists, sale note/payment reference erased on edit, merged party reactivation, native window.prompt in edit/void flows, double-submit gaps on payments, and restore failure leaving the database closed. Fixes land in feature commits with regression tests; full report in `project-management/phase-reports/2026-12-26-qa-session.md`. Done: commits `e5ccd74`, `3ea07d0`, `b7b2dbf`; cargo 49 tests, npm 36 tests, CI green.
+- [x] TASK-1201 `DONE` - Full module-by-module QA: domain, application, SQLite/backup, PDF/CSV, Tauri commands, shell, counter/live ledger, master data/enrollment/profiles, payments/reports, custom controls, state/races, end-to-end interlinks. Baseline at `d949060`: cargo 32 tests passed, pnpm 28 tests passed, tree clean, CI green. Findings so far include manual price override ignored when a price rule exists, sale note/payment reference erased on edit, merged party reactivation, native window.prompt in edit/void flows, double-submit gaps on payments, and restore failure leaving the database closed. Fixes land in feature commits with regression tests; full report in `project-management/phase-reports/2026-12-26-qa-session.md`. Done: commits `e5ccd74`, `3ea07d0`, `b7b2dbf`; cargo 49 tests, pnpm 36 tests, CI green.
 
 ## Compact ledger and responsive (2026-12-26)
 

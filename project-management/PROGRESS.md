@@ -6,7 +6,7 @@ Timezone: Asia/Dhaka
 ## Overall status
 
 - Current phase: standalone local app complete for MVP scope; Phase 10 release readiness
-- Current task: BLK-009 PRD reconciliation (waiting on owner); full QA session done (TASK-1201), report in phase-reports/2026-12-26-qa-session.md; cargo 49 tests, npm 36 tests
+- Current task: BLK-009 PRD reconciliation (waiting on owner); full QA session done (TASK-1201), report in phase-reports/2026-12-26-qa-session.md; cargo 49 tests, pnpm 36 tests
 - Overall status: `IN_PROGRESS`
 - Repository: public `rafixox/bazar-ledger`, branch `main`
 - Product shape: **standalone, no server** (DEC-007). Backup-file portability.
@@ -40,7 +40,7 @@ Timezone: Asia/Dhaka
   discarded uncommitted per DEC-007; it is not product scope.
 - `cargo fmt --all --check`, clippy `-D warnings`: passed.
 - `cargo test --workspace`: 16 passed (7 domain, 9 infrastructure).
-- `npm run lint`, `npm test` (11 passed), `npm run build`: passed.
+- `pnpm lint`, `pnpm test` (11 passed), `pnpm build`: passed.
 - Grep: no native controls in `src/`; no server URL/token/pending-sync UI.
 - CI green: runs 51914336544, 51914683071, 51914953822, 51914969455, 51915923224.
 - Release dispatch 51914971464: Linux + macOS built, Windows failed
@@ -59,7 +59,7 @@ Timezone: Asia/Dhaka
   prevention and merge (schema v4), PDF reports, signing-ready release
   workflow, resizable panels, hand-drawn logo/icons/plain copy, left
   drawer. Commits `eb79b63`..`3ab586e`, all pushed.
-- Cargo 31 tests, npm 24 tests, clippy/lint/typecheck/build passed.
+- Cargo 31 tests, pnpm 24 tests, clippy/lint/typecheck/build passed.
   Release dispatch 51917961196 success on all three platforms unsigned.
 - Details: `phase-reports/2026-12-26-session-3.md`.
 
@@ -70,7 +70,7 @@ Timezone: Asia/Dhaka
 - TASK-412 DONE: farmer and wholesaler profile pages, all sections with
   empty states, Rust `party_profile` totals (voided excluded), date
   range, search, load more, in-place actions, name-click entry points.
-- Cargo 32 tests, npm 28 tests, fmt/clippy/lint/typecheck/build passed.
+- Cargo 32 tests, pnpm 28 tests, fmt/clippy/lint/typecheck/build passed.
   Screenshots: counter-light, farmer-profile, wholesaler-profile,
   farmer-profile-empty (fictional data, real Tauri app under Xvfb).
 
@@ -97,7 +97,10 @@ Timezone: Asia/Dhaka
   Responsive checked with real Tauri screenshots at 900x600, 1366x768
   light and dark, and 1920x1080 (fictional data, temp home). Minimum
   window lowered to 760x520. Commits `23392da`, `6689ef2` plus
-  screenshot and responsive fix commit. Tests: cargo 50 passed, npm 39
+  screenshot and responsive fix commit. Tests: cargo 50 passed, pnpm 39
   passed, clippy, fmt, lint, typecheck, build passed.
 - TASK-417 IN_PROGRESS: custom theme feature requested by owner. Old UI
   remains the default; custom color is a user option in drawer settings.
+- DEC-012: frontend package manager is pnpm 10.15.0, pinned in
+  package.json with pnpm-lock.yaml. CI, release workflow, Tauri
+  commands, README, and docs use pnpm only.

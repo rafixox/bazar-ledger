@@ -3,7 +3,7 @@
 Owner request, verbatim: "pls test all module, one mhy one, check onter lonks,
 adta flow, states, and imporvemts if any, imporve cod"
 
-Method: baseline verified at `d949060` (cargo 32 tests, npm 28 tests, CI green),
+Method: baseline verified at `d949060` (cargo 32 tests, pnpm 28 tests, CI green),
 then three parallel read-only audits (Rust backend, frontend, interlinks/data
 flow) plus direct code reading of every module. Every confirmed bug was fixed
 with a regression test. Fixes landed in feature commits on `main`:
@@ -257,10 +257,10 @@ sections, controls, i18n, and styles.
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: 49 passed (was 32)
 - `cargo check` in `src-tauri`: pass
-- `npm run lint`: pass
-- `npm run typecheck`: pass
-- `npm test`: 36 passed (was 28)
-- `npm run build`: pass
+- `pnpm lint`: pass
+- `pnpm typecheck`: pass
+- `pnpm test`: 36 passed (was 28)
+- `pnpm build`: pass
 - CI: green on the frontend batch commit; the intermediate backup commit
   failed the Tauri check because the command layer had not been updated yet,
   which the next commit fixed

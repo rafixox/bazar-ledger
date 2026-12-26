@@ -129,3 +129,11 @@ chips, and the status mark is 2px instead of a circle. A guard test
 (`src/app/styles.test.ts`) fails on any larger or percentage radius.
 Sharp corners suit a paper ledger and keep the app from looking like a
 soft rounded template.
+
+## DEC-012 - pnpm is the frontend package manager (2026-12-26)
+
+Owner rule: use pnpm, never npm, for this project. `package.json` pins
+`packageManager: pnpm@10.15.0`, dependencies are locked in
+`pnpm-lock.yaml`, and CI, the release workflow, Tauri before-dev and
+before-build commands, README, and docs all use pnpm. Install with
+`pnpm install --frozen-lockfile`.
