@@ -74,6 +74,8 @@ const en = {
   edit: "Edit",
   editReason: "Reason for edit",
   cancelEdit: "Cancel edit",
+  paidToFarmer: "Paid to farmer",
+  receivedFromWholesaler: "Received from wholesaler",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -152,6 +154,8 @@ const bn: Record<MessageKey, string> = {
   edit: "সম্পাদনা",
   editReason: "সম্পাদনার কারণ",
   cancelEdit: "সম্পাদনা বাতিল",
+  paidToFarmer: "কৃষককে পরিশোধ",
+  receivedFromWholesaler: "পাইকারের কাছ থেকে প্রাপ্তি",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {

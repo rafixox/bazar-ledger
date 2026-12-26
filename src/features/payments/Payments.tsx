@@ -110,7 +110,7 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
             <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
               <span>
                 <strong>{payment.party_name}</strong>
-                <br /><small>{payment.business_date} · {payment.direction === "paid_to_farmer" ? t.paid : t.received} · {payment.method} · {payment.status === "voided" ? t.voided : t.posted}</small>
+                <br /><small>{payment.business_date} · {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler} · {payment.method} · {payment.status === "voided" ? t.voided : t.posted}</small>
               </span>
               <span>
                 <strong>{formatMoney(payment.amount)}</strong>
