@@ -20,7 +20,8 @@ import { DatePicker } from "../../shared/ui/DatePicker";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
-import { ChevronLeftIcon, FileTextIcon, LeafIcon, StoreIcon } from "../../shared/ui/icons";
+import { EmptyState, SectionHeader } from "../../shared/ui/Section";
+import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, FileTextIcon, LeafIcon, StoreIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -185,7 +186,7 @@ export function PartyProfile({
           </button>
           <button
             type="button"
-            className="ghost"
+            className="primary"
             onClick={() => setPanel(panel === "payment" ? "none" : "payment")}
           >
             {farmer ? t.recordPaymentFor : t.recordReceiptFor}
@@ -378,7 +379,7 @@ export function PartyProfile({
 
       <div className="grid two profile-grid">
         <section className="panel" aria-label={t.overview}>
-          <h2>{t.overview}</h2>
+          <SectionHeader icon={<ChartIcon size={18} />} title={t.overview} />
           <dl className="stats">
             <div>
               <dt>{farmer ? t.totalSold : t.totalBought}</dt>
@@ -431,9 +432,9 @@ export function PartyProfile({
         </section>
 
         <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
-          <h2>{farmer ? t.sellingHistory : t.buyingHistory}</h2>
+          <SectionHeader icon={<BookIcon size={18} />} title={farmer ? t.sellingHistory : t.buyingHistory} />
           {profile.sales.length === 0 ? (
-            <p className="empty">{farmer ? t.noSellingYet : t.noBuyingYet}</p>
+            <EmptyState icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
           ) : (
             <ul className="rows compact-rows">
               {profile.sales.map((sale) => (
@@ -466,9 +467,9 @@ export function PartyProfile({
         </section>
 
         <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
-          <h2>{farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}</h2>
+          <SectionHeader icon={<WalletIcon size={18} />} title={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler} />
           {profile.payments.length === 0 ? (
-            <p className="empty">{farmer ? t.noPaymentsYet : t.noReceiptsYet}</p>
+            <EmptyState icon={<WalletIcon size={18} />} text={farmer ? t.noPaymentsYet : t.noReceiptsYet} actionLabel={farmer ? t.recordPaymentFor : t.recordReceiptFor} onAction={() => setPanel("payment")} />
           ) : (
             <ul className="rows compact-rows">
               {profile.payments.map((payment) => (
@@ -488,9 +489,9 @@ export function PartyProfile({
         </section>
 
         <section className="panel" aria-label={t.ledger}>
-          <h2>{t.ledger}</h2>
+          <SectionHeader icon={<BookIcon size={18} />} title={t.ledger} />
           {profile.ledger.length === 0 ? (
-            <p className="empty">{t.noLedgerYet}</p>
+            <EmptyState icon={<BookIcon size={18} />} text={t.noLedgerYet} actionLabel={t.addOpeningBalance} onAction={() => setPanel("opening")} />
           ) : (
             <ul className="rows compact-rows">
               {profile.ledger.map((entry) => (
@@ -515,9 +516,9 @@ export function PartyProfile({
         </section>
 
         <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
-          <h2>{farmer ? t.itemsSold : t.itemsBought}</h2>
+          <SectionHeader icon={<BoxIcon size={18} />} title={farmer ? t.itemsSold : t.itemsBought} />
           {profile.item_summary.length === 0 ? (
-            <p className="empty">{t.noItemsYet}</p>
+            <EmptyState icon={<BoxIcon size={18} />} text={t.noItemsYet} />
           ) : (
             <ul className="rows compact-rows">
               {profile.item_summary.map((row) => (
@@ -537,9 +538,9 @@ export function PartyProfile({
 
         {!farmer && (
           <section className="panel" aria-label={t.priceRules}>
-            <h2>{t.priceRules}</h2>
+            <SectionHeader icon={<TagIcon size={18} />} title={t.priceRules} />
             {profile.price_rules.length === 0 ? (
-              <p className="empty">{t.noPriceRulesYet}</p>
+              <EmptyState icon={<TagIcon size={18} />} text={t.noPriceRulesYet} />
             ) : (
               <ul className="rows compact-rows">
                 {profile.price_rules.map((rule) => (

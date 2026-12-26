@@ -14,8 +14,9 @@ import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
-import { LeafIcon, PencilIcon, PowerIcon, StoreIcon, TrashIcon } from "../../shared/ui/icons";
+import { BoxIcon, LeafIcon, PencilIcon, PowerIcon, StoreIcon, TagIcon, TrashIcon, UsersIcon } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
+import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -109,7 +110,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
 
   return (
     <div className="grid">
-      <section className="panel">
+      <section className="panel" aria-label={t.people}>
+        <SectionHeader icon={<UsersIcon size={18} />} title={t.people} description={t.peopleHelp} />
         <div className="enroll-tabs" role="tablist" aria-label={`${t.enrollFarmer} / ${t.enrollWholesaler}`}>
           <button
             type="button"
@@ -165,8 +167,9 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </li>
           ))}
         </ul>
+        {parties.length === 0 && <EmptyState icon={<UsersIcon size={18} />} text={search ? t.noMatchingSales : t.noPartiesYet} actionLabel={search ? t.clearSearch : undefined} onAction={search ? () => { setSearch(""); setPartyPage(0); } : undefined} />}
         <Pagination t={t} total={partyTotal} page={partyPage} pageSize={partyPageSize} onPage={setPartyPage} onPageSize={(size) => { setPartyPageSize(size); setPartyPage(0); }} />
-        <h3>{t.mergeParties}</h3>
+        <h3>{t.mergeParties}</h3><p className="hint">{t.mergeHelp}</p>
         <SearchableSelect
           label={t.mergeInto}
           value={mergePrimary}
@@ -238,8 +241,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
         </button>
       </section>
 
-      <section className="panel">
-        <h2>{t.addItem} / {t.addUnit}</h2>
+      <section className="panel" aria-label={t.itemsUnits}>
+        <SectionHeader icon={<BoxIcon size={18} />} title={t.itemsUnits} description={t.itemsUnitsHelp} />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -292,6 +295,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </li>
           ))}
         </ul>
+        {visibleItems.length === 0 && <EmptyState icon={<BoxIcon size={18} />} text={t.noItemsMasterYet} />}
         <Pagination t={t} total={allItems.length} page={itemPage} pageSize={listPageSize} onPage={setItemPage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
         <form
           onSubmit={(event) => {
@@ -350,11 +354,12 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </li>
           ))}
         </ul>
+        {visibleUnits.length === 0 && <EmptyState icon={<BoxIcon size={18} />} text={t.noUnitsYet} />}
         <Pagination t={t} total={allUnits.length} page={unitPage} pageSize={listPageSize} onPage={setUnitPage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
       </section>
 
-      <section className="panel">
-        <h2>{t.priceRules}</h2>
+      <section className="panel" aria-label={t.priceRules}>
+        <SectionHeader icon={<TagIcon size={18} />} title={t.priceRules} description={t.priceRulesHelp} />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -425,6 +430,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </li>
           ))}
         </ul>
+        {visibleRules.length === 0 && <EmptyState icon={<TagIcon size={18} />} text={t.noPriceRulesMasterYet} />}
         <Pagination t={t} total={priceRules.length} page={rulePage} pageSize={listPageSize} onPage={setRulePage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
       </section>
     </div>

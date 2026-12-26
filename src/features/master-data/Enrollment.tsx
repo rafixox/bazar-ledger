@@ -116,7 +116,7 @@ export function Enrollment({ t, kind, date, onEnrolled, notify, autoFocus }: Pro
         {party.active ? (
           <button
             type="button"
-            className="ghost compact-action"
+            className="primary compact-action"
             onClick={() => {
               setName("");
               setPhone("");
@@ -188,6 +188,7 @@ export function Enrollment({ t, kind, date, onEnrolled, notify, autoFocus }: Pro
           value={openingBalance}
           onChange={(event) => setOpeningBalance(event.target.value)}
         />
+        <small className="field-help">{t.openingBalanceHelp}</small>
       </label>
       {checkFailed && (
         <div className="duplicate-warning" role="alert">
