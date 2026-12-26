@@ -136,16 +136,6 @@ The logo is a hand-drawn vector: a balance scale over an open ledger
 book, the two things on a bazar counter. Source files and icon
 regeneration steps are in `docs/branding/`.
 
-The look comes from a market khata: khata paper surfaces, a bottle
-green drawer, turmeric and marigold, brick, and jute ruling lines.
-Farmer payable is paddy green and wholesaler receivable is brick
-everywhere, so the two sides read at a glance. Type is Hind Siliguri
-for the interface in Bangla and English, Fraunces and Noto Serif
-Bengali for headings, and IBM Plex Mono figures for money. Fonts are
-bundled in the app under the SIL Open Font License, nothing loads from
-the network. Palette, roles, and contrast evidence are in
-`docs/BRAND.md`.
-
 ## Status
 
 The original documentation pack did not include `PRD.md`. That is

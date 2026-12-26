@@ -611,6 +611,3 @@ tr.voided, li.voided { color: var(--voided); }
 .empty { color: var(--muted); }
 .party-link { color: var(--accent); }
 .enroll-tabs .nav.active { background: var(--selected); color: var(--selected-text); }
-.drawer .nav { background: transparent; }
-.drawer .brand h1 { font-size: 17.5px; white-space: nowrap; }
-input, .picker-input { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }

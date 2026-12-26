@@ -70,7 +70,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-409 `DONE` - Keyboard workflow and duplicate-submit prevention (Alt+1..4, picker keyboard, guard; `dbc7daf`).
 - [x] TASK-410 `DONE` - Transaction workflow tests.
 - [x] TASK-411 `DONE` - Maximum 4px corner radius across the UI (DEC-011, radius tokens + guard test).
-- [x] TASK-413 `DONE` - Khata brand identity: professional color system and typography as a brand trait (DEC-012, docs/BRAND.md), bundled OFL fonts, logo and icons recolored, PDF accent, contrast evidence, refreshed screenshots. Done: commits `677b7d5` plus screenshot refresh; cargo 49 tests, npm 39 tests, contrast AA recorded in docs/BRAND.md.
+- [ ] TASK-413 `IN_PROGRESS` - Khata brand identity: professional color system and typography as a brand trait (DEC-012, docs/BRAND.md), bundled OFL fonts, logo and icons recolored, PDF accent, contrast evidence, refreshed screenshots.
 - [x] TASK-412 `DONE` - Farmer and wholesaler profile pages: overview, selling/buying history, payments/receipts, ledger, item summary, wholesaler price rules, details, empty states, in-place actions, entry from master data, live ledger, payments, and reports.
 
 ## Phase 05 - Accounting and party ledgers
