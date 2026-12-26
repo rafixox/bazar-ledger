@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use bazar_application::{
     CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput, SetPriceRule, Store,
 };

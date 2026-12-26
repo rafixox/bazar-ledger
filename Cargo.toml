@@ -13,7 +13,6 @@ exclude = ["src-tauri"]
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"
-authors = ["Sebastian"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

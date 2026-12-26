@@ -263,6 +263,7 @@ impl SqliteStore {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn enqueue(
         tx: &Transaction<'_>,
         market_id: Uuid,

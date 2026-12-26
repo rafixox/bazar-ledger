@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use bazar_domain::{
     balance, opening_balance_entry, payment_entry, resolve_price, reverse_entry, sale_entries,
     Money, PartyKind, Payment, PaymentDirection, PriceRule, PriceSource, Quantity, Sale, SaleLine,

@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use bazar_contracts::{PullResponse, PushRequest, PushResponse, SyncEvent};
