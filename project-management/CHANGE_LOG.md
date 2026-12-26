@@ -1,5 +1,17 @@
 # Change Log
 
+## 2026-12-26 - Full QA session
+
+- `a777200` docs: start full QA session task tracking
+- `e5ccd74` fix: manual price wins, merged and inactive guards, real date validation
+- `3ea07d0` fix: restore rollback safety, live-file guards, schema v5 indexes
+- `b7b2dbf` fix: custom reason dialogs, busy guards, stale state and price autofill
+
+Module-by-module report with bugs, fixes, and verification:
+`project-management/phase-reports/2026-12-26-qa-session.md`.
+Verification: cargo fmt/clippy `-D warnings` pass, cargo test 49 passed,
+npm lint/typecheck/test (36)/build pass, Tauri cargo check pass, CI green.
+
 ## 2026-12-26 - First full implementation session
 
 All commits pushed to `rafixox/bazar-ledger` on `main`, feature by feature (repo created private, made public 2026-12-26 at owner's request after a secret scan found no sensitive filenames or high-confidence secret patterns):

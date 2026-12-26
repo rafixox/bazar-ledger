@@ -1,6 +1,19 @@
 # Current Project State
 
-Last updated: 2026-12-26 (radius rule + party profiles)
+Last updated: 2026-12-26 (full QA session)
+
+## QA session (2026-12-26)
+
+Full module-by-module QA done: domain, application, SQLite/backup, PDF/CSV,
+Tauri commands, shell, counter/live ledger, master data/enrollment/profiles,
+payments/reports, custom controls, state/races, end-to-end interlinks.
+Report: `project-management/phase-reports/2026-12-26-qa-session.md`.
+Key fixes: manual price beats price rules, merged parties cannot be
+reactivated or transacted, restore/import rollback safety with preview
+checksum, custom reason dialogs instead of native prompts, busy guards
+against double submits, stale-state and price-autofill fixes, schema v5
+indexes. Tests: cargo 49 passed, npm 36 passed, clippy/lint/typecheck/build
+pass, CI green.
 
 ## Repository
 

@@ -1,12 +1,12 @@
 # Project Progress
 
-Last updated: 2026-12-26 (session 2)
+Last updated: 2026-12-26 (full QA session)
 Timezone: Asia/Dhaka
 
 ## Overall status
 
 - Current phase: standalone local app complete for MVP scope; Phase 10 release readiness
-- Current task: BLK-009 PRD reconciliation (waiting on owner); TASK-1005 next
+- Current task: BLK-009 PRD reconciliation (waiting on owner); full QA session done (TASK-1201), report in phase-reports/2026-12-26-qa-session.md; cargo 49 tests, npm 36 tests
 - Overall status: `IN_PROGRESS`
 - Repository: public `rafixox/bazar-ledger`, branch `main`
 - Product shape: **standalone, no server** (DEC-007). Backup-file portability.
