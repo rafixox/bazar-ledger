@@ -1,4 +1,4 @@
-use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, SCHEMA_VERSION};
+use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, SCHEMA_VERSION};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
     LedgerEntryView, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule,
@@ -118,6 +118,9 @@ impl SqliteStore {
                 Self::apply_migration_v4(&tx)?;
                 Self::backfill_party_identity(&tx)?;
             }
+            if current < 5 {
+                tx.execute_batch(MIGRATION_V5).map_err(storage)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
@@ -159,7 +162,6 @@ impl SqliteStore {
             "CREATE INDEX IF NOT EXISTS idx_parties_normalized ON parties(kind, normalized_name, normalized_phone);",
         )
         .map_err(storage)?;
-        let _ = MIGRATION_V4;
         Ok(())
     }
 
@@ -276,15 +278,42 @@ impl SqliteStore {
     }
 
     fn seed(conn: &mut Connection) -> Result<(Uuid, Uuid), AppError> {
-        let existing: Option<(String, String)> = conn
+        let preferred_device: Option<String> = conn
             .query_row(
-                "SELECT m.id, d.id FROM markets m JOIN devices d ON d.market_id=m.id LIMIT 1",
+                "SELECT value FROM app_settings WHERE key='device_id'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| row.get(0),
             )
             .optional()
             .map_err(storage)?;
+        let existing: Option<(String, String)> = match &preferred_device {
+            Some(device_id) => conn
+                .query_row(
+                    "SELECT m.id, d.id FROM markets m JOIN devices d ON d.market_id=m.id WHERE d.id=?1 LIMIT 1",
+                    params![device_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
+                .map_err(storage)?,
+            None => None,
+        };
+        let existing = match existing {
+            Some(existing) => Some(existing),
+            None => conn
+                .query_row(
+                    "SELECT m.id, d.id FROM markets m JOIN devices d ON d.market_id=m.id LIMIT 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
+                .map_err(storage)?,
+        };
         if let Some((market, device)) = existing {
+            conn.execute(
+                "INSERT INTO app_settings(key,value) VALUES('device_id',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                params![device],
+            )
+            .map_err(storage)?;
             return Ok((parse_uuid(&market)?, parse_uuid(&device)?));
         }
         let market_id = Uuid::new_v4();

@@ -17,7 +17,33 @@ fn pdf_text(value: &str) -> String {
             _ => text.push('?'),
         }
     }
-    text.chars().take(MAX_LINE_CHARS).collect()
+    text
+}
+
+fn wrap_line(value: &str) -> Vec<String> {
+    let mut wrapped = Vec::new();
+    let mut current = String::new();
+    for word in value.split_whitespace() {
+        if current.is_empty() {
+            current = word.to_string();
+        } else if current.chars().count() + 1 + word.chars().count() <= MAX_LINE_CHARS {
+            current.push(' ');
+            current.push_str(word);
+        } else {
+            wrapped.push(current);
+            current = word.to_string();
+        }
+        while current.chars().count() > MAX_LINE_CHARS {
+            let head: String = current.chars().take(MAX_LINE_CHARS).collect();
+            let tail: String = current.chars().skip(MAX_LINE_CHARS).collect();
+            wrapped.push(head);
+            current = tail;
+        }
+    }
+    if !current.is_empty() || wrapped.is_empty() {
+        wrapped.push(current);
+    }
+    wrapped
 }
 
 fn has_non_latin(value: &str) -> bool {
@@ -25,10 +51,11 @@ fn has_non_latin(value: &str) -> bool {
 }
 
 fn render_pdf(title: &str, lines: &[String]) -> Vec<u8> {
-    let pages: Vec<&[String]> = if lines.is_empty() {
+    let wrapped: Vec<String> = lines.iter().flat_map(|line| wrap_line(line)).collect();
+    let pages: Vec<&[String]> = if wrapped.is_empty() {
         vec![&[]]
     } else {
-        lines.chunks(LINES_PER_PAGE).collect()
+        wrapped.chunks(LINES_PER_PAGE).collect()
     };
     let page_count = pages.len();
     let font_id = 3 + page_count * 2;
@@ -161,9 +188,16 @@ pub fn daily_summary_pdf(
             row.item_name, row.quantity, row.unit_name, row.sale_count, row.total
         ));
     }
-    if sales
+    if sales.iter().any(|sale| {
+        has_non_latin(&sale.farmer_name)
+            || has_non_latin(&sale.wholesaler_name)
+            || sale.lines.iter().any(|line| has_non_latin(&line.item_name))
+    }) || payments
         .iter()
-        .any(|sale| has_non_latin(&sale.farmer_name) || has_non_latin(&sale.wholesaler_name))
+        .any(|payment| has_non_latin(&payment.party_name))
+        || activity
+            .iter()
+            .any(|row| has_non_latin(&row.item_name) || has_non_latin(&row.unit_name))
     {
         lines.push(String::new());
         lines.push("Note: PDF uses a Latin font; non-Latin names appear as ? here.".to_string());
@@ -206,7 +240,10 @@ pub fn party_ledger_pdf(party: &PartyView, entries: &[LedgerEntryView]) -> Vec<u
             entry.business_date, entry.movement_type, entry.amount, entry.running_balance
         ));
     }
-    if has_non_latin(&party.name) {
+    if has_non_latin(&party.name)
+        || party.address.as_deref().is_some_and(has_non_latin)
+        || party.phone.as_deref().is_some_and(has_non_latin)
+    {
         lines.push(String::new());
         lines.push("Note: PDF uses a Latin font; non-Latin names appear as ? here.".to_string());
         lines.push("Full names remain in the app and CSV export.".to_string());

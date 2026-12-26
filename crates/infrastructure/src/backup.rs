@@ -9,6 +9,55 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+pub(crate) fn same_path(left: &Path, right: &Path) -> bool {
+    let canonical = |path: &Path| {
+        std::fs::canonicalize(path).unwrap_or_else(|_| {
+            let absolute = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                std::env::current_dir()
+                    .unwrap_or_else(|_| PathBuf::from("."))
+                    .join(path)
+            };
+            let mut normalized = PathBuf::new();
+            for part in absolute.components() {
+                match part {
+                    std::path::Component::ParentDir => {
+                        normalized.pop();
+                    }
+                    std::path::Component::CurDir => {}
+                    other => normalized.push(other.as_os_str()),
+                }
+            }
+            normalized
+        })
+    };
+    canonical(left) == canonical(right)
+}
+
+fn replace_file(temporary: &Path, destination: &Path) -> Result<(), AppError> {
+    if !destination.exists() {
+        return std::fs::rename(temporary, destination).map_err(storage);
+    }
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let previous = parent.join(format!(".bazar-ledger-previous-{}", Uuid::new_v4()));
+    std::fs::rename(destination, &previous).map_err(storage)?;
+    match std::fs::rename(temporary, destination) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&previous);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = std::fs::rename(&previous, destination);
+            Err(storage(error))
+        }
+    }
+}
+
 fn vacuum_into(conn: &Connection, destination: &Path) -> Result<(), AppError> {
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent).map_err(storage)?;
@@ -42,12 +91,12 @@ pub fn verify_backup(path: &Path) -> Result<i64, AppError> {
     }
     let tables: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('parties','transactions','ledger_entries')",
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('markets','devices','parties','items','units','price_rules','transactions','transaction_lines','payments','opening_balances','ledger_entries','audit_logs','app_settings')",
             [],
             |row| row.get(0),
         )
         .map_err(storage)?;
-    if tables != 3 {
+    if tables != 13 {
         return Err(AppError::Validation(
             "backup is missing required Bazar Ledger tables".to_string(),
         ));
@@ -65,28 +114,114 @@ pub(crate) fn backup_before_migration(conn: &Connection, path: &Path) -> Result<
 
 impl SqliteStore {
     pub fn backup_to(&self, destination: &Path) -> Result<String, AppError> {
+        if let Some(live) = &self.path {
+            if same_path(destination, live) {
+                return Err(AppError::Validation(
+                    "choose a different file; the backup cannot overwrite the live data file"
+                        .to_string(),
+                ));
+            }
+        }
         self.with_conn(|conn| {
-            vacuum_into(conn, destination)?;
-            verify_backup(destination)?;
+            let previous: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key='last_backup_at'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
             let ts = now();
             conn.execute(
                 "INSERT INTO app_settings(key,value) VALUES('last_backup_at',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 params![ts],
             )
             .map_err(storage)?;
+            let result = vacuum_into(conn, destination)
+                .and_then(|()| verify_backup(destination).map(|_| ()));
+            if let Err(error) = result {
+                match &previous {
+                    Some(value) => {
+                        let _ = conn.execute(
+                            "UPDATE app_settings SET value=?1 WHERE key='last_backup_at'",
+                            params![value],
+                        );
+                    }
+                    None => {
+                        let _ = conn
+                            .execute("DELETE FROM app_settings WHERE key='last_backup_at'", []);
+                    }
+                }
+                return Err(error);
+            }
             Ok(ts)
         })
     }
 
     pub fn restore_from(&self, source: &Path) -> Result<PathBuf, AppError> {
-        verify_backup(source)?;
         let path = self.path.clone().ok_or_else(|| {
             AppError::Validation("in-memory database cannot be restored".to_string())
         })?;
+        if same_path(source, &path) {
+            return Err(AppError::Validation(
+                "that file is the live data file; choose a backup file instead".to_string(),
+            ));
+        }
+        verify_backup(source)?;
         let stamp = now().replace([':', '.'], "-");
         let safety = path.with_extension(format!("safety-{stamp}.db"));
         self.backup_to(&safety)?;
-        {
+        let parent = path
+            .parent()
+            .map(|parent| parent.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let staged = parent.join(format!(".bazar-ledger-restore-{}.db", Uuid::new_v4()));
+        let staged_result = (|| -> Result<(Uuid, Uuid), AppError> {
+            std::fs::copy(source, &staged).map_err(storage)?;
+            let mut conn = Connection::open(&staged).map_err(storage)?;
+            Self::configure(&conn)?;
+            let (market_id, _source_device) = Self::migrate(&mut conn, None)?;
+            let integrity: String = conn
+                .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+                .map_err(storage)?;
+            if integrity != "ok" {
+                return Err(AppError::Validation(format!(
+                    "backup integrity check failed: {integrity}"
+                )));
+            }
+            let device_id = Uuid::new_v4();
+            conn.execute(
+                "INSERT INTO devices(id,market_id,name,created_at) VALUES(?1,?2,'Desktop',?3)",
+                params![device_id.to_string(), market_id.to_string(), now()],
+            )
+            .map_err(storage)?;
+            conn.execute(
+                "INSERT INTO app_settings(key,value) VALUES('device_id',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                params![device_id.to_string()],
+            )
+            .map_err(storage)?;
+            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+                .map_err(storage)?;
+            drop(conn);
+            for suffix in ["-wal", "-shm"] {
+                let sidecar = PathBuf::from(format!("{}{suffix}", staged.display()));
+                if sidecar.exists() {
+                    let _ = std::fs::remove_file(&sidecar);
+                }
+            }
+            Ok((market_id, device_id))
+        })();
+        let (market_id, device_id) = match staged_result {
+            Ok(identity) => identity,
+            Err(error) => {
+                let _ = std::fs::remove_file(&staged);
+                return Err(AppError::Validation(format!(
+                    "import was not applied and current data is unchanged: {error}"
+                )));
+            }
+        };
+        let rollback = parent.join(format!(".bazar-ledger-rollback-{}.db", Uuid::new_v4()));
+        let swap_result = (|| -> Result<(), AppError> {
             let mut guard = self
                 .conn
                 .lock()
@@ -98,30 +233,41 @@ impl SqliteStore {
                     std::fs::remove_file(&sidecar).map_err(storage)?;
                 }
             }
-            std::fs::copy(source, &path).map_err(storage)?;
-            let mut conn = Connection::open(&path).map_err(storage)?;
-            Self::configure(&conn)?;
-            let (market_id, device_id) = Self::migrate(&mut conn, Some(&path))?;
-            self.set_identity(market_id, device_id);
-            let integrity: String = conn
-                .query_row("PRAGMA integrity_check", [], |row| row.get(0))
-                .map_err(storage)?;
-            if integrity != "ok" {
-                return Err(AppError::Storage(format!(
-                    "restored database failed integrity check: {integrity}; safety copy at {}",
-                    safety.display()
-                )));
+            std::fs::rename(&path, &rollback).map_err(storage)?;
+            if let Err(error) = std::fs::rename(&staged, &path) {
+                let _ = std::fs::rename(&rollback, &path);
+                return Err(storage(error));
             }
-            let _: Option<String> = conn
-                .query_row(
-                    "SELECT value FROM app_settings WHERE key='last_backup_at'",
-                    [],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(storage)?;
-            *guard = Some(conn);
-        }
+            let reopen = (|| -> Result<(Connection, Uuid, Uuid), AppError> {
+                let mut conn = Connection::open(&path).map_err(storage)?;
+                Self::configure(&conn)?;
+                let identity = Self::migrate(&mut conn, Some(&path))?;
+                Ok((conn, identity.0, identity.1))
+            })();
+            match reopen {
+                Ok((conn, reopened_market, reopened_device)) => {
+                    self.set_identity(reopened_market, reopened_device);
+                    *guard = Some(conn);
+                    let _ = std::fs::remove_file(&rollback);
+                    Ok(())
+                }
+                Err(error) => {
+                    let _ = std::fs::remove_file(&path);
+                    std::fs::rename(&rollback, &path).map_err(storage)?;
+                    let mut conn = Connection::open(&path).map_err(storage)?;
+                    Self::configure(&conn)?;
+                    let identity = Self::migrate(&mut conn, Some(&path))?;
+                    self.set_identity(identity.0, identity.1);
+                    *guard = Some(conn);
+                    Err(AppError::Storage(format!(
+                        "restored database could not be opened ({error}); previous data was put back and a safety copy is at {}",
+                        safety.display()
+                    )))
+                }
+            }
+        })();
+        swap_result?;
+        self.set_identity(market_id, device_id);
         Ok(safety)
     }
 }
@@ -132,14 +278,16 @@ impl SqliteStore {
         directory: &Path,
         retention: usize,
     ) -> Result<Option<PathBuf>, AppError> {
-        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         std::fs::create_dir_all(directory).map_err(storage)?;
         let destination = directory.join(format!("auto-{today}.db"));
-        if destination.exists() {
-            verify_backup(&destination)?;
-            return Ok(None);
+        let temporary = directory.join(format!(".auto-{}.db", Uuid::new_v4()));
+        let result = self.backup_to(&temporary);
+        if let Err(error) = result {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error);
         }
-        self.backup_to(&destination)?;
+        replace_file(&temporary, &destination)?;
         let mut backups: Vec<PathBuf> = std::fs::read_dir(directory)
             .map_err(storage)?
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -194,6 +342,7 @@ pub struct BackupPreview {
     pub wholesaler_outstanding: String,
     pub sales_total: String,
     pub duplicate_party_groups: i64,
+    pub file_sha256: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -305,6 +454,7 @@ fn preview_from_snapshot(
             "SELECT total FROM transactions WHERE status='posted'",
         )?,
         duplicate_party_groups: duplicate_party_groups(&conn)?,
+        file_sha256: sha256_hex(&std::fs::read(path).map_err(storage)?),
     })
 }
 
@@ -318,14 +468,28 @@ fn extract_backup_database(path: &Path) -> Result<(PathBuf, Option<BackupManifes
         let mut entry = archive.by_name("manifest.json").map_err(|_| {
             AppError::Validation("backup file is missing manifest.json".to_string())
         })?;
+        if entry.size() > 1_000_000 {
+            return Err(AppError::Validation(
+                "backup manifest is too large".to_string(),
+            ));
+        }
         let mut text = String::new();
-        entry.read_to_string(&mut text).map_err(storage)?;
+        entry
+            .by_ref()
+            .take(1_000_001)
+            .read_to_string(&mut text)
+            .map_err(storage)?;
         serde_json::from_str(&text)
             .map_err(|error| AppError::Validation(format!("backup manifest is invalid: {error}")))?
     };
     if manifest.format != BACKUP_FORMAT {
         return Err(AppError::Validation(
             "file is not a Bazar Ledger backup".to_string(),
+        ));
+    }
+    if manifest.format_version < 1 {
+        return Err(AppError::Validation(
+            "backup manifest format version is invalid".to_string(),
         ));
     }
     if manifest.format_version > BACKUP_FORMAT_VERSION {
@@ -344,8 +508,22 @@ fn extract_backup_database(path: &Path) -> Result<(PathBuf, Option<BackupManifes
         let mut entry = archive.by_name("database.sqlite").map_err(|_| {
             AppError::Validation("backup file is missing database.sqlite".to_string())
         })?;
+        if entry.size() > 1_000_000_000 {
+            return Err(AppError::Validation(
+                "backup database is too large to import safely".to_string(),
+            ));
+        }
         let mut bytes = Vec::new();
-        entry.read_to_end(&mut bytes).map_err(storage)?;
+        entry
+            .by_ref()
+            .take(1_000_000_001)
+            .read_to_end(&mut bytes)
+            .map_err(storage)?;
+        if bytes.len() > 1_000_000_000 {
+            return Err(AppError::Validation(
+                "backup database is too large to import safely".to_string(),
+            ));
+        }
         bytes
     };
     if sha256_hex(&database_bytes) != manifest.database_sha256 {
@@ -360,6 +538,14 @@ fn extract_backup_database(path: &Path) -> Result<(PathBuf, Option<BackupManifes
 
 impl SqliteStore {
     pub fn export_backup_file(&self, destination: &Path) -> Result<BackupManifest, AppError> {
+        if let Some(live) = &self.path {
+            if same_path(destination, live) {
+                return Err(AppError::Validation(
+                    "choose a different file; the backup cannot overwrite the live data file"
+                        .to_string(),
+                ));
+            }
+        }
         let parent = destination
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -367,6 +553,23 @@ impl SqliteStore {
             .unwrap_or_else(|| PathBuf::from("."));
         std::fs::create_dir_all(&parent).map_err(storage)?;
         let snapshot = parent.join(format!(".bazar-ledger-snapshot-{}.db", Uuid::new_v4()));
+        let created_at = now();
+        let previous_backup: Option<String> = self.with_conn(|conn| {
+            let previous: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key='last_backup_at'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            conn.execute(
+                "INSERT INTO app_settings(key,value) VALUES('last_backup_at',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                params![created_at],
+            )
+            .map_err(storage)?;
+            Ok(previous)
+        })?;
         let result = (|| -> Result<BackupManifest, AppError> {
             self.with_conn(|conn| vacuum_into(conn, &snapshot))?;
             let schema_version = verify_backup(&snapshot)?;
@@ -382,7 +585,7 @@ impl SqliteStore {
                     format_version: BACKUP_FORMAT_VERSION,
                     app_version: env!("CARGO_PKG_VERSION").to_string(),
                     schema_version,
-                    created_at: now(),
+                    created_at: created_at.clone(),
                     counts: counts(&conn)?,
                     database_sha256: sha256_hex(&database_bytes),
                 }
@@ -410,20 +613,22 @@ impl SqliteStore {
                 let file = writer.finish().map_err(storage)?;
                 file.sync_all().map_err(storage)?;
             }
-            if destination.exists() {
-                std::fs::remove_file(destination).map_err(storage)?;
-            }
-            std::fs::rename(&temporary, destination).map_err(storage)?;
-            self.with_conn(|conn| {
-                conn.execute(
-                    "INSERT INTO app_settings(key,value) VALUES('last_backup_at',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                    params![manifest.created_at],
-                )
-                .map_err(storage)?;
-                Ok(())
-            })?;
+            replace_file(&temporary, destination)?;
             Ok(manifest)
         })();
+        if result.is_err() {
+            let _ = self.with_conn(|conn| {
+                match &previous_backup {
+                    Some(value) => conn.execute(
+                        "UPDATE app_settings SET value=?1 WHERE key='last_backup_at'",
+                        params![value],
+                    ),
+                    None => conn.execute("DELETE FROM app_settings WHERE key='last_backup_at'", []),
+                }
+                .map_err(storage)?;
+                Ok(())
+            });
+        }
         let _ = std::fs::remove_file(&snapshot);
         result
     }
@@ -460,7 +665,20 @@ impl SqliteStore {
         result
     }
 
-    pub fn import_backup_file(&self, path: &Path) -> Result<ImportResult, AppError> {
+    pub fn import_backup_file(
+        &self,
+        path: &Path,
+        expected_file_sha256: Option<&str>,
+    ) -> Result<ImportResult, AppError> {
+        if let Some(expected) = expected_file_sha256 {
+            let actual = sha256_hex(&std::fs::read(path).map_err(storage)?);
+            if actual != expected {
+                return Err(AppError::Validation(
+                    "the backup file changed after preview; preview it again before importing"
+                        .to_string(),
+                ));
+            }
+        }
         let preview = self.preview_backup_file(path)?;
         let (snapshot, manifest) = extract_backup_database(path)?;
         let extracted = manifest.is_some();

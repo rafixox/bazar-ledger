@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -221,4 +221,15 @@ ALTER TABLE parties ADD COLUMN normalized_phone TEXT NOT NULL DEFAULT '';
 ALTER TABLE parties ADD COLUMN merged_into_id TEXT REFERENCES parties(id);
 CREATE INDEX IF NOT EXISTS idx_parties_normalized
     ON parties(kind, normalized_name, normalized_phone);
+"#;
+
+pub const MIGRATION_V5: &str = r#"
+CREATE INDEX IF NOT EXISTS idx_payments_date_status
+    ON payments(business_date, status, direction);
+CREATE INDEX IF NOT EXISTS idx_ledger_kind ON ledger_entries(party_kind);
+CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_opening_party_date
+    ON opening_balances(party_id, business_date);
+CREATE INDEX IF NOT EXISTS idx_items_lower_name ON items(lower(name));
+CREATE INDEX IF NOT EXISTS idx_units_lower_name ON units(lower(name));
 "#;

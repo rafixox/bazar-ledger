@@ -185,7 +185,7 @@ fn persistence_backup_and_restore() {
         store.backup_to(&backup).expect("backup");
         assert_eq!(
             bazar_infrastructure::backup::verify_backup(&backup).expect("verify"),
-            4
+            5
         );
         service
             .create_party(CreateParty {
@@ -284,7 +284,7 @@ fn edit_sale_and_payment_reverse_and_repost_atomically() {
 }
 
 #[test]
-fn automatic_daily_backup_is_idempotent_and_retained() {
+fn automatic_daily_backup_refreshes_and_is_retained() {
     let dir = std::env::temp_dir().join(format!("bazar-auto-{}", Uuid::new_v4()));
     let store = SqliteStore::open(&dir.join("ledger.db")).expect("open");
     let backups = dir.join("backups");
@@ -293,7 +293,7 @@ fn automatic_daily_backup_is_idempotent_and_retained() {
     let second = store
         .maybe_auto_backup(&backups, 7)
         .expect("second auto backup");
-    assert!(second.is_none());
+    assert!(second.is_some_and(|path| path.exists()));
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -334,7 +334,7 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
     let reopened = SqliteStore::open(&db_path).expect("reopen migrates");
     assert_eq!(
         reopened.diagnostics().expect("diagnostics").schema_version,
-        4
+        5
     );
     assert_eq!(
         reopened.get_party(farmer_id).expect("party survives").name,
@@ -373,7 +373,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     let manifest = store_a.export_backup_file(&backup_path).expect("export");
     assert_eq!(manifest.counts.parties, 2);
     assert_eq!(manifest.counts.sales, 1);
-    assert_eq!(manifest.schema_version, 4);
+    assert_eq!(manifest.schema_version, 5);
 
     let store_b = Arc::new(SqliteStore::open(&dir.join("other.db")).expect("store b"));
     let service_b = LedgerService::new(store_b.clone());
@@ -381,7 +381,9 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     assert_eq!(preview.counts.sales, 1);
     assert_eq!(preview.farmer_payable, "3000.00");
     assert_eq!(preview.wholesaler_outstanding, "4000.00");
-    let imported = store_b.import_backup_file(&backup_path).expect("import");
+    let imported = store_b
+        .import_backup_file(&backup_path, None)
+        .expect("import");
     assert!(
         std::path::Path::new(&imported.safety_backup_path).exists(),
         "safety backup of previous data must exist"
@@ -409,7 +411,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     bytes[middle] ^= 0xff;
     std::fs::write(&corrupt, &bytes).expect("write corrupt");
     assert!(store_b.preview_backup_file(&corrupt).is_err());
-    assert!(store_b.import_backup_file(&corrupt).is_err());
+    assert!(store_b.import_backup_file(&corrupt, None).is_err());
     assert_eq!(
         service_b
             .dashboard("2026-12-26")
@@ -422,7 +424,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
 
     let not_a_backup = dir.join("notes.txt");
     std::fs::write(&not_a_backup, "hello").expect("write text");
-    assert!(store_b.import_backup_file(&not_a_backup).is_err());
+    assert!(store_b.import_backup_file(&not_a_backup, None).is_err());
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -440,7 +442,9 @@ fn legacy_sqlite_backup_preview_and_import() {
         .expect("preview legacy");
     assert_eq!(preview.format, "sqlite");
     assert_eq!(preview.counts.sales, 1);
-    store_b.import_backup_file(&legacy).expect("import legacy");
+    store_b
+        .import_backup_file(&legacy, None)
+        .expect("import legacy");
     assert_eq!(
         store_b
             .get_party(farmer)

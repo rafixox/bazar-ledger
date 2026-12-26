@@ -536,3 +536,64 @@ fn end_to_end_balances_reconcile_across_edit_void_and_profiles() {
     assert_eq!(after_void.farmer_payable.to_string(), "-2500.00");
     assert_eq!(after_void.wholesaler_outstanding.to_string(), "-2500.00");
 }
+
+#[test]
+fn backup_and_restore_refuse_the_live_data_file() {
+    let dir = std::env::temp_dir().join(format!("bazar-qa-live-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let db_path = dir.join("ledger.db");
+    let store = SqliteStore::open(&db_path).expect("open");
+    assert!(store.backup_to(&db_path).is_err());
+    assert!(store.export_backup_file(&db_path).is_err());
+    assert!(store.restore_from(&db_path).is_err());
+    assert!(db_path.exists());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn failed_import_leaves_current_data_usable() {
+    let dir = std::env::temp_dir().join(format!("bazar-qa-import-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let store = Arc::new(SqliteStore::open(&dir.join("ledger.db")).expect("open"));
+    let service = LedgerService::new(store.clone());
+    let farmer = party(&service, PartyKind::Farmer, "Keep Me", None);
+    let bogus = dir.join("bogus.db");
+    {
+        let conn = rusqlite::Connection::open(&bogus).expect("bogus db");
+        conn.execute_batch(
+            "CREATE TABLE parties (id TEXT); CREATE TABLE transactions (id TEXT);
+             CREATE TABLE ledger_entries (id TEXT); PRAGMA user_version=4;",
+        )
+        .expect("bogus schema");
+    }
+    assert!(store.import_backup_file(&bogus, None).is_err());
+    assert_eq!(
+        service.get_party(farmer).expect("party still there").name,
+        "Keep Me"
+    );
+    let garbage = dir.join("garbage.bazarledger");
+    std::fs::write(&garbage, b"not a backup").expect("write garbage");
+    assert!(store.import_backup_file(&garbage, None).is_err());
+    assert_eq!(
+        service.get_party(farmer).expect("party still there").name,
+        "Keep Me"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn import_checksum_mismatch_aborts() {
+    let dir = std::env::temp_dir().join(format!("bazar-qa-checksum-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let source = SqliteStore::open(&dir.join("source.db")).expect("source");
+    let backup = dir.join("backup.bazarledger");
+    source.export_backup_file(&backup).expect("export");
+    let target = SqliteStore::open(&dir.join("target.db")).expect("target");
+    let preview = target.preview_backup_file(&backup).expect("preview");
+    assert!(!preview.file_sha256.is_empty());
+    assert!(target.import_backup_file(&backup, Some("0000")).is_err());
+    target
+        .import_backup_file(&backup, Some(&preview.file_sha256))
+        .expect("import with matching checksum");
+    std::fs::remove_dir_all(&dir).ok();
+}
