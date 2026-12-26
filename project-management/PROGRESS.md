@@ -191,3 +191,13 @@ reports, journey test, pagination fix, Master data tabs with dialogs
 and separate merge, hidden-dialog fix. Cargo 51 passed, pnpm 56
 passed, lint/typecheck/build/clippy/fmt green. Screenshots refreshed
 light/dark/Bangla/small. Releasing v0.2.2 for Mac updater test.
+
+## 2026-12-26 dummy data backup
+
+Generated a one-month fictional dummy backup for owner testing through
+the real service and backup export code (throwaway generator, not
+committed; dummy file not committed). 30 business days
+2026-11-21 to 2026-12-24, 20 farmers, 12 wholesalers, 18 items,
+237 posted sales, 254 posted payments/receipts, turnover
+BDT 2,562,846. Verified by preview, import into a fresh store,
+diagnostics healthy, totals reconcile, and export round trip.
