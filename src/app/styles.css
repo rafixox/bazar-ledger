@@ -751,3 +751,5 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
 }
 
 [hidden] { display: none !important; }
+.rows.compact-rows li > span:first-child { flex: 1 1 auto; min-width: 0; }
+.rows.compact-rows .row-end { flex: none; }
