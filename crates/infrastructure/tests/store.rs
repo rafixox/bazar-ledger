@@ -381,6 +381,18 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     assert_eq!(preview.counts.sales, 1);
     assert_eq!(preview.farmer_payable, "3000.00");
     assert_eq!(preview.wholesaler_outstanding, "4000.00");
+    assert_eq!(preview.summary.counts.farmers, 1);
+    assert_eq!(preview.summary.counts.wholesalers, 1);
+    assert_eq!(preview.summary.counts.farmer_payments, 1);
+    assert_eq!(preview.summary.counts.wholesaler_receipts, 0);
+    assert_eq!(preview.summary.turnover, "4000.00");
+    assert_eq!(preview.summary.paid, "1000.00");
+    assert_eq!(preview.summary.received, "0.00");
+    assert_eq!(
+        preview.summary.first_business_date.as_deref(),
+        Some("2026-12-26")
+    );
+    assert_eq!(preview.current_summary.counts.sales, 0);
     let imported = store_b
         .import_backup_file(&backup_path, None)
         .expect("import");

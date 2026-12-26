@@ -310,13 +310,33 @@ pub const BACKUP_FORMAT: &str = "bazar-ledger-backup";
 pub const BACKUP_FORMAT_VERSION: i64 = 1;
 pub const BACKUP_EXTENSION: &str = "bazarledger";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupCounts {
     pub parties: i64,
     pub items: i64,
     pub sales: i64,
     pub payments: i64,
     pub ledger_entries: i64,
+    #[serde(default)]
+    pub farmers: i64,
+    #[serde(default)]
+    pub wholesalers: i64,
+    #[serde(default)]
+    pub farmer_payments: i64,
+    #[serde(default)]
+    pub wholesaler_receipts: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupSummary {
+    pub counts: BackupCounts,
+    pub turnover: String,
+    pub received: String,
+    pub paid: String,
+    pub farmer_payable: String,
+    pub wholesaler_outstanding: String,
+    pub first_business_date: Option<String>,
+    pub last_business_date: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -343,6 +363,10 @@ pub struct BackupPreview {
     pub sales_total: String,
     pub duplicate_party_groups: i64,
     pub file_sha256: String,
+    #[serde(default)]
+    pub summary: BackupSummary,
+    #[serde(default)]
+    pub current_summary: BackupSummary,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -373,12 +397,23 @@ fn counts(conn: &Connection) -> Result<BackupCounts, AppError> {
         })
         .map_err(storage)
     };
+    let count_where = |sql: &str| -> Result<i64, AppError> {
+        conn.query_row(sql, [], |row| row.get(0)).map_err(storage)
+    };
     Ok(BackupCounts {
         parties: count("parties")?,
         items: count("items")?,
         sales: count("transactions")?,
         payments: count("payments")?,
         ledger_entries: count("ledger_entries")?,
+        farmers: count_where("SELECT COUNT(*) FROM parties WHERE kind='farmer'")?,
+        wholesalers: count_where("SELECT COUNT(*) FROM parties WHERE kind='wholesaler'")?,
+        farmer_payments: count_where(
+            "SELECT COUNT(*) FROM payments WHERE direction='paid_to_farmer' AND status='posted'",
+        )?,
+        wholesaler_receipts: count_where(
+            "SELECT COUNT(*) FROM payments WHERE direction='received_from_wholesaler' AND status='posted'",
+        )?,
     })
 }
 
@@ -395,6 +430,45 @@ fn sum_money(conn: &Connection, sql: &str) -> Result<String, AppError> {
             .map_err(|_| AppError::Storage(format!("invalid stored money: {value}")))?;
     }
     Ok(format!("{total:.2}"))
+}
+
+fn summary(conn: &Connection) -> Result<BackupSummary, AppError> {
+    let date_range: (Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT MIN(business_date), MAX(business_date) FROM (
+               SELECT business_date FROM transactions
+               UNION ALL SELECT business_date FROM payments
+               UNION ALL SELECT business_date FROM opening_balances
+             )",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage)?;
+    Ok(BackupSummary {
+        counts: counts(conn)?,
+        turnover: sum_money(
+            conn,
+            "SELECT total FROM transactions WHERE status='posted'",
+        )?,
+        received: sum_money(
+            conn,
+            "SELECT amount FROM payments WHERE direction='received_from_wholesaler' AND status='posted'",
+        )?,
+        paid: sum_money(
+            conn,
+            "SELECT amount FROM payments WHERE direction='paid_to_farmer' AND status='posted'",
+        )?,
+        farmer_payable: sum_money(
+            conn,
+            "SELECT amount FROM ledger_entries WHERE party_kind='farmer'",
+        )?,
+        wholesaler_outstanding: sum_money(
+            conn,
+            "SELECT amount FROM ledger_entries WHERE party_kind='wholesaler'",
+        )?,
+        first_business_date: date_range.0,
+        last_business_date: date_range.1,
+    })
 }
 
 fn duplicate_party_groups(conn: &Connection) -> Result<i64, AppError> {
@@ -455,6 +529,8 @@ fn preview_from_snapshot(
         )?,
         duplicate_party_groups: duplicate_party_groups(&conn)?,
         file_sha256: sha256_hex(&std::fs::read(path).map_err(storage)?),
+        summary: summary(&conn)?,
+        current_summary: BackupSummary::default(),
     })
 }
 
@@ -637,7 +713,7 @@ impl SqliteStore {
         let (snapshot, manifest) = extract_backup_database(path)?;
         let extracted = manifest.is_some();
         let result = (|| -> Result<BackupPreview, AppError> {
-            let preview = preview_from_snapshot(
+            let mut preview = preview_from_snapshot(
                 path,
                 &snapshot,
                 if extracted { BACKUP_FORMAT } else { "sqlite" },
@@ -649,14 +725,22 @@ impl SqliteStore {
                     .map(|manifest| manifest.created_at.clone()),
             )?;
             if let Some(manifest) = &manifest {
-                if preview.counts != manifest.counts
-                    || preview.schema_version != manifest.schema_version
-                {
+                let counts_match = preview.counts.parties == manifest.counts.parties
+                    && preview.counts.items == manifest.counts.items
+                    && preview.counts.sales == manifest.counts.sales
+                    && preview.counts.payments == manifest.counts.payments
+                    && preview.counts.ledger_entries == manifest.counts.ledger_entries
+                    && (manifest.counts.farmers == 0
+                        || preview.counts.farmers == manifest.counts.farmers)
+                    && (manifest.counts.wholesalers == 0
+                        || preview.counts.wholesalers == manifest.counts.wholesalers);
+                if !counts_match || preview.schema_version != manifest.schema_version {
                     return Err(AppError::Validation(
                         "backup manifest does not match the database inside the file".to_string(),
                     ));
                 }
             }
+            preview.current_summary = self.with_conn(|conn| summary(conn))?;
             Ok(preview)
         })();
         if extracted {
