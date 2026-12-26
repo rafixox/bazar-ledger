@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type Party, type Payment } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -40,7 +41,10 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (!selected) return;
+            if (!selected) {
+              notify(t.select, true);
+              return;
+            }
             void run(
               () =>
                 api.recordPayment({
@@ -57,25 +61,31 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
             setAmount(""); setReference("");
           }}
         >
-          <label>{t.farmer} / {t.wholesaler}
-            <select required value={partyId} onChange={(event) => setPartyId(event.target.value)}>
-              <option value="">{t.select}</option>
-              {parties.map((party) => (
-                <option key={party.id} value={party.id}>
-                  {party.name} ({party.kind === "farmer" ? t.farmer : t.wholesaler}) — {formatMoney(party.balance)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label={`${t.farmer} / ${t.wholesaler}`}
+            value={partyId}
+            required
+            placeholder={t.search}
+            options={parties.filter((party) => party.active).map((party) => ({
+              value: party.id,
+              label: party.name,
+              subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+            }))}
+            onChange={setPartyId}
+          />
           <label>{t.amount}<input required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-          <label>{t.method}
-            <select value={method} onChange={(event) => setMethod(event.target.value)}>
-              <option value="cash">Cash</option>
-              <option value="bank">Bank</option>
-              <option value="mobile_banking">Mobile banking</option>
-              <option value="cheque">Cheque</option>
-            </select>
-          </label>
+          <SearchableSelect
+            label={t.method}
+            value={method}
+            searchable={false}
+            options={[
+              { value: "cash", label: "Cash" },
+              { value: "bank", label: "Bank" },
+              { value: "mobile_banking", label: "Mobile banking" },
+              { value: "cheque", label: "Cheque" },
+            ]}
+            onChange={setMethod}
+          />
           <label>{t.reference}<input value={reference} onChange={(event) => setReference(event.target.value)} /></label>
           <button className="primary" type="submit">{t.save}</button>
         </form>
@@ -91,12 +101,18 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
             setOpeningAmount(""); setOpeningReference("");
           }}
         >
-          <label>{t.farmer} / {t.wholesaler}
-            <select required value={openingPartyId} onChange={(event) => setOpeningPartyId(event.target.value)}>
-              <option value="">{t.select}</option>
-              {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
-            </select>
-          </label>
+          <SearchableSelect
+            label={`${t.farmer} / ${t.wholesaler}`}
+            value={openingPartyId}
+            required
+            placeholder={t.search}
+            options={parties.filter((party) => party.active).map((party) => ({
+              value: party.id,
+              label: party.name,
+              subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+            }))}
+            onChange={setOpeningPartyId}
+          />
           <label>{t.amount}<input required inputMode="decimal" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} /></label>
           <label>{t.reference}<input value={openingReference} onChange={(event) => setOpeningReference(event.target.value)} /></label>
           <button className="primary" type="submit">{t.save}</button>

@@ -539,6 +539,28 @@ impl Store for SqliteStore {
         })
     }
 
+    fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx
+                .execute(
+                    "UPDATE items SET name=?1,active=?2,revision=revision+1,updated_at=?3 WHERE id=?4",
+                    params![name, i64::from(active), now(), id.to_string()],
+                )
+                .map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("item {id}")));
+            }
+            let revision: i64 = tx
+                .query_row("SELECT revision FROM items WHERE id=?1", params![id.to_string()], |row| row.get(0))
+                .map_err(storage)?;
+            let payload = serde_json::json!({"id": id, "name": name, "active": active, "revision": revision});
+            Self::audit(&tx, "item", id, "updated", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Ok(ItemView { id, name: name.to_string(), active, revision })
+        })
+    }
+
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError> {
         self.with_conn(|conn| {
             let pattern = format!("%{}%", search.to_lowercase());
@@ -571,14 +593,44 @@ impl Store for SqliteStore {
             let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "revision": 1});
             Self::audit(&tx, "unit", id, "created", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
-            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true })
+            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true, revision: 1 })
+        })
+    }
+
+    fn update_unit(
+        &self,
+        id: Uuid,
+        name: &str,
+        symbol: &str,
+        active: bool,
+    ) -> Result<UnitView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx
+                .execute(
+                    "UPDATE units SET name=?1,symbol=?2,active=?3,revision=revision+1,updated_at=?4 WHERE id=?5",
+                    params![name, symbol, i64::from(active), now(), id.to_string()],
+                )
+                .map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("unit {id}")));
+            }
+            let revision: i64 = tx
+                .query_row("SELECT revision FROM units WHERE id=?1", params![id.to_string()], |row| row.get(0))
+                .map_err(storage)?;
+            let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "active": active, "revision": revision});
+            Self::audit(&tx, "unit", id, "updated", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active, revision })
         })
     }
 
     fn list_units(&self) -> Result<Vec<UnitView>, AppError> {
         self.with_conn(|conn| {
             let mut stmt = conn
-                .prepare("SELECT id,name,symbol,active FROM units ORDER BY name")
+                .prepare(
+                    "SELECT id,name,symbol,active,revision FROM units ORDER BY active DESC,name",
+                )
                 .map_err(storage)?;
             let rows = stmt
                 .query_map([], |row| {
@@ -587,6 +639,7 @@ impl Store for SqliteStore {
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
                         row.get::<_, i64>(3)?,
+                        row.get::<_, i64>(4)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -598,6 +651,7 @@ impl Store for SqliteStore {
                     name: row.1,
                     symbol: row.2,
                     active: row.3 != 0,
+                    revision: row.4,
                 });
             }
             Ok(units)

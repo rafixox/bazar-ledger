@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 
 interface LineDraft {
   itemId: string;
@@ -25,8 +26,6 @@ interface Props {
 export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify, editing, onCancelEdit }: Props) {
   const [farmerId, setFarmerId] = useState("");
   const [wholesalerId, setWholesalerId] = useState("");
-  const [farmerSearch, setFarmerSearch] = useState("");
-  const [wholesalerSearch, setWholesalerSearch] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [lines, setLines] = useState<LineDraft[]>([
@@ -89,6 +88,10 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
+    if (!farmerId || !wholesalerId || lines.some((line) => !line.itemId || !line.unitId || !line.quantity)) {
+      notify(t.select, true);
+      return;
+    }
     setSaving(true);
     try {
       const input = {
@@ -118,13 +121,6 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
     }
   }
 
-  const filteredFarmers = farmers.filter((party) =>
-    party.name.toLowerCase().includes(farmerSearch.toLowerCase()),
-  );
-  const filteredWholesalers = wholesalers.filter((party) =>
-    party.name.toLowerCase().includes(wholesalerSearch.toLowerCase()),
-  );
-
   return (
     <form className="panel entry" onSubmit={submit}>
       <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
@@ -133,53 +129,56 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
           {t.cancelEdit}
         </button>
       )}
-      <label>
-        {t.farmer}
-        <input value={farmerSearch} onChange={(event) => setFarmerSearch(event.target.value)} placeholder={t.search} />
-        <select required value={farmerId} onChange={(event) => setFarmerId(event.target.value)}>
-          <option value="">{t.select}</option>
-          {filteredFarmers.map((party) => (
-            <option key={party.id} value={party.id}>
-              {party.name} — {formatMoney(party.balance)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {t.wholesaler}
-        <input value={wholesalerSearch} onChange={(event) => setWholesalerSearch(event.target.value)} placeholder={t.search} />
-        <select required value={wholesalerId} onChange={(event) => setWholesalerId(event.target.value)}>
-          <option value="">{t.select}</option>
-          {filteredWholesalers.map((party) => (
-            <option key={party.id} value={party.id}>
-              {party.name} — {formatMoney(party.balance)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SearchableSelect
+        label={t.farmer}
+        value={farmerId}
+        required
+        autoFocus
+        placeholder={t.search}
+        options={farmers.filter((party) => party.active).map((party) => ({
+          value: party.id,
+          label: party.name,
+          subtitle: formatMoney(party.balance),
+        }))}
+        onChange={setFarmerId}
+      />
+      <SearchableSelect
+        label={t.wholesaler}
+        value={wholesalerId}
+        required
+        placeholder={t.search}
+        options={wholesalers.filter((party) => party.active).map((party) => ({
+          value: party.id,
+          label: party.name,
+          subtitle: formatMoney(party.balance),
+        }))}
+        onChange={setWholesalerId}
+      />
       {lines.map((line, index) => (
         <fieldset key={index} className="line">
           <legend>
             {t.item} {index + 1}
           </legend>
-          <label>
-            {t.item}
-            <select required value={line.itemId} onChange={(event) => updateLine(index, { itemId: event.target.value })}>
-              <option value="">{t.select}</option>
-              {items.filter((item) => item.active).map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t.unit}
-            <select required value={line.unitId} onChange={(event) => updateLine(index, { unitId: event.target.value })}>
-              <option value="">{t.select}</option>
-              {units.filter((unit) => unit.active).map((unit) => (
-                <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label={t.item}
+            value={line.itemId}
+            required
+            placeholder={t.search}
+            options={items.filter((item) => item.active).map((item) => ({ value: item.id, label: item.name }))}
+            onChange={(value) => updateLine(index, { itemId: value })}
+          />
+          <SearchableSelect
+            label={t.unit}
+            value={line.unitId}
+            required
+            placeholder={t.search}
+            options={units.filter((unit) => unit.active).map((unit) => ({
+              value: unit.id,
+              label: unit.name,
+              subtitle: unit.symbol,
+            }))}
+            onChange={(value) => updateLine(index, { unitId: value })}
+          />
           <label>
             {t.quantity}
             <input required inputMode="decimal" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />

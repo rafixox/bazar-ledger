@@ -22,8 +22,16 @@ pub trait Store: Send + Sync {
     ) -> Result<Vec<PartyView>, AppError>;
     fn get_party(&self, id: Uuid) -> Result<PartyView, AppError>;
     fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
+    fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError>;
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError>;
     fn create_unit(&self, name: &str, symbol: &str) -> Result<UnitView, AppError>;
+    fn update_unit(
+        &self,
+        id: Uuid,
+        name: &str,
+        symbol: &str,
+        active: bool,
+    ) -> Result<UnitView, AppError>;
     fn list_units(&self) -> Result<Vec<UnitView>, AppError>;
     fn set_price_rule(
         &self,

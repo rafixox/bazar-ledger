@@ -52,6 +52,16 @@ fn update_party(
 }
 
 #[tauri::command]
+fn update_item(
+    state: State<'_, AppState>,
+    id: Uuid,
+    name: String,
+    active: bool,
+) -> Result<ItemView, String> {
+    state.service.update_item(id, &name, active).map_err(map_error)
+}
+
+#[tauri::command]
 fn list_items(state: State<'_, AppState>, search: String) -> Result<Vec<ItemView>, String> {
     state.service.list_items(&search).map_err(map_error)
 }
@@ -59,6 +69,20 @@ fn list_items(state: State<'_, AppState>, search: String) -> Result<Vec<ItemView
 #[tauri::command]
 fn create_item(state: State<'_, AppState>, name: String) -> Result<ItemView, String> {
     state.service.create_item(&name).map_err(map_error)
+}
+
+#[tauri::command]
+fn update_unit(
+    state: State<'_, AppState>,
+    id: Uuid,
+    name: String,
+    symbol: String,
+    active: bool,
+) -> Result<UnitView, String> {
+    state
+        .service
+        .update_unit(id, &name, &symbol, active)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -360,8 +384,10 @@ pub fn run() {
             update_party,
             list_items,
             create_item,
+            update_item,
             list_units,
             create_unit,
+            update_unit,
             list_price_rules,
             set_price_rule,
             suggested_price,

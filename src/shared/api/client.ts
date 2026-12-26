@@ -9,7 +9,7 @@ export interface Party {
   address: string | null; active: boolean; balance: string; revision: number;
 }
 export interface Item { id: string; name: string; active: boolean; revision: number }
-export interface Unit { id: string; name: string; symbol: string; active: boolean }
+export interface Unit { id: string; name: string; symbol: string; active: boolean; revision: number }
 export interface PriceRule {
   id: string; item_id: string; unit_id: string;
   wholesaler_id: string | null; price: string;
@@ -82,8 +82,12 @@ export const api = {
     call<Party>("update_party", { id: party.id, name: party.name, phone: party.phone, address: party.address, active }),
   listItems: (search: string) => call<Item[]>("list_items", { search }),
   createItem: (name: string) => call<Item>("create_item", { name }),
+  updateItem: (id: string, name: string, active: boolean) =>
+    call<Item>("update_item", { id, name, active }),
   listUnits: () => call<Unit[]>("list_units"),
   createUnit: (name: string, symbol: string) => call<Unit>("create_unit", { name, symbol }),
+  updateUnit: (id: string, name: string, symbol: string, active: boolean) =>
+    call<Unit>("update_unit", { id, name, symbol, active }),
   listPriceRules: () => call<PriceRule[]>("list_price_rules"),
   setPriceRule: (itemId: string, unitId: string, wholesalerId: string | null, price: string) =>
     call<PriceRule>("set_price_rule", { input: { item_id: itemId, unit_id: unitId, wholesaler_id: wholesalerId, price } }),

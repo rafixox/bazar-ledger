@@ -54,6 +54,13 @@ impl LedgerService {
         self.store.create_item(name.trim())
     }
 
+    pub fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError> {
+        if name.trim().is_empty() {
+            return Err(bazar_domain::DomainError::EmptyName.into());
+        }
+        self.store.update_item(id, name.trim(), active)
+    }
+
     pub fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError> {
         self.store.list_items(search.trim())
     }
@@ -68,6 +75,24 @@ impl LedgerService {
             symbol.trim()
         };
         self.store.create_unit(name.trim(), symbol)
+    }
+
+    pub fn update_unit(
+        &self,
+        id: Uuid,
+        name: &str,
+        symbol: &str,
+        active: bool,
+    ) -> Result<UnitView, AppError> {
+        if name.trim().is_empty() {
+            return Err(bazar_domain::DomainError::EmptyName.into());
+        }
+        let symbol = if symbol.trim().is_empty() {
+            name.trim()
+        } else {
+            symbol.trim()
+        };
+        self.store.update_unit(id, name.trim(), symbol, active)
     }
 
     pub fn list_units(&self) -> Result<Vec<UnitView>, AppError> {

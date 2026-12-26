@@ -10,10 +10,14 @@ import {
   type LedgerEntry,
   type Party,
 } from "../../shared/api/client";
-import { formatMoney, todayIso, type MessageKey } from "../../shared/i18n/messages";
+import { formatMoney, todayIso, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { Checkbox } from "../../shared/ui/Checkbox";
+import { DatePicker } from "../../shared/ui/DatePicker";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale: Locale;
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
@@ -21,13 +25,14 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify }: Props) {
+export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
   const [ledgerParty, setLedgerParty] = useState("");
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [importUnderstood, setImportUnderstood] = useState(false);
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
 
   useEffect(() => {
@@ -58,8 +63,8 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
             <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dashboard.wholesaler_outstanding)}</dd></div>
           </dl>
         )}
-        <label>{t.from}<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>{t.to}<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} />
+        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} />
         <button
           className="primary"
           onClick={() =>
@@ -97,12 +102,18 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
 
       <section className="panel">
         <h2>{t.partyLedger}</h2>
-        <label>{t.farmer} / {t.wholesaler}
-          <select value={ledgerParty} onChange={(event) => setLedgerParty(event.target.value)}>
-            <option value="">{t.select}</option>
-            {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
-          </select>
-        </label>
+        <SearchableSelect
+          label={`${t.farmer} / ${t.wholesaler}`}
+          value={ledgerParty}
+          clearable
+          placeholder={t.search}
+          options={parties.map((party) => ({
+            value: party.id,
+            label: party.name,
+            subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+          }))}
+          onChange={setLedgerParty}
+        />
         <button
           className="primary"
           disabled={!ledgerParty}
@@ -174,19 +185,22 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
               <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(preview.wholesaler_outstanding)}</dd></div>
             </dl>
             <p className="hint">{t.importWarning}</p>
+            <Checkbox label={t.importUnderstand} checked={importUnderstood} onChange={setImportUnderstood} />
             <button
               className="primary danger-solid"
+              disabled={!importUnderstood}
               onClick={() =>
                 void run(async () => {
                   const result = await api.importBackupFile(preview.path);
                   setPreview(null);
+                  setImportUnderstood(false);
                   return `${t.restore}: safety copy ${result.safety_backup_path}`;
                 })
               }
             >
               {t.confirmImport}
             </button>
-            <button className="ghost" onClick={() => setPreview(null)}>{t.cancel}</button>
+            <button className="ghost" onClick={() => { setPreview(null); setImportUnderstood(false); }}>{t.cancel}</button>
           </div>
         )}
         <h3>{t.autoBackups}</h3>

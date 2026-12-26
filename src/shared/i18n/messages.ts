@@ -86,6 +86,9 @@ const en = {
   importWarning: "Importing replaces the current data. A safety backup of the current data is saved first.",
   schema: "Schema version",
   records: "Records",
+  today: "Today",
+  showInactive: "Show inactive",
+  importUnderstand: "I understand current data will be replaced",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -176,6 +179,9 @@ const bn: Record<MessageKey, string> = {
   importWarning: "ইমপোর্ট করলে বর্তমান ডেটা বদলে যাবে। আগে বর্তমান ডেটার একটি নিরাপত্তা ব্যাকআপ সংরক্ষণ করা হয়।",
   schema: "স্কিমা সংস্করণ",
   records: "রেকর্ড",
+  today: "আজ",
+  showInactive: "নিষ্ক্রিয় দেখান",
+  importUnderstand: "আমি বুঝি বর্তমান ডেটা বদলে যাবে",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {

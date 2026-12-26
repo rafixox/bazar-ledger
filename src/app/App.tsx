@@ -18,6 +18,8 @@ import { LiveLedger } from "../features/ledger/LiveLedger";
 import { MasterData } from "../features/master-data/MasterData";
 import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
+import { DatePicker } from "../shared/ui/DatePicker";
+import { SearchableSelect } from "../shared/ui/SearchableSelect";
 
 type View = "counter" | "master" | "payments" | "reports";
 
@@ -93,6 +95,20 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.altKey) return;
+      const views: View[] = ["counter", "master", "payments", "reports"];
+      const index = Number(event.key) - 1;
+      if (views[index]) {
+        event.preventDefault();
+        setView(views[index]);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const nav: Array<[View, string]> = [
     ["counter", t.counter],
     ["master", t.masterData],
@@ -111,25 +127,28 @@ export function App() {
           </small>
         </div>
         <div className="header-controls">
-          <label>
-            {t.date}
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-          </label>
-          <label>
-            Language
-            <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
-              <option value="en">English</option>
-              <option value="bn">বাংলা</option>
-            </select>
-          </label>
-          <label>
-            {t.theme}
-            <select value={theme} onChange={(event) => setTheme(event.target.value as ThemePreference)}>
-              <option value="system">{t.system}</option>
-              <option value="light">{t.light}</option>
-              <option value="dark">{t.dark}</option>
-            </select>
-          </label>
+          <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} />
+          <SearchableSelect
+            label="Language"
+            value={locale}
+            searchable={false}
+            options={[
+              { value: "en", label: "English" },
+              { value: "bn", label: "বাংলা" },
+            ]}
+            onChange={(value) => setLocale(value as Locale)}
+          />
+          <SearchableSelect
+            label={t.theme}
+            value={theme}
+            searchable={false}
+            options={[
+              { value: "system", label: t.system },
+              { value: "light", label: t.light },
+              { value: "dark", label: t.dark },
+            ]}
+            onChange={(value) => setTheme(value as ThemePreference)}
+          />
         </div>
       </header>
 
@@ -193,6 +212,7 @@ export function App() {
         {view === "reports" && (
           <Reports
             t={t}
+            locale={locale}
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}

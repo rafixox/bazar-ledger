@@ -36,6 +36,7 @@ pub struct UnitView {
     pub name: String,
     pub symbol: String,
     pub active: bool,
+    pub revision: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

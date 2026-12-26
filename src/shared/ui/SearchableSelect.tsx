@@ -1,0 +1,254 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  subtitle?: string;
+  disabled?: boolean;
+}
+
+interface Props {
+  label: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  emptyText?: string;
+  clearable?: boolean;
+  required?: boolean;
+  disabled?: boolean;
+  searchable?: boolean;
+  autoFocus?: boolean;
+}
+
+export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return options;
+  return options.filter((option) =>
+    `${option.label} ${option.subtitle ?? ""}`.toLowerCase().includes(needle),
+  );
+}
+
+export function SearchableSelect({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder,
+  emptyText = "—",
+  clearable = false,
+  required = false,
+  disabled = false,
+  searchable = true,
+  autoFocus = false,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlight, setHighlight] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const listboxId = `${baseId}-listbox`;
+  const labelId = `${baseId}-label`;
+
+  const selected = options.find((option) => option.value === value);
+  const visible = useMemo(
+    () => (open && searchable ? filterOptions(options, query) : options),
+    [open, searchable, options, query],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      const option = listRef.current?.querySelector<HTMLElement>(
+        `[data-index="${highlight}"]`,
+      );
+      if (option && typeof option.scrollIntoView === "function") {
+        option.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }, [open, highlight]);
+
+  function openList() {
+    if (disabled) return;
+    setQuery("");
+    const index = options.findIndex((option) => option.value === value);
+    setHighlight(index >= 0 ? index : 0);
+    setOpen(true);
+  }
+
+  function choose(option: SelectOption | undefined) {
+    if (!option || option.disabled) return;
+    onChange(option.value);
+    setOpen(false);
+    setQuery("");
+    inputRef.current?.focus();
+  }
+
+  function move(delta: number) {
+    if (visible.length === 0) return;
+    let next = highlight;
+    for (let step = 0; step < visible.length; step += 1) {
+      next = (next + delta + visible.length) % visible.length;
+      if (!visible[next]?.disabled) break;
+    }
+    setHighlight(next);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (!open) openList();
+      else move(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) openList();
+      else move(-1);
+    } else if (event.key === "Home" && open) {
+      event.preventDefault();
+      setHighlight(0);
+    } else if (event.key === "End" && open) {
+      event.preventDefault();
+      setHighlight(Math.max(0, visible.length - 1));
+    } else if (event.key === "PageDown" && open) {
+      event.preventDefault();
+      setHighlight(Math.min(visible.length - 1, highlight + 10));
+    } else if (event.key === "PageUp" && open) {
+      event.preventDefault();
+      setHighlight(Math.max(0, highlight - 10));
+    } else if (event.key === "Enter" && open) {
+      event.preventDefault();
+      choose(visible[highlight]);
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setOpen(false);
+      setQuery("");
+    } else if (event.key === "Tab") {
+      setOpen(false);
+      setQuery("");
+    } else if (!searchable && event.key.length === 1 && !event.metaKey && !event.ctrlKey) {
+      const needle = event.key.toLowerCase();
+      const start = open ? highlight + 1 : 0;
+      const ordered = [...options.slice(start), ...options.slice(0, start)];
+      const found = ordered.find((option) => option.label.toLowerCase().startsWith(needle));
+      if (found) {
+        if (!open) setOpen(true);
+        setHighlight(options.indexOf(found));
+      }
+    }
+  }
+
+  return (
+    <div className="field">
+      <span className="field-label" id={labelId}>
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </span>
+      <div className="picker" ref={rootRef}>
+        <input
+          ref={inputRef}
+          className="picker-input"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listboxId}
+          aria-activedescendant={open && visible[highlight] ? `${baseId}-option-${highlight}` : undefined}
+          aria-labelledby={labelId}
+          aria-required={required}
+          autoComplete="off"
+          autoFocus={autoFocus}
+          disabled={disabled}
+          readOnly={!searchable}
+          placeholder={placeholder ?? label}
+          value={open && searchable ? query : (selected?.label ?? "")}
+          onFocus={() => {
+            if (!open) openList();
+          }}
+          onClick={() => {
+            if (!open) openList();
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+            setHighlight(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {clearable && value && !disabled && (
+          <button
+            type="button"
+            className="picker-clear"
+            aria-label={`Clear ${label}`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              onChange("");
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+          >
+            ×
+          </button>
+        )}
+        <button
+          type="button"
+          className="picker-chevron"
+          aria-label={`${label} options`}
+          aria-expanded={open}
+          disabled={disabled}
+          tabIndex={-1}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => (open ? setOpen(false) : openList())}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+        {open && (
+          <ul className="picker-popover" role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
+            {visible.length === 0 && <li className="picker-empty">{emptyText}</li>}
+            {visible.map((option, index) => (
+              <li
+                key={option.value || `empty-${index}`}
+                id={`${baseId}-option-${index}`}
+                data-index={index}
+                role="option"
+                aria-selected={option.value === value}
+                aria-disabled={option.disabled || undefined}
+                className={[
+                  "picker-option",
+                  index === highlight ? "highlighted" : "",
+                  option.value === value ? "selected" : "",
+                  option.disabled ? "disabled" : "",
+                ].join(" ")}
+                onMouseEnter={() => setHighlight(index)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  choose(option);
+                }}
+              >
+                <span className="picker-option-label">{option.label}</span>
+                {option.subtitle && <span className="picker-option-subtitle">{option.subtitle}</span>}
+                {option.value === value && (
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className="picker-check">
+                    <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

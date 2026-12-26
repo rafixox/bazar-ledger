@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type Sale } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { SearchInput } from "../../shared/ui/SearchInput";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -33,7 +34,7 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
     <section className="panel ledger">
       <div className="panel-head">
         <h2>{t.liveLedger}</h2>
-        <input aria-label={t.search} placeholder={t.search} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
       </div>
       <div className="table-wrap">
         <table>
