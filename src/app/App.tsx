@@ -19,6 +19,7 @@ import {
   type Locale,
 } from "../shared/i18n/messages";
 import { CustomTheme } from "../shared/theme/CustomTheme";
+import { UpdateSettings } from "../shared/update/UpdateSettings";
 import {
   applyTheme,
   storedCustomColor,
@@ -412,13 +413,14 @@ export function App() {
             <button type="button" className="ghost" onClick={() => { setProfileId(null); setView("reports"); }}>
               <DownloadIcon size={14} /> {t.reportsAndBackup}
             </button>
+            <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.0"} />
             <p className="drawer-status">
               <span
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
                 title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
                 aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
               />
-              {t.database} · v{diagnostics?.app_version ?? "0.1.0"}
+              {t.database} · v{diagnostics?.app_version ?? "0.2.0"}
             </p>
           </div>
         ) : (
@@ -434,7 +436,7 @@ export function App() {
             </button>
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
-              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.1.0"}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.0"}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
           </div>
