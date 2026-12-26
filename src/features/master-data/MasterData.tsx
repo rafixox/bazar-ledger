@@ -181,12 +181,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
           : tab === "unit"
             ? t.addUnit
             : t.addPriceRule;
-  const tabHelp =
-    tab === "farmer" || tab === "wholesaler"
-      ? t.peopleHelp
-      : tab === "item" || tab === "unit"
-        ? t.itemsUnitsHelp
-        : t.priceRulesHelp;
+  const tabHelp = tab === "rule" ? t.priceRulesHelp : tab === "item" || tab === "unit" ? t.itemsUnitsHelp : "";
 
   function openPrimary() {
     if (tab === "farmer" || tab === "wholesaler") setDialog("enroll");
@@ -223,7 +218,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
 
   return (
     <section className="panel master-panel" aria-label={t.masterData}>
-      <SectionHeader icon={<BookIcon size={18} />} title={t.masterData} description={t.masterHelp} />
+      <SectionHeader icon={<BookIcon size={18} />} title={t.masterData} />
       <div className="master-tabs" role="tablist" aria-label={t.masterData}>
         {tabs.map((entry) => (
           <button
@@ -238,7 +233,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
           </button>
         ))}
       </div>
-      <p className="hint">{tabHelp}</p>
+      {tabHelp && <p className="hint">{tabHelp}</p>}
       <div className="master-toolbar">
         <SearchInput
           label={t.search}
@@ -655,6 +650,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
               >
                 <SearchableSelect
                   label={t.item}
+                  emptyText={t.noItemsPicker}
+                  noMatchText={t.noMatch}
                   value={priceItem}
                   required
                   placeholder={t.search}
@@ -665,6 +662,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                 />
                 <SearchableSelect
                   label={t.unit}
+                  emptyText={t.noUnitsPicker}
+                  noMatchText={t.noMatch}
                   value={priceUnit}
                   required
                   placeholder={t.search}
@@ -675,6 +674,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                 />
                 <SearchableSelect
                   label={t.wholesaler}
+                  emptyText={t.noWholesalersPicker}
+                  noMatchText={t.noMatch}
                   value={priceWholesaler}
                   clearable
                   placeholder={t.generalPrice}
@@ -716,6 +717,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                 </p>
                 <SearchableSelect
                   label={t.mergeInto}
+                  emptyText={t.noPeoplePicker}
+                  noMatchText={t.noMatch}
                   value={mergePrimary}
                   clearable
                   placeholder={t.search}
@@ -732,6 +735,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                 />
                 <SearchableSelect
                   label={t.mergeDuplicate}
+                  emptyText={t.noPeoplePicker}
+                  noMatchText={t.noMatch}
                   value={mergeDuplicate}
                   clearable
                   placeholder={t.search}

@@ -29,23 +29,41 @@ export function SectionHeader({
 /** Empty states teach the next step, with a button when one exists. */
 export function EmptyState({
   icon,
+  title,
   text,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondary,
+  compact = false,
 }: {
   icon?: ReactNode;
+  title?: string;
   text: string;
   actionLabel?: string | undefined;
   onAction?: (() => void) | undefined;
+  secondaryLabel?: string | undefined;
+  onSecondary?: (() => void) | undefined;
+  compact?: boolean;
 }) {
   return (
-    <div className="empty-state">
+    <div className={compact ? "empty-state compact" : "empty-state"}>
       {icon && <span className="empty-state-icon" aria-hidden="true">{icon}</span>}
+      {title && <strong className="empty-state-title">{title}</strong>}
       <p>{text}</p>
-      {actionLabel && onAction && (
-        <button type="button" className="ghost" onClick={onAction}>
-          {actionLabel}
-        </button>
+      {(actionLabel || secondaryLabel) && (
+        <span className="empty-state-actions">
+          {actionLabel && onAction && (
+            <button type="button" className="primary" onClick={onAction}>
+              {actionLabel}
+            </button>
+          )}
+          {secondaryLabel && onSecondary && (
+            <button type="button" className="ghost" onClick={onSecondary}>
+              {secondaryLabel}
+            </button>
+          )}
+        </span>
       )}
     </div>
   );

@@ -105,7 +105,8 @@ export function LiveLedger({
             value={itemId}
             options={items.map((item) => ({ value: item.id, label: item.name }))}
             placeholder={t.allItems}
-            emptyText={t.noMatchingSales}
+            emptyText={t.noItemsPicker}
+            noMatchText={t.noMatch}
             clearable
             clearLabel={t.clear}
             optionsLabel={t.options}
@@ -118,6 +119,7 @@ export function LiveLedger({
         {headerAction}
       </div>
       <div className="table-wrap ledger-wrap">
+        {sales.length > 0 && (
         <table className="ledger-table">
           <thead>
             <tr>
@@ -216,12 +218,18 @@ export function LiveLedger({
             })}
           </tbody>
         </table>
+        )}
         {sales.length === 0 && (
           <EmptyState
             icon={<BookIcon size={18} />}
+            title={t.liveLedger}
             text={search || itemId ? t.noMatchingSales : t.noSalesYet}
-            actionLabel={search || itemId ? t.clearSearch : undefined}
-            onAction={search || itemId ? () => { setSearch(""); setItemId(""); setPage(0); } : undefined}
+            actionLabel={search || itemId ? t.clearFilters : t.newSale}
+            onAction={
+              search || itemId
+                ? () => { setSearch(""); setItemId(""); setPage(0); }
+                : () => document.querySelector<HTMLInputElement>(".counter-layout .picker-input")?.focus()
+            }
           />
         )}
       </div>

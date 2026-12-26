@@ -282,6 +282,10 @@ export function SaleEntry({
         )}
         <SearchableSelect
           label={t.farmer}
+          emptyText={t.noFarmersPicker}
+          noMatchText={t.noMatch}
+          emptyActionLabel={t.enrollFarmer}
+          onEmptyAction={() => setQuickEnroll("farmer")}
           value={farmerId}
           required
           autoFocus
@@ -306,6 +310,10 @@ export function SaleEntry({
         </button>
         <SearchableSelect
           label={t.wholesaler}
+          emptyText={t.noWholesalersPicker}
+          noMatchText={t.noMatch}
+          emptyActionLabel={t.enrollWholesaler}
+          onEmptyAction={() => setQuickEnroll("wholesaler")}
           value={wholesalerId}
           required
           placeholder={t.search}
@@ -334,6 +342,8 @@ export function SaleEntry({
             </legend>
             <SearchableSelect
               label={t.item}
+              emptyText={t.noItemsPicker}
+              noMatchText={t.noMatch}
               value={line.itemId}
               required
               placeholder={t.search}
@@ -346,6 +356,8 @@ export function SaleEntry({
             />
             <SearchableSelect
               label={t.unit}
+              emptyText={t.noUnitsPicker}
+              noMatchText={t.noMatch}
               value={line.unitId}
               required
               placeholder={t.search}

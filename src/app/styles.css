@@ -753,3 +753,48 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
 [hidden] { display: none !important; }
 .rows.compact-rows li > span:first-child { flex: 1 1 auto; min-width: 0; }
 .rows.compact-rows .row-end { flex: none; }
+.empty-state-title { color: var(--text); font-size: 15px; }
+.empty-state.compact { padding: 12px; gap: 6px; }
+.empty-state-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.empty-state .primary { width: auto; margin: 0; padding: 7px 16px; min-height: 36px; }
+.picker-empty { display: grid; justify-items: center; gap: 8px; padding: 14px 12px; }
+.picker-empty-action { width: auto; margin: 0; padding: 6px 14px; min-height: 34px; }
+fieldset.line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+fieldset.line label, fieldset.line .field { min-width: 0; }
+label input { min-width: 0; width: 100%; box-sizing: border-box; }
+
+/* Selected state system: tint, readable text, accent marker.
+   Solid accent is reserved for the primary action button. */
+:root { --selected-bg: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.drawer .nav.active {
+  background: var(--selected-bg); color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: inset 3px 0 0 var(--accent); font-weight: 700;
+}
+.drawer .nav.active:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.drawer .nav.active svg { color: var(--accent); }
+.drawer .nav:hover:not(.active) { background: var(--surface-muted); }
+.nav-shortcut { color: var(--muted); opacity: 1; font-variant-numeric: tabular-nums; }
+.master-tab.active { background: var(--selected-bg); color: var(--text); }
+.picker-option.selected { background: var(--selected-bg); color: var(--text); font-weight: 700; }
+.picker-option.highlighted { background: var(--surface-muted); }
+.picker-option.selected.highlighted { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.page-button.current, .page-size-button.current {
+  background: var(--selected-bg); color: var(--text);
+  border-color: var(--accent); font-weight: 700;
+}
+.time-option.selected { background: var(--selected-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.calendar-day.selected, .calendar-day[aria-selected="true"] { background: var(--selected-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Drawer: compact nav, settings anchored at the bottom */
+.drawer nav { gap: 2px; }
+.drawer .nav { padding: 7px 10px; min-height: 38px; }
+.drawer-settings { gap: 6px; }
+.drawer-status { flex-wrap: wrap; line-height: 1.35; }
+
+/* No horizontal clipping in the counter at any window size */
+.panel.entry { min-width: 0; overflow-x: hidden; }
+.setup-checklist button { white-space: normal; text-align: left; min-width: 0; }
+.total-row { flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.sale-footer .primary { width: 100%; box-sizing: border-box; white-space: normal; }
+.counter-layout, .panel-slot, .panel-slot > .panel { min-width: 0; }

@@ -267,32 +267,30 @@ export function App() {
     active: boolean;
     current?: boolean;
     shortcut?: string;
-    purpose: string;
-    group: string;
     onClick: () => void;
   }> = [
     {
       key: "counter", label: t.counter, icon: <ScaleIcon size={18} />,
       active: view === "counter", current: view === "counter" && !profileId,
-      shortcut: "Alt+1", purpose: t.counterPurpose, group: t.dailyWork,
+      shortcut: "Alt+1",
       onClick: () => { setProfileId(null); setView("counter"); },
     },
     {
       key: "payments", label: t.payments, icon: <WalletIcon size={18} />,
       active: view === "payments", current: view === "payments" && !profileId,
-      shortcut: "Alt+2", purpose: t.paymentsPurpose, group: t.dailyWork,
+      shortcut: "Alt+2",
       onClick: () => { setProfileId(null); setView("payments"); },
     },
     {
       key: "master", label: t.masterData, icon: <BookIcon size={18} />,
       active: view === "master", current: view === "master" && !profileId,
-      shortcut: "Alt+3", purpose: t.masterPurpose, group: t.navRecords,
+      shortcut: "Alt+3",
       onClick: () => { setProfileId(null); setView("master"); },
     },
     {
       key: "reports", label: t.reports, icon: <ChartIcon size={18} />,
       active: view === "reports", current: view === "reports" && !profileId,
-      shortcut: "Alt+4", purpose: t.reportsPurpose, group: t.navRecords,
+      shortcut: "Alt+4",
       onClick: () => { setProfileId(null); setView("reports"); },
     },
   ];
@@ -329,11 +327,8 @@ export function App() {
           </button>
         </div>
         <nav aria-label="Primary">
-          {nav.map((item, index) => (
+          {nav.map((item) => (
             <div key={item.key} className="nav-entry">
-              {drawerOpen && (index === 0 || nav[index - 1]?.group !== item.group) && (
-                <p className="nav-group-label">{item.group}</p>
-              )}
             <button
               className={item.active ? "nav active" : "nav"}
               aria-current={item.current ? "page" : undefined}
@@ -343,10 +338,7 @@ export function App() {
             >
               {item.icon}
               {drawerOpen && (
-                <span className="nav-label">
-                  {item.label}
-                  <span className="nav-purpose">{item.purpose}</span>
-                </span>
+                <span className="nav-label">{item.label}</span>
               )}
               {drawerOpen && item.shortcut && <small className="nav-shortcut">{item.shortcut}</small>}
             </button>
@@ -370,7 +362,7 @@ export function App() {
                 title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
                 aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
               />
-              {t.database} · v{diagnostics?.app_version ?? "0.2.2"}
+              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{diagnostics?.app_version ?? "0.2.2"}
             </p>
           </div>
         ) : (

@@ -335,6 +335,8 @@ export function PartyProfile({
           <div className="profile-form">
             <SearchableSelect
               label={t.mergeDuplicateInto}
+              emptyText={t.noPeoplePicker}
+              noMatchText={t.noMatch}
               value={mergeDuplicate}
               clearable
               placeholder={t.search}
@@ -434,7 +436,7 @@ export function PartyProfile({
         <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
           <SectionHeader icon={<BookIcon size={18} />} title={farmer ? t.sellingHistory : t.buyingHistory} />
           {profile.sales.length === 0 ? (
-            <EmptyState icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
+            <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
           ) : (
             <ul className="rows compact-rows">
               {profile.sales.map((sale) => (
@@ -518,7 +520,7 @@ export function PartyProfile({
         <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
           <SectionHeader icon={<BoxIcon size={18} />} title={farmer ? t.itemsSold : t.itemsBought} />
           {profile.item_summary.length === 0 ? (
-            <EmptyState icon={<BoxIcon size={18} />} text={t.noItemsYet} />
+            <EmptyState compact icon={<BoxIcon size={18} />} text={t.noItemsYet} />
           ) : (
             <ul className="rows compact-rows">
               {profile.item_summary.map((row) => (
@@ -540,7 +542,7 @@ export function PartyProfile({
           <section className="panel" aria-label={t.priceRules}>
             <SectionHeader icon={<TagIcon size={18} />} title={t.priceRules} />
             {profile.price_rules.length === 0 ? (
-              <EmptyState icon={<TagIcon size={18} />} text={t.noPriceRulesYet} />
+              <EmptyState compact icon={<TagIcon size={18} />} text={t.noPriceRulesYet} />
             ) : (
               <ul className="rows compact-rows">
                 {profile.price_rules.map((rule) => (

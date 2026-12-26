@@ -16,6 +16,9 @@ interface Props {
   onChange: (value: string) => void;
   placeholder?: string;
   emptyText?: string;
+  noMatchText?: string;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
   clearable?: boolean;
   required?: boolean;
   disabled?: boolean;
@@ -39,7 +42,10 @@ export function SearchableSelect({
   options,
   onChange,
   placeholder,
-  emptyText = "-",
+  emptyText = "Nothing here yet.",
+  noMatchText,
+  emptyActionLabel,
+  onEmptyAction,
   clearable = false,
   required = false,
   disabled = false,
@@ -244,7 +250,35 @@ export function SearchableSelect({
         </button>
         {open && (
           <ul className={flipUp ? "picker-popover popover-up" : "picker-popover"} role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
-            {visible.length === 0 && <li className="picker-empty">{emptyText}</li>}
+            {visible.length === 0 && (
+              <li className="picker-empty">
+                <span>{options.length === 0 ? emptyText : (noMatchText ?? emptyText)}</span>
+                {options.length === 0 && emptyActionLabel && onEmptyAction && (
+                  <button
+                    type="button"
+                    className="primary picker-empty-action"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setOpen(false);
+                      setQuery("");
+                      onEmptyAction();
+                    }}
+                  >
+                    {emptyActionLabel}
+                  </button>
+                )}
+                {options.length > 0 && query && (
+                  <button
+                    type="button"
+                    className="ghost picker-empty-action"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setQuery("")}
+                  >
+                    {clearLabel}
+                  </button>
+                )}
+              </li>
+            )}
             {visible.map((option, index) => (
               <li
                 key={option.value || `empty-${index}`}

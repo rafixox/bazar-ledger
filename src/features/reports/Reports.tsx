@@ -126,7 +126,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
   return (
     <div className="grid">
       <section className="panel" aria-label={t.dailyReport}>
-        <SectionHeader icon={<ChartIcon size={18} />} title={t.dailyReport} description={t.dailyReportHelp} />
+        <SectionHeader icon={<ChartIcon size={18} />} title={t.dailyReport} />
         {dashboard && (
           <dl className="stats">
             <div><dt>{t.turnover}</dt><dd>{formatMoney(dashboard.turnover)}</dd></div>
@@ -186,9 +186,11 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
       </section>
 
       <section className="panel" aria-label={t.partyLedger}>
-        <SectionHeader icon={<BookIcon size={18} />} title={t.partyLedger} description={t.partyLedgerHelp} />
+        <SectionHeader icon={<BookIcon size={18} />} title={t.partyLedger} />
         <SearchableSelect
           label={`${t.farmer} / ${t.wholesaler}`}
+          emptyText={t.noPeoplePicker}
+          noMatchText={t.noMatch}
           value={ledgerParty}
           clearable
           placeholder={t.search}
@@ -346,7 +348,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
               </button>
             </li>
           ))}
-          {autoBackups.length === 0 && <li><EmptyState icon={<ShieldIcon size={18} />} text={t.autoBackups} /></li>}
+          {autoBackups.length === 0 && <li><EmptyState compact icon={<ShieldIcon size={18} />} title={t.autoBackups} text={t.noAutoBackupsYet} /></li>}
         </ul>
         {autoPreview && (
           <div className="preview-card" role="group" aria-label={t.restoreAutoBackup}>
@@ -397,7 +399,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             </button>
           </div>
         )}
-        <div className="reports-group"><SectionHeader icon={<ShieldIcon size={16} />} title={t.diagnostics} description={t.diagnosticsHelp} />
+        <div className="reports-group"><SectionHeader icon={<ShieldIcon size={16} />} title={t.diagnostics} />
         {diagnostics ? (
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
@@ -407,7 +409,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (
-          <EmptyState icon={<ShieldIcon size={18} />} text={t.unavailable} />
+          <EmptyState compact icon={<ShieldIcon size={18} />} title={t.diagnostics} text={t.diagnosticsUnavailable} actionLabel={t.retry} onAction={() => void onChanged()} />
         )}
         </div>
       </section>

@@ -27,3 +27,52 @@ describe("border radius rule", () => {
     }
   });
 });
+
+function hex(value: string): [number, number, number] {
+  const n = parseInt(value.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mix(a: string, b: string, weightA: number): [number, number, number] {
+  const ca = hex(a);
+  const cb = hex(b);
+  return ca.map((v, i) => v * weightA + (cb[i] ?? 0) * (1 - weightA)) as [
+    number,
+    number,
+    number,
+  ];
+}
+function luminance([r, g, b]: [number, number, number]): number {
+  const channel = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+function contrast(a: [number, number, number], b: [number, number, number]): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+describe("selected state contrast", () => {
+  it("uses a tinted selected background, not solid accent", () => {
+    expect(styles).toContain(
+      "--selected-bg: color-mix(in srgb, var(--accent) 14%, var(--surface))",
+    );
+    expect(styles).toContain(".drawer .nav.active");
+  });
+
+  it("keeps text and shortcut readable on the selected tint, light and dark", () => {
+    const themes = [
+      { surface: "#ffffff", accent: "#176b3a", text: "#17211a", muted: "#5b6a60" },
+      { surface: "#1a211c", accent: "#62c98a", text: "#edf3ee", muted: "#a9b8ad" },
+      // Custom green primary on both surfaces.
+      { surface: "#ffffff", accent: "#1e7d46", text: "#17211a", muted: "#5b6a60" },
+      { surface: "#1a211c", accent: "#4cc38a", text: "#edf3ee", muted: "#a9b8ad" },
+    ];
+    for (const theme of themes) {
+      const selected = mix(theme.accent, theme.surface, 0.14);
+      expect(contrast(hex(theme.text), selected)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex(theme.muted), selected)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

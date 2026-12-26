@@ -52,6 +52,52 @@ describe("SearchableSelect", () => {
   });
 });
 
+describe("SearchableSelect empty states", () => {
+  it("shows a proper empty message with an enroll action when there are no options", async () => {
+    const user = userEvent.setup();
+    const onEmptyAction = vi.fn();
+    render(
+      <SearchableSelect
+        label="Farmer"
+        value=""
+        options={[]}
+        onChange={vi.fn()}
+        placeholder="Search"
+        emptyText="No farmers yet. Enroll the first farmer."
+        emptyActionLabel="Enroll farmer"
+        onEmptyAction={onEmptyAction}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: /Farmer/ }));
+    expect(screen.getByText("No farmers yet. Enroll the first farmer.")).toBeTruthy();
+    expect(screen.queryByText("-")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Enroll farmer" }));
+    expect(onEmptyAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes no search match and offers clear", async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchableSelect
+        label="Farmer"
+        value=""
+        options={options}
+        onChange={vi.fn()}
+        placeholder="Search"
+        emptyText="No farmers yet."
+        noMatchText="No match for this search."
+        clearLabel="Clear"
+      />,
+    );
+    const combobox = screen.getByRole("combobox", { name: /Farmer/ });
+    await user.click(combobox);
+    await user.keyboard("zzzz");
+    expect(screen.getByText("No match for this search.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("option", { name: /Karim/ })).toBeTruthy();
+  });
+});
+
 describe("popover behavior", () => {
   it("opening one dropdown closes the other and keeps the selected value visible", async () => {
     const user = userEvent.setup();

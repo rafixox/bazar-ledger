@@ -99,7 +99,7 @@ export function Payments({
     }));
 
   return (
-    <div className="grid two">
+    <div className="grid two payments-layout">
       <section className="panel">
         <SectionHeader icon={<WalletIcon size={18} />} title={t.recordPayment} description={t.paymentDirectionHelp} />
         <form
@@ -130,6 +130,8 @@ export function Payments({
         >
           <SearchableSelect
             label={`${t.farmer} / ${t.wholesaler}`}
+            emptyText={t.noPeoplePicker}
+            noMatchText={t.noMatch}
             value={partyId}
             required
             placeholder={t.search}
@@ -196,6 +198,8 @@ export function Payments({
         >
           <SearchableSelect
             label={`${t.farmer} / ${t.wholesaler}`}
+            emptyText={t.noPeoplePicker}
+            noMatchText={t.noMatch}
             value={openingPartyId}
             required
             placeholder={t.search}
@@ -294,7 +298,7 @@ export function Payments({
             </li>
           ))}
         </ul>
-        {payments.length === 0 && <EmptyState icon={<WalletIcon size={18} />} text={search ? t.noMatchingSales : t.noPaymentsYet} actionLabel={search ? t.clearSearch : undefined} onAction={search ? () => { setSearch(""); setPage(0); } : undefined} />}
+        {payments.length === 0 && <EmptyState icon={<WalletIcon size={18} />} title={t.payments} text={search ? t.noMatchingSales : t.noPaymentsYet} actionLabel={search ? t.clearSearch : t.recordPayment} onAction={search ? () => { setSearch(""); setPage(0); } : () => document.querySelector<HTMLInputElement>(".payments-layout .picker-input")?.focus()} />}
         <Pagination
           t={t}
           total={total}
