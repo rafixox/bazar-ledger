@@ -156,3 +156,40 @@ reverted in `1386af3` and `3976954`; tree verified identical to
 bundled brand fonts. Done: TASK-414 compact live ledger with
 icon-only row actions, TASK-415 proper pagination, TASK-416 responsive
 layout for any window size, all on the old UI.
+
+## Product overhaul refactor (2026-12-26)
+
+Owner installed v0.2.1 on Mac and judged the app low effort and
+confusing, then directed: unclutter and refactor the whole app first,
+separate every task into its own space with priority, professional
+icons, only then build the DMG. Wave 2 items folded into the refactor.
+Done and pushed: shared Section/EmptyState and icon rules (`963c906`),
+operator-day navigation Counter Alt+1, Payments Alt+2, Master data
+Alt+3, Reports Alt+4 with purpose lines, Settings sections, update
+badge, updater auto-check on launch (`e5a3d05`), counter suggested
+price marking and ledger empty states (`d85d705`), master data,
+enrollment and profile spaces (`4800835`), payments direction labels,
+remembered method, reports grouping (`4b3629d`), Rust operator journey
+test enroll, sell, pay, receipt, edit, void, report, backup, import
+(`32a746a`).
+
+Owner Mac feedback on Master data: cluttered, confusing, text not
+showing. Root cause of invisible page-size text: the picker input had
+62px right padding inside a 76px box. Fixed app-wide (`c90b9be`):
+readable segmented Rows per page 10/25/50/100, default 25, pagination
+hidden at zero rows, count only for short lists. Master data rebuilt
+as one panel with Farmers, Wholesalers, Items, Units, Price rules
+tabs, list first, search, one primary add/enroll button opening a
+dialog, merge removed from the main flow into a separate warning
+dialog (`ddd20a1`). Hidden Settings dialog visibility bug fixed
+(`230f7a6`), master list scrolls with pagination visible (`cffb162`),
+payment row actions kept inside the panel (`aca56b8`).
+
+Verification: cargo fmt --check, clippy -D warnings, cargo test
+--workspace 51 passed, pnpm lint, typecheck, test 56 passed, build.
+Screenshots from the real Tauri app under Xvfb with fictional seed
+data (seed example removed after use, initial-view patch reverted):
+counter light/dark/Bangla dark, master light/dark/small 900x600,
+payments, reports, pagination closeup in docs/screenshots.
+Version 0.2.2 release follows this state. Blockers unchanged:
+BLK-009 PRD.md missing, BLK-012 OS signing certificates.

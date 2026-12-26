@@ -182,3 +182,12 @@ Timezone: Asia/Dhaka
   Note: 0.2.1 uses package name com.bazarledger.app, so it needs one
   manual install over the 0.2.0 test build and a backup import if
   test data matters. Later updates work inside the app.
+
+## 2026-12-26 product overhaul refactor
+
+Refactor before DMG per owner direction. Commits `963c906` to
+`aca56b8`: design system, navigation, counter, master, payments,
+reports, journey test, pagination fix, Master data tabs with dialogs
+and separate merge, hidden-dialog fix. Cargo 51 passed, pnpm 56
+passed, lint/typecheck/build/clippy/fmt green. Screenshots refreshed
+light/dark/Bangla/small. Releasing v0.2.2 for Mac updater test.

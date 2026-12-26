@@ -214,3 +214,17 @@ timing.
 - Daily closing checklist: reports grouping in R5 covers the numbers;
   a checklist is new scope, defer until owner asks.
 - Density presets per view: skip, one density setting is clearer.
+
+## Refactor completion evidence (2026-12-26)
+
+All refactor tasks R1 to R6 landed as feature commits `963c906`,
+`e5a3d05`, `d85d705`, `4800835`, `4b3629d`, `32a746a`, plus owner Mac
+Master data feedback round `c90b9be` (pagination), `ddd20a1` (Master
+tabs and dialogs, merge separated), `230f7a6` (hidden dialog),
+`cffb162` (master list scroll), `aca56b8` (payment rows). Wave 3:
+Bangla preset color names deferred, recent parties first deferred to
+backend ordering task, daily closing checklist deferred as new scope,
+per-view density skipped by design. Verification: cargo 51 passed,
+pnpm 56 passed, lint/typecheck/build/clippy/fmt green, grep proofs
+clean. Screenshots: docs/screenshots counter light/dark/Bangla dark,
+master light/dark/small, payments, reports, pagination closeup.

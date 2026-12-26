@@ -212,6 +212,15 @@ For each substantial task, add or link a detail section:
 - [x] TASK-418 `DONE` - Live ledger plain party names (no outline box),
   farmer F-code and wholesaler W-code beside names, and filter by item
   with a custom searchable picker at query level in Rust.
-- [ ] TASK-419 `IN_PROGRESS` - In-app updater with user permission:
+- [ ] TASK-419 `DONE` (v0.2.0/v0.2.1 released, latest.json signed) - In-app updater with user permission:
   Tauri updater plugin, GitHub Releases latest.json, signed updater
   bundles, never silent.
+- [x] TASK-420 `DONE` - Product overhaul refactor: task separation,
+  operator-day navigation, professional icon rules, suggested price,
+  direction labels, reports grouping, empty states, update badge,
+  journey test. Commits `963c906`..`32a746a`.
+- [x] TASK-421 `DONE` - Master data tabs (Farmers, Wholesalers, Items,
+  Units, Price rules), add/enroll/edit dialogs, merge in separate
+  warning dialog, readable segmented pagination app-wide, default 25
+  per page, hidden at zero rows. Commits `c90b9be`, `ddd20a1`,
+  `230f7a6`, `cffb162`, `aca56b8`. Cargo 51, pnpm 56 passed.
