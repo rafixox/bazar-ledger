@@ -189,3 +189,7 @@ For each substantial task, add or link a detail section:
 - `2109c20` docs: refreshed screenshots and counter save bar fix.
 - `3ab586e` feat: left drawer navigation and settings.
 - Tests at session end: cargo workspace 31 passed, clippy `-D warnings` passed, npm lint/typecheck/build passed, npm test 24 passed. Layout visually checked at 1366x768 and 1920x1080 with fictional data.
+
+## QA session (2026-12-26)
+
+- [ ] TASK-1201 `IN_PROGRESS` - Full module-by-module QA: domain, application, SQLite/backup, PDF/CSV, Tauri commands, shell, counter/live ledger, master data/enrollment/profiles, payments/reports, custom controls, state/races, end-to-end interlinks. Baseline at `d949060`: cargo 32 tests passed, npm 28 tests passed, tree clean, CI green. Findings so far include manual price override ignored when a price rule exists, sale note/payment reference erased on edit, merged party reactivation, native window.prompt in edit/void flows, double-submit gaps on payments, and restore failure leaving the database closed. Fixes land in feature commits with regression tests; full report in `project-management/phase-reports/2026-12-26-qa-session.md` when done.
