@@ -44,6 +44,7 @@ import {
   MenuIcon,
   RestoreIcon,
   ScaleIcon,
+  KeyboardIcon,
   SettingsIcon,
   WalletIcon,
   XIcon,
@@ -103,6 +104,7 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [updateWaiting, setUpdateWaiting] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
   const openProfile = useCallback(
@@ -246,7 +248,7 @@ export function App() {
       }
       if (!event.altKey) return;
       if (document.querySelector(".modal-backdrop")) return;
-      const views: View[] = ["counter", "master", "payments", "reports"];
+      const views: View[] = ["counter", "payments", "master", "reports"];
       const index = Number(event.key) - 1;
       if (views[index]) {
         event.preventDefault();
@@ -265,42 +267,32 @@ export function App() {
     active: boolean;
     current?: boolean;
     shortcut?: string;
+    purpose: string;
+    group: string;
     onClick: () => void;
   }> = [
     {
-      key: "counter",
-      label: t.counter,
-      icon: <ScaleIcon />,
-      active: view === "counter",
-      current: view === "counter" && !profileId,
-      shortcut: "Alt+1",
+      key: "counter", label: t.counter, icon: <ScaleIcon size={18} />,
+      active: view === "counter", current: view === "counter" && !profileId,
+      shortcut: "Alt+1", purpose: t.counterPurpose, group: t.dailyWork,
       onClick: () => { setProfileId(null); setView("counter"); },
     },
     {
-      key: "master",
-      label: t.masterData,
-      icon: <BookIcon />,
-      active: view === "master",
-      current: view === "master" && !profileId,
-      shortcut: "Alt+2",
-      onClick: () => { setProfileId(null); setView("master"); },
-    },
-    {
-      key: "payments",
-      label: t.payments,
-      icon: <WalletIcon />,
-      active: view === "payments",
-      current: view === "payments" && !profileId,
-      shortcut: "Alt+3",
+      key: "payments", label: t.payments, icon: <WalletIcon size={18} />,
+      active: view === "payments", current: view === "payments" && !profileId,
+      shortcut: "Alt+2", purpose: t.paymentsPurpose, group: t.dailyWork,
       onClick: () => { setProfileId(null); setView("payments"); },
     },
     {
-      key: "reports",
-      label: t.reports,
-      icon: <ChartIcon />,
-      active: view === "reports",
-      current: view === "reports" && !profileId,
-      shortcut: "Alt+4",
+      key: "master", label: t.masterData, icon: <BookIcon size={18} />,
+      active: view === "master", current: view === "master" && !profileId,
+      shortcut: "Alt+3", purpose: t.masterPurpose, group: t.navRecords,
+      onClick: () => { setProfileId(null); setView("master"); },
+    },
+    {
+      key: "reports", label: t.reports, icon: <ChartIcon size={18} />,
+      active: view === "reports", current: view === "reports" && !profileId,
+      shortcut: "Alt+4", purpose: t.reportsPurpose, group: t.navRecords,
       onClick: () => { setProfileId(null); setView("reports"); },
     },
   ];
@@ -337,9 +329,12 @@ export function App() {
           </button>
         </div>
         <nav aria-label="Primary">
-          {nav.map((item) => (
+          {nav.map((item, index) => (
+            <div key={item.key} className="nav-entry">
+              {drawerOpen && (index === 0 || nav[index - 1]?.group !== item.group) && (
+                <p className="nav-group-label">{item.group}</p>
+              )}
             <button
-              key={item.key}
               className={item.active ? "nav active" : "nav"}
               aria-current={item.current ? "page" : undefined}
               aria-label={item.label}
@@ -347,9 +342,15 @@ export function App() {
               onClick={item.onClick}
             >
               {item.icon}
-              {drawerOpen && <span className="nav-label">{item.label}</span>}
+              {drawerOpen && (
+                <span className="nav-label">
+                  {item.label}
+                  <span className="nav-purpose">{item.purpose}</span>
+                </span>
+              )}
               {drawerOpen && item.shortcut && <small className="nav-shortcut">{item.shortcut}</small>}
             </button>
+            </div>
           ))}
         </nav>
         {drawerOpen ? (
@@ -361,7 +362,7 @@ export function App() {
               aria-haspopup="dialog"
               onClick={() => setSettingsOpen(true)}
             >
-              <SettingsIcon size={15} /> {t.settings}
+              <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>1</span>}
             </button>
             <p className="drawer-status">
               <span
@@ -377,8 +378,8 @@ export function App() {
             <button
               type="button"
               className="nav"
-              title={t.settings}
-              aria-label={t.settings}
+              title={updateWaiting ? `${t.settings}: ${t.updateWaiting}` : t.settings}
+              aria-label={updateWaiting ? `${t.settings}: ${t.updateWaiting}` : t.settings}
               aria-haspopup="dialog"
               onClick={() => setSettingsOpen(true)}
             >
@@ -586,8 +587,8 @@ export function App() {
       </footer>
       </div>
 
-      {settingsOpen && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setSettingsOpen(false)}>
+      {(
+        <div hidden={!settingsOpen} className="modal-backdrop" role="presentation" onClick={() => setSettingsOpen(false)}>
           <div
             className="modal-panel settings-dialog"
             role="dialog"
@@ -604,13 +605,14 @@ export function App() {
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
-                autoFocus
                 onClick={() => setSettingsOpen(false)}
               >
                 <XIcon />
               </button>
             </div>
             <div className="settings-dialog-body">
+              <section className="settings-section" aria-label={t.appearance}>
+              <h3 className="with-icon"><SettingsIcon size={15} />{t.appearance}</h3>
               <SearchableSelect
                 label={t.language}
                 value={locale}
@@ -642,7 +644,18 @@ export function App() {
               >
                 {t.density}: {density === "compact" ? t.compact : t.comfortable}
               </button>
-              <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.1"} />
+              </section>
+              <section className="settings-section" aria-label={t.keyboardShortcuts}>
+                <h3 className="with-icon"><KeyboardIcon size={15} />{t.keyboardShortcuts}</h3>
+                <ul className="shortcut-list">
+                  <li><span>{t.shortcutViews}</span><span><kbd>Alt+1</kbd> <kbd>Alt+2</kbd> <kbd>Alt+3</kbd> <kbd>Alt+4</kbd></span></li>
+                  <li><span>{t.shortcutDrawer}</span><kbd>Ctrl+B</kbd></li>
+                  <li><span>{t.shortcutPanels}</span><kbd>Esc</kbd></li>
+                </ul>
+              </section>
+              <section className="settings-section" aria-label={t.appUpdates}>
+                <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.1"} visible onAvailableChange={setUpdateWaiting} />
+              </section>
             </div>
           </div>
         </div>

@@ -16,9 +16,11 @@ import {
 interface Props {
   t: Record<MessageKey, string>;
   currentVersion: string;
+  visible: boolean;
+  onAvailableChange?: (available: boolean) => void;
 }
 
-export function UpdateSettings({ t, currentVersion }: Props) {
+export function UpdateSettings({ t, currentVersion, visible, onAvailableChange }: Props) {
   const [phase, setPhase] = useState<UpdatePhase>("idle");
   const [update, setUpdate] = useState<Update | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
@@ -82,8 +84,13 @@ export function UpdateSettings({ t, currentVersion }: Props) {
     }
   }
 
+  useEffect(() => {
+    onAvailableChange?.(phase === "available" || phase === "ready");
+  }, [phase, onAvailableChange]);
+
   const busy = phase === "checking" || phase === "downloading" || phase === "installing";
 
+  if (!visible) return null;
   return (
     <div className="update-settings">
       <span className="field-label">{t.appUpdates}</span>
