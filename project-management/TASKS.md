@@ -203,3 +203,6 @@ For each substantial task, add or link a detail section:
   long lists, query-level in Rust where data grows.
 - [x] TASK-416 `DONE` - Responsive layout at small, 1366x768,
   1920x1080, and large window sizes.
+- [ ] TASK-417 `IN_PROGRESS` - Custom theming: user picks any primary
+  color, system generates secondary, tertiary, surfaces, and semantic
+  palette with contrast guard, on top of the old default UI.

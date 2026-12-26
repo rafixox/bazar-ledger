@@ -99,3 +99,5 @@ Timezone: Asia/Dhaka
   window lowered to 760x520. Commits `23392da`, `6689ef2` plus
   screenshot and responsive fix commit. Tests: cargo 50 passed, npm 39
   passed, clippy, fmt, lint, typecheck, build passed.
+- TASK-417 IN_PROGRESS: custom theme feature requested by owner. Old UI
+  remains the default; custom color is a user option in drawer settings.
