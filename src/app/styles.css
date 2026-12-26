@@ -686,3 +686,19 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); out
 @media (max-width: 640px) { .theme-previews { grid-template-columns: minmax(0, 1fr); } }
 
 .drawer-settings .theme-dialog .theme-swatch, .theme-dialog .theme-swatch { width: 34px; height: 34px; flex: none; }
+.drawer-settings-button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 8px 10px; }
+.settings-dialog { width: min(520px, calc(100vw - 36px)); }
+.settings-dialog-body { display: grid; gap: 10px; overflow-y: auto; max-height: calc(92vh - 90px); padding: 2px; }
+.settings-dialog .density-toggle { width: 100%; padding: 8px 10px; }
+.notice {
+  position: fixed; right: 16px; bottom: 44px; z-index: 90;
+  max-width: min(440px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--success); border-radius: var(--radius);
+  padding: 10px 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+.notice.error { border-color: var(--danger); }
+.setup-checklist { display: grid; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; background: var(--surface-muted); }
+.setup-checklist p { margin: 0; font-weight: 700; }
+.setup-checklist button { justify-content: flex-start; }

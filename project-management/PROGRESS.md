@@ -172,3 +172,13 @@ Timezone: Asia/Dhaka
   does not carry over automatically; export a .bazarledger backup and
   import it, or start fresh. One manual install is needed for this
   identifier change; in-app updates work after that.
+- Product audit done: project-management/phase-reports/2026-12-26-product-audit.md
+  Wave 1 implemented: drawer decluttered to four-place nav, business
+  date, Settings button, database status; language, theme, app color,
+  density, and updates moved to a Settings dialog; notices overlay
+  without layout shift; counter heading is New sale, validation names
+  the missing field, setup checklist with action buttons when farmer,
+  wholesaler, or item data is missing. Version 0.2.1 for Mac retest.
+  Note: 0.2.1 uses package name com.bazarledger.app, so it needs one
+  manual install over the 0.2.0 test build and a backup import if
+  test data matters. Later updates work inside the app.

@@ -187,12 +187,19 @@ export function SaleEntry({
 
   async function save(reason?: string) {
     if (savingRef.current) return;
-    if (
-      !farmerId ||
-      !wholesalerId ||
-      lines.some((line) => !line.itemId || !line.unitId || !line.quantity)
-    ) {
-      notify(t.select, true);
+    const missing = !farmerId
+      ? t.farmer
+      : !wholesalerId
+        ? t.wholesaler
+        : lines.some((line) => !line.itemId)
+          ? t.item
+          : lines.some((line) => !line.unitId)
+            ? t.unit
+            : lines.some((line) => !line.quantity)
+              ? t.quantity
+              : null;
+    if (missing) {
+      notify(`${t.missingField}: ${missing}`, true);
       return;
     }
     savingRef.current = true;
@@ -245,11 +252,26 @@ export function SaleEntry({
     <>
       <form className="panel entry" onSubmit={submit}>
         <div className="panel-head">
-          <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
+          <h2>{editing ? t.editSale : t.newSale}</h2>
           {headerAction}
         </div>
         {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) &&
-          !editing && <p className="hint setup-hint">{t.setupHint}</p>}
+          !editing && (
+            <div className="setup-checklist">
+              <p>{t.setupTitle}</p>
+              {farmers.length === 0 && (
+                <button type="button" className="ghost" onClick={() => setQuickEnroll("farmer")}>
+                  1. {t.enrollFarmer}
+                </button>
+              )}
+              {wholesalers.length === 0 && (
+                <button type="button" className="ghost" onClick={() => setQuickEnroll("wholesaler")}>
+                  2. {t.enrollWholesaler}
+                </button>
+              )}
+              {items.length === 0 && <p className="hint">3. {t.addItemFirst}</p>}
+            </div>
+          )}
         {editing && (
           <button type="button" className="ghost" onClick={onCancelEdit}>
             {t.cancelEdit}

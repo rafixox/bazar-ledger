@@ -208,3 +208,10 @@ export const PowerIcon = ({ size }: { size?: number | undefined }) => (
     <path d="M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0" />
   </Icon>
 );
+
+export const SettingsIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+  </Icon>
+);

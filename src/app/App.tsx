@@ -39,14 +39,12 @@ import {
   ChartIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  DownloadIcon,
-  LeafIcon,
   LogoMark,
   MaximizeIcon,
   MenuIcon,
   RestoreIcon,
   ScaleIcon,
-  StoreIcon,
+  SettingsIcon,
   WalletIcon,
   XIcon,
 } from "../shared/ui/icons";
@@ -104,6 +102,7 @@ export function App() {
     () => localStorage.getItem("bazar-ledger-drawer") !== "collapsed",
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
   const openProfile = useCallback(
@@ -287,28 +286,6 @@ export function App() {
       onClick: () => { setProfileId(null); setView("master"); },
     },
     {
-      key: "enroll-farmer",
-      label: t.enrollFarmer,
-      icon: <LeafIcon />,
-      active: view === "master" && enrollKind === "farmer",
-      onClick: () => {
-        setProfileId(null);
-        setEnrollKind("farmer");
-        setView("master");
-      },
-    },
-    {
-      key: "enroll-wholesaler",
-      label: t.enrollWholesaler,
-      icon: <StoreIcon />,
-      active: view === "master" && enrollKind === "wholesaler",
-      onClick: () => {
-        setProfileId(null);
-        setEnrollKind("wholesaler");
-        setView("master");
-      },
-    },
-    {
       key: "payments",
       label: t.payments,
       icon: <WalletIcon />,
@@ -377,50 +354,22 @@ export function App() {
         </nav>
         {drawerOpen ? (
           <div className="drawer-settings">
-            <h2>{t.settings}</h2>
             <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-            <SearchableSelect
-              label={t.language}
-              value={locale}
-              searchable={false}
-              options={[
-                { value: "en", label: "English" },
-                { value: "bn", label: "বাংলা" },
-              ]}
-              onChange={(value) => setLocale(value as Locale)}
-            />
-            <SearchableSelect
-              label={t.theme}
-              value={theme}
-              searchable={false}
-              options={[
-                { value: "system", label: t.system },
-                { value: "light", label: t.light },
-                { value: "dark", label: t.dark },
-              ]}
-              onChange={(value) => setTheme(value as ThemePreference)}
-            />
-            <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
             <button
               type="button"
-              className="ghost density-toggle"
-              aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
-              title={t.density}
-              onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+              className="ghost drawer-settings-button"
+              aria-haspopup="dialog"
+              onClick={() => setSettingsOpen(true)}
             >
-              {t.density}: {density === "compact" ? t.compact : t.comfortable}
+              <SettingsIcon size={15} /> {t.settings}
             </button>
-            <button type="button" className="ghost" onClick={() => { setProfileId(null); setView("reports"); }}>
-              <DownloadIcon size={14} /> {t.reportsAndBackup}
-            </button>
-            <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.0"} />
             <p className="drawer-status">
               <span
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
                 title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
                 aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
               />
-              {t.database} · v{diagnostics?.app_version ?? "0.2.0"}
+              {t.database} · v{diagnostics?.app_version ?? "0.2.1"}
             </p>
           </div>
         ) : (
@@ -428,15 +377,16 @@ export function App() {
             <button
               type="button"
               className="nav"
-              title={t.reportsAndBackup}
-              aria-label={t.reportsAndBackup}
-              onClick={() => { setProfileId(null); setView("reports"); }}
+              title={t.settings}
+              aria-label={t.settings}
+              aria-haspopup="dialog"
+              onClick={() => setSettingsOpen(true)}
             >
-              <DownloadIcon />
+              <SettingsIcon />
             </button>
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
-              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.0"}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.1"}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
           </div>
@@ -635,6 +585,68 @@ export function App() {
         <span>{t.wholesalerOutstanding}: <strong className="wholesaler-amount">{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
       </footer>
       </div>
+
+      {settingsOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setSettingsOpen(false)}>
+          <div
+            className="modal-panel settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.settings}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setSettingsOpen(false);
+            }}
+          >
+            <div className="panel-head">
+              <h2>{t.settings}</h2>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                autoFocus
+                onClick={() => setSettingsOpen(false)}
+              >
+                <XIcon />
+              </button>
+            </div>
+            <div className="settings-dialog-body">
+              <SearchableSelect
+                label={t.language}
+                value={locale}
+                searchable={false}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "bn", label: "বাংলা" },
+                ]}
+                onChange={(value) => setLocale(value as Locale)}
+              />
+              <SearchableSelect
+                label={t.theme}
+                value={theme}
+                searchable={false}
+                options={[
+                  { value: "system", label: t.system },
+                  { value: "light", label: t.light },
+                  { value: "dark", label: t.dark },
+                ]}
+                onChange={(value) => setTheme(value as ThemePreference)}
+              />
+              <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
+              <button
+                type="button"
+                className="ghost density-toggle"
+                aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
+                title={t.density}
+                onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+              >
+                {t.density}: {density === "compact" ? t.compact : t.comfortable}
+              </button>
+              <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.1"} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
