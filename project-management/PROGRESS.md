@@ -23,7 +23,7 @@ Timezone: Asia/Dhaka
 | 05 | Accounting and party ledgers | DONE | Domain + DB tests reconcile sale/payment/partial/opening/void |
 | 06 | Editing, reversals, and audit | DONE | Edit = preserve prior version in audit, reverse active ledger effects, repost, revision++; void/reversal tested |
 | 07 | Dashboard and reports | DONE | Dashboard, item activity by unit, party ledger, CSV export; PDF deferred |
-| 08 | Backup, restore, and portability | IN_PROGRESS | Manual verified backup + safe restore with safety copy; automatic backup pending |
+| 08 | Backup, restore, and portability | DONE | Manual + automatic daily backup (7 retained, verified) + safe restore with safety copy |
 | 09 | Server and PostgreSQL synchronization | IN_PROGRESS | Axum push/pull, idempotency, conflicts, outbox, diagnostics; remote materialization + live PG verification pending (BLK-011) |
 | 10 | Cross-platform release readiness | NOT_STARTED | Release workflow configured; installers unverified |
 | 11 | Post-MVP enhancements | DEFERRED | Post-MVP |

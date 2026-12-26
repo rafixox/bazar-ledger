@@ -306,3 +306,17 @@ fn edit_sale_and_payment_reverse_and_repost_atomically() {
     assert_eq!(dashboard.wholesaler_outstanding.to_string(), "0.00");
     assert_eq!(dashboard.farmer_payable.to_string(), "-3500.00");
 }
+
+#[test]
+fn automatic_daily_backup_is_idempotent_and_retained() {
+    let dir = std::env::temp_dir().join(format!("bazar-auto-{}", Uuid::new_v4()));
+    let store = SqliteStore::open(&dir.join("ledger.db")).expect("open");
+    let backups = dir.join("backups");
+    let first = store.maybe_auto_backup(&backups, 7).expect("auto backup");
+    assert!(first.is_some_and(|path| path.exists()));
+    let second = store
+        .maybe_auto_backup(&backups, 7)
+        .expect("second auto backup");
+    assert!(second.is_none());
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -284,6 +284,9 @@ pub fn run() {
                 SqliteStore::open(&data_dir.join("bazar-ledger.db"))
                     .map_err(|error| error.to_string())?,
             );
+            if let Err(error) = store.maybe_auto_backup(&data_dir.join("backups"), 7) {
+                tracing::warn!(error = %error, "automatic backup failed");
+            }
             let service = LedgerService::new(store.clone());
             app.manage(AppState { service, store });
             Ok(())

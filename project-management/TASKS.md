@@ -106,7 +106,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 ## Phase 08 - Backup, restore, and portability
 
 - [x] TASK-801 `DONE` - Manual backup.
-- [ ] TASK-802 `IN_PROGRESS` - Automatic backup and retention.
+- [x] TASK-802 `DONE` - Automatic backup and retention.
 - [x] TASK-803 `DONE` - Backup verification.
 - [x] TASK-804 `DONE` - Safe restore workflow.
 - [x] TASK-805 `DONE` - Full data export.

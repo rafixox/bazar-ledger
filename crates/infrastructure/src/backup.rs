@@ -121,3 +121,35 @@ impl SqliteStore {
         Ok(safety)
     }
 }
+
+impl SqliteStore {
+    pub fn maybe_auto_backup(
+        &self,
+        directory: &Path,
+        retention: usize,
+    ) -> Result<Option<PathBuf>, AppError> {
+        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        std::fs::create_dir_all(directory).map_err(storage)?;
+        let destination = directory.join(format!("auto-{today}.db"));
+        if destination.exists() {
+            verify_backup(&destination)?;
+            return Ok(None);
+        }
+        self.backup_to(&destination)?;
+        let mut backups: Vec<PathBuf> = std::fs::read_dir(directory)
+            .map_err(storage)?
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("auto-") && name.ends_with(".db"))
+            })
+            .collect();
+        backups.sort();
+        while backups.len() > retention.max(1) {
+            let oldest = backups.remove(0);
+            std::fs::remove_file(oldest).map_err(storage)?;
+        }
+        Ok(Some(destination))
+    }
+}
