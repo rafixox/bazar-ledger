@@ -53,7 +53,18 @@ Timezone: Asia/Dhaka
 - BLK-009 PRD.md missing (owner action). BLK-001..008 open interim decisions.
 - BLK-010 resolved. BLK-011 resolved out-of-scope (DEC-007).
 
+## Session 3 (2026-12-26)
+
+- Upgrade/fresh-install automated tests, enrollment with duplicate
+  prevention and merge (schema v4), PDF reports, signing-ready release
+  workflow, resizable panels, hand-drawn logo/icons/plain copy, left
+  drawer. Commits `eb79b63`..`3ab586e`, all pushed.
+- Cargo 31 tests, npm 24 tests, clippy/lint/typecheck/build passed.
+  Release dispatch 51917961196 success on all three platforms unsigned.
+- Details: `phase-reports/2026-12-26-session-3.md`.
+
 ## Next action
 
 1. BLK-009: reconcile when owner shares PRD.md.
-2. TASK-1005/1006 upgrade + fresh-install tests; TASK-707 PDF decision.
+2. BLK-012: owner adds signing secrets, then verify signed installers.
+3. TASK-1005/1006 manual smoke on real macOS/Windows machines.

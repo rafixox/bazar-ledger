@@ -123,3 +123,15 @@ There is no sync or server. Schema v3 dropped the former sync tables
 - Ledger entries by party and business time.
 
 This is a schema plan, not executable migration SQL. Final migrations must be based on approved accounting decisions and repository conventions.
+
+## 9. Schema v4 party enrollment fields (2026-12-26)
+
+`parties` gained `code` (F-0001/W-0001, unique per market and kind, never
+reused), `normalized_name`, `normalized_phone`, and `merged_into_id`.
+Indexes: unique `(market_id, kind, code)` where code is not null, and
+unique `(market_id, kind, normalized_name, normalized_phone)` where the
+normalized phone is non-empty. The exact-duplicate index is only created
+when no existing duplicate groups would break migration; older databases
+with duplicates still open, and the index is retried on later opens after
+the duplicates are merged. Migration backfills codes and normalized
+fields and takes the usual pre-migration backup first.

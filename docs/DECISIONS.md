@@ -89,3 +89,33 @@ sync/TLS/device credentials) is closed as out of scope, not a blocker.
 - Consequences:
 - Owner approval:
 - Related tasks:
+
+## DEC-008 - Enrollment, duplicate prevention, and merge (2026-12-26)
+
+Farmers and wholesalers enroll separately with minimal information and get
+permanent codes (F-0001, W-0001, never reused). Names and phone numbers are
+normalized (Bangla and English, +880/880/0 forms) for duplicate checks.
+Exact duplicates are blocked in the service and by database unique indexes.
+Similar names, same-name, and same-phone matches warn and need explicit
+confirmation plus distinguishing information. A duplicate can be merged
+into the primary party atomically with audit records; the duplicate is
+deactivated, never hard-deleted. Backup import stays replace-only and
+reports duplicate groups in the preview instead of silently merging.
+
+## DEC-009 - PDF reports use a Latin font for now (2026-12-26)
+
+Daily summary and party ledger PDFs are generated in Rust with no new
+dependency. Bangla text needs an embedded font plus complex-script shaping
+to render correctly, so the PDF is English with a Latin font and says so in
+the document when non-Latin names appear as "?". Full names remain in the
+app and CSV export. Revisit if a reliable Bangla PDF path is chosen.
+
+## DEC-010 - Hand-made identity, no AI look (2026-12-26)
+
+The logo is a hand-drawn vector (balance scale over an open ledger book,
+`docs/branding/`), interface icons are one hand-drawn SVG set
+(`src/shared/ui/icons.tsx`), and there are no emojis or stock/AI images in
+the app. Copy is plain and concrete, without em dashes in user-facing
+text. The counter and ledger panels resize and maximize, navigation and
+settings live in a collapsible left drawer, and the interface stays
+minimal enough for a first-day operator and fast enough for a pro.

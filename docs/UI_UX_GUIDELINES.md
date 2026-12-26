@@ -106,3 +106,20 @@ DatePicker, TimePicker, Checkbox, SearchInput), matching dark/light
 themes, keyboard-first, accessible, Bangla/English. The searchable
 picker itself is the search; do not duplicate a separate search box next
 to a dropdown.
+
+## Session 3 layout rules (2026-12-26)
+
+- Navigation and settings live in a collapsible left drawer (224px
+  expanded, 58px icon rail, Ctrl+B, persisted). The top bar is one slim
+  strip with the view title and business date. Settings (business date,
+  language, theme, density, backup shortcut, database status) sit at the
+  drawer bottom.
+- Counter and Live Ledger split with a draggable, keyboard-operable
+  divider (default 42/58, persisted). Either panel maximizes to full
+  width with a slim restore rail; Escape restores. The sale form keeps
+  its data across toggles and its total/save bar stays visible.
+- Farmer and wholesaler enrollment are separate flows with live duplicate
+  warnings. Quick enroll from the counter returns the new party selected.
+- Icons are the hand-drawn set in `src/shared/ui/icons.tsx`. No emojis, no
+  native controls, no em dashes in user-facing copy. Ledger rows use
+  ruled lines, tabular numerals, and stamp-style status labels.

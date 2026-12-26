@@ -89,14 +89,26 @@ server/sync without a new owner decision.
 
 ## Known gaps
 
-- PRD.md missing (BLK-009) — owner to share; reconcile interim assumptions then.
+- PRD.md missing (BLK-009), owner to share; reconcile interim assumptions then.
 - BLK-001..008 product questions open with safe interim approaches.
-- PDF reports deferred (TASK-707). Merge-import intentionally not implemented.
-- Installers are unsigned; OS Gatekeeper/SmartScreen warnings expected until
-  code signing is set up.
+- Code signing ready but blocked on owner certificates (BLK-012);
+  installers are unsigned until secrets are added.
+- Manual install/upgrade smoke on real macOS/Windows machines pending
+  (TASK-1005/1006 IN_REVIEW; checklist in `docs/RELEASE_CHECKLIST.md`).
+- PDF reports use a Latin font; Bangla names show as "?" in PDF (DEC-009).
+- Merge-import intentionally not implemented; backup import is replace-only
+  and reports duplicate groups in the preview.
+
+## Session 3 state
+
+Schema v4 with party codes and duplicate prevention. Enrollment, merge,
+PDF reports, resizable panels, left drawer, hand-drawn logo and icons are
+in. Cargo 31 tests and npm 24 tests pass; CI green; release dispatch
+51917961196 built unsigned installers on Linux, macOS, and Windows.
+Evidence in `phase-reports/2026-12-26-session-3.md`.
 
 ## Handoff
 
-Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: reconcile PRD when shared
-(BLK-009); otherwise TASK-1005/1006 upgrade + fresh-install tests, then
-TASK-707 PDF decision.
+Read `NEXT_STEPS.md` and `BLOCKERS.md`. Exact next task: BLK-009
+reconciliation when the owner shares PRD.md. Until then, BLK-012 signing
+secrets and the manual per-OS smoke checklist are the open items.

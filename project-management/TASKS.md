@@ -100,7 +100,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-704 `DONE` - Farmer and wholesaler reports.
 - [x] TASK-705 `DONE` - Outstanding and payment reports.
 - [x] TASK-706 `DONE` - CSV export.
-- [ ] TASK-707 `DEFERRED` - PDF/print report if approved.
+- [x] TASK-707 `DONE` - PDF reports: daily summary and party ledger export from Reports (English/Latin font, DEC-009), saved via OS save dialog, tested totals and pagination (`7bcf225`). Receipt printing remains BLK-008.
 - [x] TASK-708 `DONE` - Report reconciliation tests.
 
 ## Phase 08 - Backup, restore, and portability
@@ -128,8 +128,8 @@ new owner decision. Portability is the `.bazarledger` backup file (Phase 08).
 - [x] TASK-1002 `DONE` - Windows build and installer (run 51915926982; unsigned).
 - [x] TASK-1003 `DONE` - Linux build and package (run 51915926982).
 - [ ] TASK-1004 `IN_PROGRESS` - Versioning and release notes.
-- [ ] TASK-1005 `NOT_STARTED` - Upgrade and migration tests.
-- [ ] TASK-1006 `NOT_STARTED` - Fresh install and uninstall/reinstall tests.
+- [x] TASK-1005 `IN_REVIEW` - Upgrade and migration tests automated for schema v1/v2/v3 to v4 with data, backup-before-migration, failed-migration recovery, newer-schema refusal (`eb79b63`, `3f08b58`). Manual upgrade smoke on real macOS/Windows machines still pending (RELEASE_CHECKLIST).
+- [x] TASK-1006 `IN_REVIEW` - Fresh-install tests automated: empty app-data creation, defaults, first sale/payment, backup to reinstall to import round-trip, frontend first-run states (`eb79b63`). Manual fresh install and uninstall/reinstall per OS still pending real machines (RELEASE_CHECKLIST).
 - [ ] TASK-1007 `NOT_STARTED` - Release acceptance report.
 
 ## Task detail template
@@ -175,3 +175,15 @@ For each substantial task, add or link a detail section:
 - Tests: `cargo test --workspace` 16 passed; clippy `-D warnings` passed; `npm run lint`/`npm test` (11)/`npm run build` passed; grep proof no native controls in `src/`.
 - Installers: release dispatch 51914971464 built Linux + macOS, Windows failed on missing `icon.ico` (fixed `9b39d4c`); re-dispatch 51915926982 all three jobs success with artifacts (TASK-108/1001/1002/1003 DONE, unsigned).
 - Screenshots refreshed from the real Tauri app under Xvfb (fictional data; temporary demo patch reverted, never committed).
+
+## Session 3 evidence (2026-12-26)
+
+- `eb79b63` test: cover schema upgrades and fresh install (TASK-1005/1006 automated; CI 51917233354 success).
+- `6bfeef7` feat: resizable counter ledger panels and minimal shell (CI 51917379437 success).
+- `3f08b58` feat: farmer and wholesaler enrollment with duplicate prevention, schema v4, merge (CI 51917787770 success).
+- `7bcf225` feat: daily summary and party ledger PDF reports (TASK-707; CI 51917913247 success).
+- `849222f` ci: signing-ready release workflow and install smoke checklist (CI 51917955014 success; release dispatch 51917961196 all three platforms success unsigned).
+- `a815e05` feat: hand-drawn logo, icon set, and plain human copy (CI 51918413515 success).
+- `2109c20` docs: refreshed screenshots and counter save bar fix.
+- `3ab586e` feat: left drawer navigation and settings.
+- Tests at session end: cargo workspace 31 passed, clippy `-D warnings` passed, npm lint/typecheck/build passed, npm test 24 passed. Layout visually checked at 1366x768 and 1920x1080 with fictional data.

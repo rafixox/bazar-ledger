@@ -107,3 +107,22 @@ Do not release with:
 - Core workflow requiring internet.
 - Failed backup/restore validation.
 - Unverified platform installer.
+
+## Session 3 coverage (2026-12-26)
+
+- `crates/infrastructure/tests/upgrade_fresh_install.rs`: schema v1, v2
+  (with sync tables), and v3 databases with business data migrate to the
+  current schema with pre-migration backups and preserved balances and
+  audit; failed migration stays recoverable; newer-schema databases are
+  refused untouched; fresh install creates directories and database,
+  seeds units, and round-trips backup to reinstall to import.
+- `crates/infrastructure/tests/enrollment.rs`: normalization, codes,
+  exact-duplicate blocking, same-name and similar-name warnings, inactive
+  reactivation, merge reconciliation and audit, backup duplicate counts.
+- `crates/infrastructure/tests/pdf_reports.rs`: PDF structure, xref
+  offsets, reconciled totals, pagination.
+- Frontend: first-run defaults, stored Bangla/dark, divider keyboard
+  resize and persistence, maximize/restore with form preserved, drawer
+  collapse/persistence/navigation, enrollment duplicate flows.
+- Manual per-OS install smoke steps are in `docs/RELEASE_CHECKLIST.md`;
+  CI cannot prove the installed-app experience on real machines.

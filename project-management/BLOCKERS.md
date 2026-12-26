@@ -111,3 +111,18 @@ Do not use this file as a general idea backlog. Feature ideas belong in the PRD 
 - Evidence: `crates/infrastructure/src/sync.rs` apply_remote_event; `apps/server/src/lib.rs` PgSyncStore.
 - Required owner action: None.
 - Resolution and date: Resolved 2026-12-26 out-of-scope by DEC-007 (owner: standalone app, no server). Sync code removed in `6857904`; schema v3 dropped sync tables preserving data.
+
+### BLK-012 - Code signing certificates not yet provided
+
+- Status: open, owner action.
+- The release workflow is signing-ready and env-gated
+  (`docs/CODE_SIGNING.md`): macOS signing and notarization activate when
+  `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+  `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and
+  `APPLE_TEAM_ID` secrets exist; Windows signing activates with
+  `WINDOWS_CERTIFICATE` and `WINDOWS_CERTIFICATE_PASSWORD`.
+- Signing itself needs the owner's paid Apple Developer account with a
+  Developer ID Application certificate and a Windows code-signing
+  certificate. Until then installers build unsigned (proved by release
+  dispatch run 51917961196, all three platforms success) and macOS
+  Gatekeeper / Windows SmartScreen warnings are expected.

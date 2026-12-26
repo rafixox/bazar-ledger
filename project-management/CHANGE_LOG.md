@@ -56,3 +56,21 @@ passed; `npm run build` passed; grep proof no native controls in `src/`.
 CI green runs 51914336544, 51914683071, 51914953822, 51914969455,
 51915923224. Installer evidence in
 `phase-reports/2026-12-26-session-2-standalone.md`.
+
+## 2026-12-26 session 3
+
+- `eb79b63` test: cover schema upgrades and fresh install
+- `6bfeef7` feat: resizable counter ledger panels and minimal shell
+- `3f08b58` feat: farmer and wholesaler enrollment with duplicate prevention
+- `7bcf225` feat: daily summary and party ledger PDF reports
+- `849222f` ci: signing-ready release workflow and install smoke checklist
+- `a815e05` feat: hand-drawn logo, icon set, and plain human copy
+- `2109c20` docs: refreshed screenshots and counter save bar fix
+- `3ab586e` feat: left drawer navigation and settings
+
+Verification: cargo fmt/clippy/test (31 passed), npm lint/typecheck/test
+(24 passed)/build, CI green on pushed commits, release dispatch
+51917961196 success on Linux/macOS/Windows unsigned. Screenshots from the
+real Tauri app under Xvfb with fictional data; temporary initial-state
+patch reverted and verified absent from the tree. Details in
+`phase-reports/2026-12-26-session-3.md`.

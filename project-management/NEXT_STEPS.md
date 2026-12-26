@@ -15,7 +15,7 @@
 
 Standalone local desktop app (DEC-007): no server, no hosted DB, no sync, no
 server URL/token anywhere. Local SQLite is the only store; portability is the
-`.bazarledger` backup file. Custom design-system controls only — no native
+`.bazarledger` backup file. Custom design-system controls only, no native
 dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 
 ## Startup checklist
@@ -26,17 +26,16 @@ dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 
 ## Next task
 
-**BLK-009 reconciliation when the owner shares PRD.md** — compare interim
+**BLK-009 reconciliation when the owner shares PRD.md**: compare interim
 assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
 Until then, in order:
 
-1. TASK-1005: upgrade/migration tests (install older schema DB, open with
-   current build, data preserved; backup-before-migration verified).
-2. TASK-1006: fresh install + uninstall/reinstall smoke test per platform
-   (needs real macOS/Windows machines or CI artifacts run manually).
-3. TASK-707: PDF/print reports — only if owner approves scope.
-4. Code signing for installers (macOS notarization, Windows certificate)
-   before public distribution; currently unsigned.
+1. BLK-012: owner adds Apple and Windows signing secrets
+   (`docs/CODE_SIGNING.md`), dispatch the release workflow, verify signed
+   and notarized installers on real machines.
+2. TASK-1005/1006 manual smoke: fresh install, upgrade, and
+   uninstall/reinstall per OS using `docs/RELEASE_CHECKLIST.md`, record
+   OS version, artifact, and result, then close the tasks.
 
 ## Handoff requirements
 
