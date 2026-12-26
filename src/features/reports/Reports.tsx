@@ -21,7 +21,9 @@ import {
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
-import { BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
+import { formatDisplayDate, formatDisplayDateTime, type DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyOption } from "../../shared/party/partyBalance";
+import { AlertIcon, BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
@@ -29,6 +31,7 @@ import { EmptyState } from "../../shared/ui/Section";
 interface Props {
   t: Record<MessageKey, string>;
   locale: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   date: string;
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
@@ -40,7 +43,101 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Reports({ t, locale, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
+
+export function BackupPreviewCard({ t, locale, dateFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel }: {
+  t: Record<MessageKey, string>; locale: Locale; dateFormat?: DateFormatPreference | undefined; title: string; preview: BackupPreview;
+  understood: boolean; onUnderstood: (value: boolean) => void; busy: boolean;
+  onConfirm: () => void; onCancel: () => void;
+}) {
+  const filename = preview.path.split(/[\\/]/).pop() ?? preview.path;
+  const summary = preview.summary;
+  const current = preview.current_summary;
+  const created = preview.created_at
+    ? formatDisplayDateTime(preview.created_at, locale, dateFormat)
+    : "-";
+  const range = summary.first_business_date
+    ? summary.first_business_date === summary.last_business_date
+      ? formatDisplayDate(summary.first_business_date, locale, dateFormat)
+      : `${formatDisplayDate(summary.first_business_date, locale, dateFormat)} to ${formatDisplayDate(summary.last_business_date, locale, dateFormat)}`
+    : t.noBusinessData;
+  const counts = [
+    [t.farmers, summary.counts.farmers],
+    [t.wholesalers, summary.counts.wholesalers],
+    [t.items, summary.counts.items],
+    [t.sales, summary.counts.sales],
+    [t.farmerPayments, summary.counts.farmer_payments],
+    [t.wholesalerReceipts, summary.counts.wholesaler_receipts],
+  ] as const;
+  const money = [
+    [t.turnoverAll, current.turnover, summary.turnover],
+    [t.receivedAll, current.received, summary.received],
+    [t.paidAll, current.paid, summary.paid],
+    [t.farmerPayable, current.farmer_payable, summary.farmer_payable],
+    [t.wholesalerOutstanding, current.wholesaler_outstanding, summary.wholesaler_outstanding],
+  ] as const;
+  return (
+    <div className="preview-card backup-preview" role="group" aria-label={title}>
+      <div className="backup-preview-head">
+        <span className="backup-preview-icon" aria-hidden="true"><ShieldIcon size={20} /></span>
+        <div>
+          <h3>{title}</h3>
+          <p className="backup-filename" title={preview.path}>{filename}</p>
+        </div>
+      </div>
+      <dl className="backup-meta">
+        <div><dt>{t.created}</dt><dd>{created}</dd></div>
+        <div><dt>{t.appVersion}</dt><dd>{preview.app_version ?? "-"}</dd></div>
+        <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
+        <div><dt>{t.dataRange}</dt><dd>{range}</dd></div>
+      </dl>
+      <section aria-label={t.recordsInBackup}>
+        <h4>{t.recordsInBackup}</h4>
+        <dl className="backup-counts">
+          {counts.map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        {preview.duplicate_party_groups > 0 && (
+          <p className="hint">{t.duplicateGroupsInBackup}: {preview.duplicate_party_groups}</p>
+        )}
+      </section>
+      <section aria-label={t.moneySummary}>
+        <h4>{t.moneySummary}</h4>
+        <div className="backup-money-wrap">
+          <table className="backup-money">
+            <thead><tr><th scope="col"></th><th scope="col">{t.currentData}</th><th scope="col">{t.afterImport}</th></tr></thead>
+            <tbody>
+              {money.map(([label, before, after]) => (
+                <tr key={label}><th scope="row">{label}</th><td>{formatMoney(before)}</td><td><strong>{formatMoney(after)}</strong></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div className="replace-warning" role="alert">
+        <AlertIcon size={20} />
+        <div>
+          <strong>{t.replaceWarningTitle}</strong>
+          <ol>
+            <li>{t.replaceWarningStep1}</li>
+            <li>{t.replaceWarningStep2}</li>
+          </ol>
+        </div>
+      </div>
+      <div className="confirm-row">
+        <Checkbox label={t.importUnderstand} checked={understood} onChange={onUnderstood} />
+      </div>
+      <div className="action-row dialog-actions">
+        <button className="ghost" onClick={onCancel}>{t.cancel}</button>
+        <button className="primary danger-solid" disabled={busy || !understood} onClick={onConfirm}>
+          {t.replaceData}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -148,7 +245,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         ))}
       </div>
       {tab === "daily" && (
-      <div aria-label={t.dailyReport}>
+      <div className="report-tab" aria-label={t.dailyReport}>
         {dashboard && (
           <dl className="stats daily-stats">
             <div><dt>{t.turnover}</dt><dd>{formatMoney(dashboard.turnover)}</dd></div>
@@ -159,8 +256,8 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
           </dl>
         )}
         <div className="date-range">
-        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         </div>
         <button
           className="primary"
@@ -186,6 +283,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         </ul>
         {activity.length === 0 && <EmptyState compact icon={<ChartIcon size={18} />} text={t.noItemActivity} />}
         <Pagination t={t} total={activity.length} page={activityPage} pageSize={pageSize} onPage={setActivityPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
+        <div className="action-row">
         <button
           className="ghost"
           onClick={() =>
@@ -208,11 +306,12 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         >
           <FileTextIcon size={14} /> {t.exportPdfDaily}
         </button>
+        </div>
       </div>
       )}
 
       {tab === "party" && (
-      <div aria-label={t.partyLedger}>
+      <div className="report-tab" aria-label={t.partyLedger}>
         <SearchableSelect
           label={`${t.farmer} / ${t.wholesaler}`}
           emptyText={t.noPeoplePicker}
@@ -220,13 +319,10 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
           value={ledgerParty}
           clearable
           placeholder={t.search}
-          options={parties.map((party) => ({
-            value: party.id,
-            label: party.name,
-            subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
-          }))}
+          options={parties.map((party) => partyOption(t, party, true))}
           onChange={(value) => { setLedgerParty(value); setLedgerPage(0); setLedgerLoaded(false); setLedger([]); setLedgerTotal(0); }}
         />
+        <div className="action-row">
         <button
           className="primary"
           disabled={busy || !ledgerParty}
@@ -265,12 +361,13 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         >
           <FileTextIcon size={14} /> {t.exportPdfLedger}
         </button>
+        </div>
         {!ledgerLoaded && <EmptyState compact icon={<BookIcon size={18} />} text={t.pickPartyFirst} />}
         {ledgerLoaded && ledger.length === 0 && <EmptyState compact icon={<BookIcon size={18} />} text={t.noMovements} />}
         <ul className="rows compact-rows master-list">
           {ledger.map((entry) => (
             <li key={entry.id}>
-              <span>{entry.business_date} <small>{movementLabel(t, entry.movement_type)}</small></span>
+              <span>{formatDisplayDate(entry.business_date, locale, dateFormat)} <small>{movementLabel(t, entry.movement_type)}</small></span>
               <span className="row-end"><strong>{formatMoney(entry.amount)}</strong> <small>{t.balance}: {formatMoney(entry.running_balance)}</small></span>
             </li>
           ))}
@@ -282,9 +379,12 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
       )}
 
       {tab === "backup" && (
-      <div aria-label={t.backupRestore}>
-        <p className="hint">{t.backupRestoreHelp}</p>
-        <p className="hint">{t.standaloneNote}</p>
+      <div className="report-tab" aria-label={t.backupRestore}>
+        <div className="hint-group">
+          <p className="hint">{t.backupRestoreHelp}</p>
+          <p className="hint">{t.standaloneNote}</p>
+        </div>
+        <div className="action-row">
         <button
           className="primary"
           onClick={() =>
@@ -310,50 +410,19 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         >
           <UploadIcon size={14} /> {t.importBackup}
         </button>
+        </div>
         {preview && (
-          <div className="preview-card" role="group" aria-label={t.importPreview}>
-            <h3>{t.importPreview}</h3>
-            <dl className="stats">
-              <div><dt>{t.filePath}</dt><dd>{preview.path}</dd></div>
-              <div><dt>{t.created}</dt><dd>{preview.created_at ?? "-"}</dd></div>
-              <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
-              <div>
-                <dt>{t.records}</dt>
-                <dd>
-                  {preview.counts.parties} / {preview.counts.items} / {preview.counts.sales} / {preview.counts.payments}
-                </dd>
-              </div>
-              <div><dt>{t.salesTotal}</dt><dd>{formatMoney(preview.sales_total)}</dd></div>
-              {preview.duplicate_party_groups > 0 && (
-                <div>
-                  <dt>{t.duplicateGroupsInBackup}</dt>
-                  <dd>{preview.duplicate_party_groups}</dd>
-                </div>
-              )}
-              <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(preview.farmer_payable)}</dd></div>
-              <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(preview.wholesaler_outstanding)}</dd></div>
-            </dl>
-            <p className="hint">{t.importWarning}</p>
-            <Checkbox label={t.importUnderstand} checked={importUnderstood} onChange={setImportUnderstood} />
-            <button
-              className="primary danger-solid"
-              disabled={busy || !importUnderstood}
-              onClick={() =>
-                void run(async () => {
-                  const result = await api.importBackupFile(
-                    preview.path,
-                    preview.file_sha256,
-                  );
-                  clearLocalState();
-                  onImported();
-                  return `${t.restore}: ${t.safetyCopy} ${result.safety_backup_path}`;
-                })
-              }
-            >
-              {t.confirmImport}
-            </button>
-            <button className="ghost" onClick={() => { setPreview(null); setImportUnderstood(false); }}>{t.cancel}</button>
-          </div>
+          <BackupPreviewCard
+            t={t} locale={locale} dateFormat={dateFormat} title={t.importPreview} preview={preview}
+            understood={importUnderstood} onUnderstood={setImportUnderstood} busy={busy}
+            onCancel={() => { setPreview(null); setImportUnderstood(false); }}
+            onConfirm={() => void run(async () => {
+              const result = await api.importBackupFile(preview.path, preview.file_sha256);
+              clearLocalState();
+              onImported();
+              return `${t.restore}: ${t.safetyCopy} ${result.safety_backup_path}`;
+            })}
+          />
         )}
         <h3>{t.autoBackups}</h3>
         <ul className="rows compact-rows">
@@ -381,66 +450,31 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
           {autoBackups.length === 0 && <li><EmptyState compact icon={<ShieldIcon size={18} />} title={t.autoBackups} text={t.noAutoBackupsYet} /></li>}
         </ul>
         {autoPreview && (
-          <div className="preview-card" role="group" aria-label={t.restoreAutoBackup}>
-            <h3>{t.restoreAutoBackup}</h3>
-            <dl className="stats">
-              <div><dt>{t.filePath}</dt><dd>{autoPreview.path}</dd></div>
-              <div><dt>{t.schema}</dt><dd>{autoPreview.schema_version}</dd></div>
-              <div>
-                <dt>{t.records}</dt>
-                <dd>
-                  {autoPreview.counts.parties} / {autoPreview.counts.items} /{" "}
-                  {autoPreview.counts.sales} / {autoPreview.counts.payments}
-                </dd>
-              </div>
-              <div><dt>{t.salesTotal}</dt><dd>{formatMoney(autoPreview.sales_total)}</dd></div>
-              <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(autoPreview.farmer_payable)}</dd></div>
-              <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(autoPreview.wholesaler_outstanding)}</dd></div>
-            </dl>
-            <p className="hint">{t.importWarning}</p>
-            <Checkbox label={t.importUnderstand} checked={autoUnderstood} onChange={setAutoUnderstood} />
-            <button
-              className="primary danger-solid"
-              disabled={busy || !autoUnderstood}
-              onClick={() =>
-                void run(async () => {
-                  const name = autoPreview.path.split(/[\\/]/).pop() ?? "";
-                  const safety = await api.restoreAutoBackup(
-                    name,
-                    autoPreview.file_sha256,
-                  );
-                  clearLocalState();
-                  onImported();
-                  return `${t.restore}: ${t.safetyCopy} ${safety}`;
-                })
-              }
-            >
-              {t.confirmImport}
-            </button>
-            <button
-              className="ghost"
-              disabled={busy}
-              onClick={() => {
-                setAutoPreview(null);
-                setAutoUnderstood(false);
-              }}
-            >
-              {t.cancel}
-            </button>
-          </div>
+          <BackupPreviewCard
+            t={t} locale={locale} dateFormat={dateFormat} title={t.restoreAutoBackup} preview={autoPreview}
+            understood={autoUnderstood} onUnderstood={setAutoUnderstood} busy={busy}
+            onCancel={() => { setAutoPreview(null); setAutoUnderstood(false); }}
+            onConfirm={() => void run(async () => {
+              const name = autoPreview.path.split(/[\/]/).pop() ?? "";
+              const safety = await api.restoreAutoBackup(name, autoPreview.file_sha256);
+              clearLocalState();
+              onImported();
+              return `${t.restore}: ${t.safetyCopy} ${safety}`;
+            })}
+          />
         )}
       </div>
       )}
 
       {tab === "diagnostics" && (
-      <div aria-label={t.diagnostics}>
+      <div className="report-tab" aria-label={t.diagnostics}>
         {diagnostics ? (
           <>
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
             <div><dt>{t.databaseLocation}</dt><dd className="path-cell">{diagnostics.database_path ?? "-"}</dd></div>
             <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? new Date(diagnostics.last_backup_at).toLocaleString(locale === "bn" ? "bn-BD" : "en-GB") : "-"}</dd></div>
+            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? formatDisplayDateTime(diagnostics.last_backup_at, locale, dateFormat) : "-"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
           {diagnostics.database_path && (

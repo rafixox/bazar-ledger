@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, isDesktop, type Item, type Sale } from "../../shared/api/client";
-import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { formatDisplayDate, formatDisplayDateTime, type DateFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -11,6 +12,8 @@ import { BanIcon, BookIcon, PencilIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale?: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   refreshKey: number;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
@@ -21,6 +24,8 @@ interface Props {
 
 export function LiveLedger({
   t,
+  locale = "en",
+  dateFormat,
   refreshKey,
   onChanged,
   notify,
@@ -144,8 +149,8 @@ export function LiveLedger({
                 .join(", ");
               return (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
-                  <td className="cell-date" title={new Date(sale.created_at).toLocaleString()}>
-{sale.business_date.slice(5)}
+                  <td className="cell-date" title={formatDisplayDateTime(sale.created_at, locale, dateFormat)}>
+{formatDisplayDate(sale.business_date, locale, dateFormat)}
                   </td>
                   <td className="cell-name">
                     <button
@@ -249,6 +254,7 @@ export function LiveLedger({
           t={t}
           title={`${t.void}: ${voiding.id.slice(0, 8)}`}
           reasonLabel={t.voidReason}
+          danger
           busy={busy}
           onCancel={() => setVoiding(null)}
           onConfirm={({ reason }) => void voidSale(voiding, reason)}

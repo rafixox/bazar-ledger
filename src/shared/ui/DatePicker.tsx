@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Locale } from "../i18n/messages";
+import { formatDisplayDate, type DateFormatPreference } from "../date/dateFormat";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
 import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 
@@ -39,14 +40,12 @@ export function addMonths(date: Date, months: number): Date {
   return next;
 }
 
-export function formatDate(value: string, locale: Locale): string {
-  const date = parseIso(value);
-  if (!date) return value;
-  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+export function formatDate(
+  value: string,
+  locale: Locale,
+  preference?: DateFormatPreference,
+): string {
+  return formatDisplayDate(value, locale, preference);
 }
 
 interface Props {
@@ -54,6 +53,7 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   locale: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   todayLabel: string;
   min?: string;
   max?: string;
@@ -69,6 +69,7 @@ export function DatePicker({
   value,
   onChange,
   locale,
+  dateFormat,
   todayLabel,
   min,
   max,
@@ -201,7 +202,7 @@ export function DatePicker({
           className="picker-button"
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`${label}: ${formatDate(value, locale)}`}
+          aria-label={`${label}: ${formatDate(value, locale, dateFormat)}`}
           disabled={disabled}
           onClick={() => (open ? setOpen(false) : openPicker())}
           onKeyDown={(event) => {
@@ -211,7 +212,7 @@ export function DatePicker({
             }
           }}
         >
-          <span>{formatDate(value, locale)}</span>
+          <span>{formatDate(value, locale, dateFormat)}</span>
           <CalendarIcon size={15} />
         </button>
         {open && (
@@ -285,7 +286,7 @@ export function DatePicker({
                         data-iso={iso}
                         tabIndex={iso === toIso(focusDate) ? 0 : -1}
                         disabled={isDisabled(date)}
-                        aria-label={formatDate(iso, locale)}
+                        aria-label={formatDate(iso, locale, dateFormat)}
                         aria-pressed={iso === value}
                         className={[
                           "calendar-day",

@@ -11,6 +11,7 @@ interface Props {
   referenceLabel?: string;
   initialReference?: string;
   busy: boolean;
+  danger?: boolean;
   onCancel: () => void;
   onConfirm: (values: { reason: string; amount: string; reference: string }) => void;
 }
@@ -24,6 +25,7 @@ export function ReasonDialog({
   referenceLabel,
   initialReference = "",
   busy,
+  danger = false,
   onCancel,
   onConfirm,
 }: Props) {
@@ -114,10 +116,7 @@ export function ReasonDialog({
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
-          <div className="enroll-actions">
-            <button className="primary" type="submit" disabled={!valid || busy}>
-              {t.confirm}
-            </button>
+          <div className="action-row dialog-actions">
             <button
               className="ghost"
               type="button"
@@ -125,6 +124,9 @@ export function ReasonDialog({
               onClick={onCancel}
             >
               {t.cancel}
+            </button>
+            <button className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={!valid || busy}>
+              {t.confirm}
             </button>
           </div>
         </form>

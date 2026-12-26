@@ -87,3 +87,46 @@ describe("control height token", () => {
     expect(styles).toContain("min-height: var(--control-h)");
   });
 });
+
+
+describe("spacing system", () => {
+  it("defines gap tokens on one 4px scale", () => {
+    for (const token of [
+      "--space-5: 24px",
+      "--gap-button: var(--space-2)",
+      "--gap-toolbar: var(--space-3)",
+      "--gap-tab: var(--space-1)",
+      "--gap-form: var(--space-2)",
+      "--gap-section: var(--space-3)",
+      "--gap-card: var(--space-3)",
+      "--gap-dialog: var(--space-2)",
+      "--gap-drawer: var(--space-1)",
+    ]) expect(styles).toContain(token);
+  });
+
+  it("keeps action groups, tabs, toolbars, and dialogs on token gaps", () => {
+    expect(styles).toContain(".action-row, .dialog-actions");
+    expect(styles).toContain("gap: var(--gap-button)");
+    expect(styles).toContain(".master-tabs { gap: var(--gap-tab)");
+    expect(styles).toContain(".master-toolbar, .compact-head, .date-range { gap: var(--gap-toolbar)");
+    expect(styles).toContain(".drawer nav { gap: var(--gap-drawer)");
+    expect(styles).toContain(".report-tab {");
+    expect(styles).toContain(".backup-preview { display: grid; gap: var(--gap-section)");
+  });
+
+  it("keeps disabled danger actions readable instead of washed out", () => {
+    expect(styles).toContain(".danger-solid:disabled");
+    expect(styles).toContain("color: var(--text); opacity: 1;");
+  });
+});
+
+
+describe("form rhythm", () => {
+  it("uses one label gap, control height, and item-section spacing", () => {
+    expect(styles).toContain("form {\n  display: grid;\n  gap: var(--gap-form);");
+    expect(styles).toContain("height: var(--control-h);");
+    expect(styles).toContain("gap: var(--gap-form) var(--gap-toolbar);\n  padding: var(--pad-card);");
+    expect(styles).toContain(".sale-footer {");
+    expect(styles).toContain("position: sticky;");
+  });
+});

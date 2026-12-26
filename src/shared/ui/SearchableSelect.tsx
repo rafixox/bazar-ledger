@@ -1,12 +1,19 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
+import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "./icons";
 import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 
 export interface SelectOption {
   value: string;
   label: string;
+  code?: string;
+  detail?: string;
+  detailTone?: "due" | "advance" | "settled";
   subtitle?: string;
   disabled?: boolean;
+}
+
+export function optionDisplayLabel(option: SelectOption): string {
+  return option.code ? `${option.code} ${option.label}` : option.label;
 }
 
 interface Props {
@@ -26,13 +33,16 @@ interface Props {
   autoFocus?: boolean;
   clearLabel?: string;
   optionsLabel?: string;
+  addLabel?: string;
+  addText?: string;
+  onAdd?: () => void;
 }
 
 export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return options;
   return options.filter((option) =>
-    `${option.label} ${option.subtitle ?? ""}`.toLowerCase().includes(needle),
+    `${option.code ?? ""} ${option.label} ${option.detail ?? ""} ${option.subtitle ?? ""}`.toLowerCase().includes(needle),
   );
 }
 
@@ -53,6 +63,9 @@ export function SearchableSelect({
   autoFocus = false,
   clearLabel = "Clear",
   optionsLabel = "options",
+  addLabel,
+  addText = "Add",
+  onAdd,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -172,7 +185,7 @@ export function SearchableSelect({
       const needle = event.key.toLowerCase();
       const start = open ? highlight + 1 : 0;
       const ordered = [...options.slice(start), ...options.slice(0, start)];
-      const found = ordered.find((option) => option.label.toLowerCase().startsWith(needle));
+      const found = ordered.find((option) => optionDisplayLabel(option).toLowerCase().startsWith(needle));
       if (found) {
         if (!open) setOpen(true);
         setHighlight(options.indexOf(found));
@@ -182,10 +195,18 @@ export function SearchableSelect({
 
   return (
     <div className="field">
-      <span className="field-label" id={labelId}>
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
+      <span className="field-label-row">
+        <span className="field-label" id={labelId}>
+          {label}
+          {required ? <span aria-hidden="true"> *</span> : null}
+        </span>
+        {selected?.detail && (
+          <span className={`picker-detail ${selected.detailTone ?? ""}`} title={selected.detail}>
+            {selected.detail}
+          </span>
+        )}
       </span>
+      <div className="picker-row">
       <div className={open ? "picker open" : "picker"} ref={rootRef}>
         <input
           ref={inputRef}
@@ -200,8 +221,8 @@ export function SearchableSelect({
           autoFocus={autoFocus}
           disabled={disabled}
           readOnly={!searchable}
-          placeholder={open && searchable && selected ? selected.label : (placeholder ?? label)}
-          value={open && searchable ? query : (selected?.label ?? "")}
+          placeholder={open && searchable && selected ? optionDisplayLabel(selected) : (placeholder ?? label)}
+          value={open && searchable ? query : (selected ? optionDisplayLabel(selected) : "")}
           onFocus={() => {
             if (suppressInitialOpen.current) {
               suppressInitialOpen.current = false;
@@ -299,15 +320,43 @@ export function SearchableSelect({
                   choose(option);
                 }}
               >
-                <span className="picker-option-label">{option.label}</span>
-                {option.subtitle && <span className="picker-option-subtitle">{option.subtitle}</span>}
-                {option.value === value && (
-                  <span className="picker-check"><CheckIcon size={14} /></span>
+                <span className="picker-option-main">
+                  {option.code && <span className="picker-option-code">{option.code}</span>}
+                  <span className="picker-option-label" title={optionDisplayLabel(option)}>{option.label}</span>
+                  {option.value === value && (
+                    <span className="picker-check"><CheckIcon size={14} /></span>
+                  )}
+                </span>
+                {(option.detail || option.subtitle) && (
+                  <span className="picker-option-meta">
+                    {option.detail && (
+                      <span className={`picker-option-detail ${option.detailTone ?? ""}`}>{option.detail}</span>
+                    )}
+                    {option.subtitle && <span className="picker-option-subtitle">{option.subtitle}</span>}
+                  </span>
                 )}
               </li>
             ))}
           </ul>
         )}
+      </div>
+      {addLabel && onAdd && (
+        <button
+          type="button"
+          className="ghost picker-add"
+          aria-label={addLabel}
+          title={addLabel}
+          disabled={disabled}
+          onClick={() => {
+            setOpen(false);
+            setQuery("");
+            onAdd();
+          }}
+        >
+          <PlusIcon size={14} />
+          <span>{addText}</span>
+        </button>
+      )}
       </div>
     </div>
   );

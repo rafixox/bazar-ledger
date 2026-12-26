@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
-import { Reports } from "./Reports";
+import { BackupPreviewCard, Reports } from "./Reports";
 
 vi.mock("../../shared/api/client", () => ({
   isDesktop: () => false,
@@ -65,5 +65,45 @@ describe("Reports tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.diagnostics) }));
     expect(screen.getByText(t.diagnosticsUnavailable)).toBeTruthy();
     expect(screen.getByRole("button", { name: t.retry })).toBeTruthy();
+  });
+});
+
+
+describe("Backup preview redesign", () => {
+  it("labels every count and gates replace behind the checkbox", () => {
+    const summary = {
+      counts: { parties: 32, items: 18, sales: 237, payments: 254, ledger_entries: 765, farmers: 20, wholesalers: 12, farmer_payments: 115, wholesaler_receipts: 139 },
+      turnover: "2562846.00", received: "2345610.00", paid: "2020030.00",
+      farmer_payable: "581495.00", wholesaler_outstanding: "292746.00",
+      first_business_date: "2026-11-21", last_business_date: "2026-12-24",
+    };
+    const current = { ...summary, counts: { ...summary.counts, farmers: 1, wholesalers: 1, items: 1, sales: 0, farmer_payments: 0, wholesaler_receipts: 0 }, turnover: "0.00", received: "0.00", paid: "0.00", farmer_payable: "0.00", wholesaler_outstanding: "0.00" };
+    const onConfirm = vi.fn();
+    render(
+      <BackupPreviewCard
+        t={t} locale="en" title={t.importPreview} busy={false}
+        understood={false} onUnderstood={vi.fn()} onConfirm={onConfirm} onCancel={vi.fn()}
+        preview={{
+          path: "/tmp/bazar-ledger-dummy-1-month.bazarledger", format: "bazar-ledger-backup",
+          app_version: "0.2.3", schema_version: 5, created_at: "2026-12-26T10:00:00Z",
+          counts: summary.counts, farmer_payable: summary.farmer_payable,
+          wholesaler_outstanding: summary.wholesaler_outstanding, sales_total: summary.turnover,
+          duplicate_party_groups: 0, file_sha256: "abc", summary, current_summary: current,
+        }}
+      />,
+    );
+    expect(screen.getByText("bazar-ledger-dummy-1-month.bazarledger")).toBeTruthy();
+    expect(screen.getByText(t.farmers)).toBeTruthy();
+    expect(screen.getByText("20")).toBeTruthy();
+    expect(screen.getByText(t.wholesalerReceipts)).toBeTruthy();
+    expect(screen.getByText("139")).toBeTruthy();
+    expect(screen.queryByText(/1\/1\/0\/0/)).toBeNull();
+    expect(screen.getByText(t.currentData)).toBeTruthy();
+    expect(screen.getByText(t.afterImport)).toBeTruthy();
+    expect(screen.getByText(t.replaceWarningTitle)).toBeTruthy();
+    const replace = screen.getByRole("button", { name: t.replaceData }) as HTMLButtonElement;
+    expect(replace.disabled).toBe(true);
+    fireEvent.click(replace);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

@@ -4,18 +4,25 @@ import {
   errorText,
   formatMoney,
   methodLabel,
+  type Locale,
   type MessageKey,
 } from "../../shared/i18n/messages";
+import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyOption } from "../../shared/party/partyBalance";
+import { Enrollment } from "../master-data/Enrollment";
+import type { PartyKind } from "../../shared/api/client";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, BanIcon, PencilIcon, WalletIcon } from "../../shared/ui/icons";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, BanIcon, PencilIcon, WalletIcon, XIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale?: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
@@ -27,6 +34,8 @@ interface Props {
 
 export function Payments({
   t,
+  locale = "en",
+  dateFormat,
   date,
   farmers,
   wholesalers,
@@ -92,11 +101,9 @@ export function Payments({
 
   const partyOptions = parties
     .filter((party) => party.active)
-    .map((party) => ({
-      value: party.id,
-      label: party.name,
-      subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
-    }));
+    .map((party) => partyOption(t, party, true));
+  const [enrollKind, setEnrollKind] = useState<PartyKind | null>(null);
+  const [enrollTarget, setEnrollTarget] = useState<"payment" | "opening">("payment");
 
   return (
     <div className="grid two payments-layout">
@@ -138,6 +145,9 @@ export function Payments({
             clearLabel={t.clear}
             optionsLabel={t.options}
             options={partyOptions}
+            addLabel={t.enrollFarmer}
+            addText={t.add}
+            onAdd={() => { setEnrollTarget("payment"); setEnrollKind("farmer"); }}
             onChange={setPartyId}
           />
           <label>
@@ -206,6 +216,9 @@ export function Payments({
             clearLabel={t.clear}
             optionsLabel={t.options}
             options={partyOptions}
+            addLabel={t.enrollFarmer}
+            addText={t.add}
+            onAdd={() => { setEnrollTarget("opening"); setEnrollKind("farmer"); }}
             onChange={setOpeningPartyId}
           />
           <label>
@@ -258,7 +271,7 @@ export function Payments({
                   {payment.party_code && <small className="party-code">{payment.party_code}</small>}
                 </button>{" "}
                 <small>
-                  {payment.business_date} ·{" "}
+                  {formatDisplayDate(payment.business_date, locale, dateFormat)} ·{" "}
                   <span className={payment.direction === "paid_to_farmer" ? "direction-label direction-out" : "direction-label direction-in"}>
                     {payment.direction === "paid_to_farmer" ? <ArrowUpRightIcon size={13} /> : <ArrowDownLeftIcon size={13} />}
                     {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler}
@@ -343,6 +356,7 @@ export function Payments({
           t={t}
           title={`${t.void}: ${voiding.party_name}`}
           reasonLabel={t.voidReason}
+          danger
           busy={busy}
           onCancel={() => setVoiding(null)}
           onConfirm={({ reason }) =>
@@ -353,6 +367,36 @@ export function Payments({
             })
           }
         />
+      )}
+      {enrollKind && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setEnrollKind(null)}>
+          <div className="modal-panel" role="dialog" aria-modal="true" aria-label={enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setEnrollKind(null); }}>
+            <div className="panel-head">
+              <h2>{enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}</h2>
+              <button type="button" className="ghost icon-action" aria-label={t.cancel} onClick={() => setEnrollKind(null)}><XIcon /></button>
+            </div>
+            <div className="action-row" role="group" aria-label={t.enrollFarmer}>
+              <button type="button" className={enrollKind === "farmer" ? "ghost selected" : "ghost"} aria-pressed={enrollKind === "farmer"} onClick={() => setEnrollKind("farmer")}>{t.farmer}</button>
+              <button type="button" className={enrollKind === "wholesaler" ? "ghost selected" : "ghost"} aria-pressed={enrollKind === "wholesaler"} onClick={() => setEnrollKind("wholesaler")}>{t.wholesaler}</button>
+            </div>
+            <Enrollment
+              key={enrollKind}
+              t={t}
+              locale={locale}
+              dateFormat={dateFormat}
+              kind={enrollKind}
+              date={date}
+              notify={notify}
+              autoFocus
+              onEnrolled={async (party) => {
+                if (enrollTarget === "payment") setPartyId(party.id);
+                else setOpeningPartyId(party.id);
+                setEnrollKind(null);
+                await onChanged();
+              }}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

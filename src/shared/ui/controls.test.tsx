@@ -52,6 +52,39 @@ describe("SearchableSelect", () => {
   });
 });
 
+describe("SearchableSelect identity and add button", () => {
+  it("shows code beside selected name, due detail, and searches code and phone", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    render(
+      <SearchableSelect
+        label="Farmer"
+        value="1"
+        options={[
+          { value: "1", code: "F-0001", label: "Rahim Uddin", detail: "Payable due: ৳1,250.00", detailTone: "due", subtitle: "01700000101" },
+          { value: "2", code: "F-0002", label: "Karim Mia", detail: "Advance paid: ৳500.00", detailTone: "advance", subtitle: "01700000102" },
+        ]}
+        onChange={vi.fn()}
+        addLabel="Enroll farmer"
+        addText="Add"
+        onAdd={onAdd}
+      />,
+    );
+    const combobox = screen.getByRole("combobox", { name: /Farmer/ }) as HTMLInputElement;
+    expect(combobox.value).toBe("F-0001 Rahim Uddin");
+    expect(screen.getByText("Payable due: ৳1,250.00")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Enroll farmer" }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await user.click(combobox);
+    await user.keyboard("F-0002");
+    expect(screen.getByRole("option", { name: /F-0002.*Karim Mia.*Advance paid/ })).toBeTruthy();
+    await user.clear(combobox);
+    await user.keyboard("01700000101");
+    expect(screen.getByRole("option", { name: /Rahim Uddin/ })).toBeTruthy();
+  });
+});
+
 describe("SearchableSelect empty states", () => {
   it("shows a proper empty message with an enroll action when there are no options", async () => {
     const user = userEvent.setup();
@@ -125,8 +158,9 @@ describe("DatePicker", () => {
   it("does ISO date math and localized formatting", () => {
     expect(toIso(addDays(parseIso("2026-12-26")!, 5))).toBe("2026-12-31");
     expect(toIso(addMonths(parseIso("2026-01-31")!, 1))).toBe("2026-02-28");
-    expect(formatDate("2026-12-26", "en")).toContain("2026");
-    expect(formatDate("2026-12-26", "bn")).toContain("২০২৬");
+    expect(formatDate("2026-12-26", "en")).toBe("26 Dec 26");
+    expect(formatDate("2026-12-26", "en", "d-mmm-yyyy")).toContain("2026");
+    expect(formatDate("2026-12-26", "bn", "d-mmm-yyyy")).toContain("২০২৬");
   });
 
   it("selects a day by keyboard arrows and Enter", async () => {
@@ -141,7 +175,7 @@ describe("DatePicker", () => {
     await user.click(screen.getByRole("button", { name: /Business date/ }));
     await user.keyboard("{ArrowRight}{ArrowDown}");
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("button", { name: /Business date/ }).textContent).toContain("3 Jan 2027");
+    expect(screen.getByRole("button", { name: /Business date/ }).textContent).toContain("3 Jan 27");
   });
 
   it("navigates months with PageDown", async () => {

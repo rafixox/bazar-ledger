@@ -33,6 +33,13 @@ import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { DatePicker } from "../shared/ui/DatePicker";
+import {
+  DATE_FORMAT_OPTIONS,
+  formatDisplayDate,
+  storedDateFormat,
+  storeDateFormat,
+  type DateFormatPreference,
+} from "../shared/date/dateFormat";
 import { SearchableSelect } from "../shared/ui/SearchableSelect";
 import {
   BookIcon,
@@ -83,6 +90,7 @@ export function App() {
     () => (localStorage.getItem("bazar-ledger-locale") === "bn" ? "bn" : "en"),
   );
   const [theme, setTheme] = useState<ThemePreference>(storedTheme);
+  const [dateFormat, setDateFormat] = useState<DateFormatPreference>(storedDateFormat);
   const [customColor, setCustomColor] = useState<string | null>(storedCustomColor);
   const [date, setDate] = useState(todayIso());
   const [farmers, setFarmers] = useState<Party[]>([]);
@@ -220,6 +228,10 @@ export function App() {
   }, [theme, customColor]);
 
   useEffect(() => {
+    storeDateFormat(dateFormat);
+  }, [dateFormat]);
+
+  useEffect(() => {
     localStorage.setItem("bazar-ledger-locale", locale);
     document.documentElement.lang = locale;
     setMoneyLocale(locale);
@@ -228,6 +240,7 @@ export function App() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
 
 
 
@@ -347,7 +360,7 @@ export function App() {
         </nav>
         {drawerOpen ? (
           <div className="drawer-settings">
-            <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+            <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} dateFormat={dateFormat} todayLabel={t.today} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             <button
               type="button"
               className="ghost drawer-settings-button"
@@ -399,7 +412,7 @@ export function App() {
           </button>
           <strong>{viewTitle}</strong>
           <span className="topbar-date">
-            {t.date}: {date}
+            {t.date}: {formatDisplayDate(date, locale, dateFormat)}
           </span>
         </div>
 
@@ -421,6 +434,7 @@ export function App() {
             locale={locale}
             partyId={profileId}
             date={date}
+            dateFormat={dateFormat}
             sameKindParties={profileParty?.kind === "wholesaler" ? wholesalers : farmers}
             onBack={() => {
               setProfileId(null);
@@ -439,6 +453,8 @@ export function App() {
             >
               <SaleEntry
                 t={t}
+                locale={locale}
+                dateFormat={dateFormat}
                 date={date}
                 farmers={farmers}
                 wholesalers={wholesalers}
@@ -508,6 +524,8 @@ export function App() {
             <div className="panel-slot ledger-slot">
               <LiveLedger
                 t={t}
+                locale={locale}
+                dateFormat={dateFormat}
                 refreshKey={refreshKey}
                 onChanged={refresh}
                 notify={notify}
@@ -524,6 +542,8 @@ export function App() {
         <div hidden={Boolean(profileId) || view !== "master"}>
           <MasterData
             t={t}
+            locale={locale}
+            dateFormat={dateFormat}
             date={date}
             farmers={farmers}
             wholesalers={wholesalers}
@@ -541,6 +561,8 @@ export function App() {
         <div hidden={Boolean(profileId) || view !== "payments"}>
           <Payments
             t={t}
+            locale={locale}
+            dateFormat={dateFormat}
             date={date}
             farmers={farmers}
             wholesalers={wholesalers}
@@ -554,6 +576,7 @@ export function App() {
           <Reports
             t={t}
             locale={locale}
+            dateFormat={dateFormat}
             date={date}
             dashboard={dashboard}
             diagnostics={diagnostics}
@@ -626,6 +649,20 @@ export function App() {
                 ]}
                 onChange={(value) => setTheme(value as ThemePreference)}
               />
+              <SearchableSelect
+                label={t.dateFormat}
+                value={dateFormat}
+                searchable={false}
+                options={DATE_FORMAT_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: formatDisplayDate(date, locale, option.value),
+                  subtitle: option.pattern,
+                }))}
+                onChange={(value) => setDateFormat(value as DateFormatPreference)}
+              />
+              <p className="hint date-format-preview">
+                {t.dateFormatPreview}: {formatDisplayDate(date, locale, dateFormat)}
+              </p>
               <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
               <button
                 type="button"

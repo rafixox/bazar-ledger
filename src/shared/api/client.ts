@@ -58,12 +58,19 @@ export interface Diagnostics {
 }
 export interface BackupCounts {
   parties: number; items: number; sales: number; payments: number; ledger_entries: number;
+  farmers: number; wholesalers: number; farmer_payments: number; wholesaler_receipts: number;
+}
+export interface BackupSummary {
+  counts: BackupCounts; turnover: string; received: string; paid: string;
+  farmer_payable: string; wholesaler_outstanding: string;
+  first_business_date: string | null; last_business_date: string | null;
 }
 export interface BackupPreview {
   path: string; format: string; app_version: string | null;
   schema_version: number; created_at: string | null; counts: BackupCounts;
   farmer_payable: string; wholesaler_outstanding: string; sales_total: string;
   duplicate_party_groups: number; file_sha256: string;
+  summary: BackupSummary; current_summary: BackupSummary;
 }
 export interface BackupFileResult {
   path: string;

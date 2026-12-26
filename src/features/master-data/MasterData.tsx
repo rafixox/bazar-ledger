@@ -8,7 +8,9 @@ import {
   type PriceRule,
   type Unit,
 } from "../../shared/api/client";
-import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import type { DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -33,6 +35,8 @@ import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale?: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
@@ -50,7 +54,7 @@ interface Props {
 type Tab = "farmer" | "wholesaler" | "item" | "unit" | "rule";
 type Dialog = "enroll" | "item" | "unit" | "rule" | "merge" | null;
 
-export function MasterData({ t, date, farmers, wholesalers, items, units, priceRules, refreshKey, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
+export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholesalers, items, units, priceRules, refreshKey, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [tab, setTab] = useState<Tab>(partyKind);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [mergePrimary, setMergePrimary] = useState("");
@@ -290,7 +294,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                     </span>
                   </span>
                 </span>
-                <span className="master-row-balance">{formatMoney(party.balance)}</span>
+                <span className="master-row-balance">{partyBalanceLabel(t, party.kind, party.balance)}</span>
                 {!party.merged_into_id && (
                   <button
                     type="button"
@@ -544,6 +548,8 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
               <Enrollment
                 key={partyKind}
                 t={t}
+                locale={locale}
+                dateFormat={dateFormat}
                 kind={partyKind}
                 date={date}
                 autoFocus
@@ -658,6 +664,9 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   options={items
                     .filter((item) => item.active)
                     .map((item) => ({ value: item.id, label: item.name }))}
+                  addLabel={t.addItem}
+                  addText={t.add}
+                  onAdd={() => setDialog("item")}
                   onChange={setPriceItem}
                 />
                 <SearchableSelect
@@ -669,7 +678,10 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   placeholder={t.search}
                   options={units
                     .filter((unit) => unit.active)
-                    .map((unit) => ({ value: unit.id, label: unit.name, subtitle: unit.symbol }))}
+                    .map((unit) => ({ value: unit.id, code: unit.symbol, label: unit.name }))}
+                  addLabel={t.addUnit}
+                  addText={t.add}
+                  onAdd={() => setDialog("unit")}
                   onChange={setPriceUnit}
                 />
                 <SearchableSelect
@@ -681,13 +693,10 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   placeholder={t.generalPrice}
                   clearLabel={t.clear}
                   optionsLabel={t.options}
-                  options={wholesalers
-                    .filter((party) => party.active)
-                    .map((party) => ({
-                      value: party.id,
-                      label: party.name,
-                      subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-                    }))}
+                  options={wholesalers.filter((party) => party.active).map((party) => partyOption(t, party))}
+                  addLabel={t.enrollWholesaler}
+                  addText={t.add}
+                  onAdd={() => { setPartyKind("wholesaler"); setDialog("enroll"); }}
                   onChange={setPriceWholesaler}
                 />
                 <label>
@@ -724,13 +733,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   placeholder={t.search}
                   clearLabel={t.clear}
                   optionsLabel={t.options}
-                  options={mergePool
-                    .filter((party) => party.active)
-                    .map((party) => ({
-                      value: party.id,
-                      label: `${party.code} ${party.name}`,
-                      subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-                    }))}
+                  options={mergePool.filter((party) => party.active).map((party) => partyOption(t, party))}
                   onChange={setMergePrimary}
                 />
                 <SearchableSelect
@@ -742,13 +745,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   placeholder={t.search}
                   clearLabel={t.clear}
                   optionsLabel={t.options}
-                  options={mergePool
-                    .filter((party) => party.id !== mergePrimary)
-                    .map((party) => ({
-                      value: party.id,
-                      label: `${party.code} ${party.name}`,
-                      subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-                    }))}
+                  options={mergePool.filter((party) => party.id !== mergePrimary).map((party) => partyOption(t, party))}
                   onChange={setMergeDuplicate}
                 />
                 {mergePrimary && mergeDuplicate && (
@@ -762,7 +759,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                     )}
                   </p>
                 )}
-                <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} />
+                <div className="confirm-row"><Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} /></div>
                 <div className="dialog-actions">
                   <button type="button" className="ghost" onClick={() => setDialog(null)}>
                     {t.cancel}

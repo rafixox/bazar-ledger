@@ -7,12 +7,16 @@ import {
   type Party,
   type PartyKind,
 } from "../../shared/api/client";
-import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyBalanceLabel } from "../../shared/party/partyBalance";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { AlertIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale?: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   kind: PartyKind;
   date: string;
   onEnrolled: (party: Party) => Promise<void> | void;
@@ -20,7 +24,7 @@ interface Props {
   autoFocus?: boolean;
 }
 
-export function Enrollment({ t, kind, date, onEnrolled, notify, autoFocus }: Props) {
+export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolled, notify, autoFocus }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -109,8 +113,8 @@ export function Enrollment({ t, kind, date, onEnrolled, notify, autoFocus }: Pro
           </small>
           <br />
           <small>
-            {t.balance}: {formatMoney(party.balance)}
-            {candidate.last_activity ? ` · ${t.lastActivity}: ${candidate.last_activity}` : ""}
+            {partyBalanceLabel(t, party.kind, party.balance)}
+            {candidate.last_activity ? ` · ${t.lastActivity}: ${formatDisplayDate(candidate.last_activity, locale, dateFormat)}` : ""}
           </small>
         </span>
         {party.active ? (

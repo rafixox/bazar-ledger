@@ -82,13 +82,16 @@ describe("PartyProfile", () => {
       />,
     );
     expect((await screen.findAllByText("Rahim Uddin")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Overview")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Overview/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Selling/ }));
     expect(screen.getByText("Selling history")).toBeTruthy();
     expect(screen.getByText(/No selling yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Payments/ }));
     expect(screen.getByText("Payments to farmer")).toBeTruthy();
     expect(screen.getByText(/No payments yet/)).toBeTruthy();
-    expect(screen.getByText("Ledger")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Ledger/ }));
     expect(screen.getByText(/No ledger entries yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Items/ }));
     expect(screen.getByText("Items sold")).toBeTruthy();
     expect(screen.getByText(/No items yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
@@ -127,11 +130,14 @@ describe("PartyProfile", () => {
       />,
     );
     expect((await screen.findAllByText("Karim Traders")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("tab", { name: /Buying/ }));
     expect(screen.getByText("Buying history")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Receipts/ }));
     expect(screen.getByText("Receipts from wholesaler")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Items/ }));
     expect(screen.getByText("Items bought")).toBeTruthy();
-    expect(screen.getByText("Price rules")).toBeTruthy();
-    expect(screen.getByText(/Potato \/ bag/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Price rules/ }));
+    expect(screen.getByText("Potato")).toBeTruthy();
     expect(screen.getByText("For this wholesaler")).toBeTruthy();
   });
 });

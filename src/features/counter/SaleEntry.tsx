@@ -11,12 +11,15 @@ import {
   errorText,
   formatMoney,
   parseDecimalInput,
+  type Locale,
   type MessageKey,
 } from "../../shared/i18n/messages";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
+import type { DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyOption } from "../../shared/party/partyBalance";
 
 interface LineDraft {
   id: number;
@@ -30,6 +33,8 @@ interface LineDraft {
 
 interface Props {
   t: Record<MessageKey, string>;
+  locale?: Locale;
+  dateFormat?: DateFormatPreference | undefined;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
@@ -58,6 +63,8 @@ function newLine(partial: Partial<LineDraft> = {}): LineDraft {
 
 export function SaleEntry({
   t,
+  locale = "en",
+  dateFormat,
   date,
   farmers,
   wholesalers,
@@ -75,6 +82,10 @@ export function SaleEntry({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [quickEnroll, setQuickEnroll] = useState<PartyKind | null>(null);
+  const [addKind, setAddKind] = useState<"item" | "unit" | null>(null);
+  const [addLineId, setAddLineId] = useState<number | null>(null);
+  const [addName, setAddName] = useState("");
+  const [addSymbol, setAddSymbol] = useState("");
   const [editReasonOpen, setEditReasonOpen] = useState(false);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const suggestSeq = useRef(new Map<number, number>());
@@ -292,22 +303,12 @@ export function SaleEntry({
           placeholder={t.search}
           clearLabel={t.clear}
           optionsLabel={t.options}
-          options={farmers
-            .filter((party) => party.active)
-            .map((party) => ({
-              value: party.id,
-              label: party.name,
-              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-            }))}
+          options={farmers.filter((party) => party.active).map((party) => partyOption(t, party))}
+          addLabel={t.enrollFarmer}
+          addText={t.add}
+          onAdd={() => setQuickEnroll("farmer")}
           onChange={setFarmerId}
         />
-        <button
-          type="button"
-          className="text-action quick-enroll"
-          onClick={() => setQuickEnroll("farmer")}
-        >
-          <PlusIcon size={13} /> {t.enrollFarmer}
-        </button>
         <SearchableSelect
           label={t.wholesaler}
           emptyText={t.noWholesalersPicker}
@@ -319,22 +320,12 @@ export function SaleEntry({
           placeholder={t.search}
           clearLabel={t.clear}
           optionsLabel={t.options}
-          options={wholesalers
-            .filter((party) => party.active)
-            .map((party) => ({
-              value: party.id,
-              label: party.name,
-              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-            }))}
+          options={wholesalers.filter((party) => party.active).map((party) => partyOption(t, party))}
+          addLabel={t.enrollWholesaler}
+          addText={t.add}
+          onAdd={() => setQuickEnroll("wholesaler")}
           onChange={changeWholesaler}
         />
-        <button
-          type="button"
-          className="text-action quick-enroll"
-          onClick={() => setQuickEnroll("wholesaler")}
-        >
-          <PlusIcon size={13} /> {t.enrollWholesaler}
-        </button>
         {lines.map((line, index) => (
           <fieldset key={line.id} className="line">
             <legend>
@@ -352,6 +343,9 @@ export function SaleEntry({
               options={items
                 .filter((item) => item.active)
                 .map((item) => ({ value: item.id, label: item.name }))}
+              addLabel={t.addItem}
+              addText={t.add}
+              onAdd={() => { setAddKind("item"); setAddLineId(line.id); }}
               onChange={(value) => updateLine(line.id, { itemId: value })}
             />
             <SearchableSelect
@@ -367,9 +361,12 @@ export function SaleEntry({
                 .filter((unit) => unit.active)
                 .map((unit) => ({
                   value: unit.id,
+                  code: unit.symbol,
                   label: unit.name,
-                  subtitle: unit.symbol,
                 }))}
+              addLabel={t.addUnit}
+              addText={t.add}
+              onAdd={() => { setAddKind("unit"); setAddLineId(line.id); }}
               onChange={(value) => updateLine(line.id, { unitId: value })}
             />
             <label>
@@ -468,6 +465,8 @@ export function SaleEntry({
             </div>
             <Enrollment
               t={t}
+              locale={locale}
+              dateFormat={dateFormat}
               kind={quickEnroll}
               date={date}
               notify={notify}
@@ -479,6 +478,62 @@ export function SaleEntry({
                 await onSaved();
               }}
             />
+          </div>
+        </div>
+      )}
+      {addKind && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setAddKind(null)}>
+          <div
+            className="modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={addKind === "item" ? t.addItem : t.addUnit}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") setAddKind(null); }}
+          >
+            <div className="panel-head">
+              <h2>{addKind === "item" ? t.addItem : t.addUnit}</h2>
+              <button type="button" className="ghost icon-action" aria-label={t.cancel} onClick={() => setAddKind(null)}>
+                <XIcon />
+              </button>
+            </div>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void (async () => {
+                  try {
+                    if (addKind === "item") {
+                      const item = await api.createItem(addName.trim());
+                      if (addLineId !== null) updateLine(addLineId, { itemId: item.id });
+                    } else {
+                      const unit = await api.createUnit(addName.trim(), addSymbol.trim());
+                      if (addLineId !== null) updateLine(addLineId, { unitId: unit.id });
+                    }
+                    setAddKind(null);
+                    setAddName("");
+                    setAddSymbol("");
+                    await onSaved();
+                  } catch (error) {
+                    notify(errorText(error, t), true);
+                  }
+                })();
+              }}
+            >
+              <label>
+                {t.name}
+                <input autoFocus required value={addName} onChange={(event) => setAddName(event.target.value)} />
+              </label>
+              {addKind === "unit" && (
+                <label>
+                  {t.unitSymbol}
+                  <input required value={addSymbol} onChange={(event) => setAddSymbol(event.target.value)} />
+                </label>
+              )}
+              <div className="action-row dialog-actions">
+                <button type="button" className="ghost" onClick={() => setAddKind(null)}>{t.cancel}</button>
+                <button type="submit" className="primary">{addKind === "item" ? t.addItem : t.addUnit}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -17,6 +17,8 @@ import {
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
+import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
+import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -28,6 +30,7 @@ interface Props {
   locale: Locale;
   partyId: string;
   date: string;
+  dateFormat?: DateFormatPreference | undefined;
   sameKindParties: Party[];
   onBack: () => void;
   onOpenProfile: (partyId: string) => void;
@@ -41,6 +44,7 @@ export function PartyProfile({
   locale,
   partyId,
   date,
+  dateFormat,
   sameKindParties,
   onBack,
   onOpenProfile,
@@ -56,6 +60,7 @@ export function PartyProfile({
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
+  const [tab, setTab] = useState<"overview" | "sales" | "payments" | "ledger" | "items" | "price" | "details">("overview");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editAddress, setEditAddress] = useState("");
@@ -158,14 +163,14 @@ export function PartyProfile({
             <small>
               {farmer ? t.farmerProfile : t.wholesalerProfile} ·{" "}
               {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
-              {profile.enrolled_at.slice(0, 10)}
+              {formatDisplayDate(profile.enrolled_at, locale, dateFormat)}
               {party.phone ? ` · ${party.phone}` : ""}
               {party.address ? ` · ${party.address}` : ""}
             </small>
           </div>
           <div className="profile-balance">
             <small>{farmer ? t.currentPayable : t.outstandingBalance}</small>
-            <strong>{formatMoney(totals.current_balance)}</strong>
+            <strong>{partyBalanceLabel(t, party.kind, totals.current_balance)}</strong>
           </div>
         </div>
         <div className="profile-actions">
@@ -173,7 +178,8 @@ export function PartyProfile({
             <>
           <button
             type="button"
-            className="ghost"
+            className={panel === "edit" ? "ghost selected" : "ghost"}
+            aria-pressed={panel === "edit"}
             disabled={busy}
             onClick={() => {
               setEditName(party.name);
@@ -186,28 +192,31 @@ export function PartyProfile({
           </button>
           <button
             type="button"
-            className="primary"
+            className={panel === "none" || panel === "payment" ? "primary" : "ghost"}
+            aria-pressed={panel === "payment"}
             onClick={() => setPanel(panel === "payment" ? "none" : "payment")}
           >
             {farmer ? t.recordPaymentFor : t.recordReceiptFor}
           </button>
           <button
             type="button"
-            className="ghost"
+            className={panel === "opening" ? "ghost selected" : "ghost"}
+            aria-pressed={panel === "opening"}
             onClick={() => setPanel(panel === "opening" ? "none" : "opening")}
           >
             {t.addOpeningBalance}
           </button>
           <button
             type="button"
-            className="ghost"
+            className={panel === "merge" ? "ghost selected" : "ghost"}
+            aria-pressed={panel === "merge"}
             onClick={() => setPanel(panel === "merge" ? "none" : "merge")}
           >
             {t.merge}
           </button>
           <button
             type="button"
-            className="ghost"
+            className={party.active ? "ghost danger" : "ghost"}
             onClick={() =>
               void run(
                 () => api.updateParty(party, !party.active),
@@ -342,11 +351,7 @@ export function PartyProfile({
               placeholder={t.search}
               options={sameKindParties
                 .filter((candidate) => candidate.id !== party.id && !candidate.merged_into_id)
-                .map((candidate) => ({
-                  value: candidate.id,
-                  label: `${candidate.code} ${candidate.name}`,
-                  subtitle: formatMoney(candidate.balance),
-                }))}
+                .map((candidate) => partyOption(t, candidate))}
               onChange={setMergeDuplicate}
             />
             <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} />
@@ -371,14 +376,45 @@ export function PartyProfile({
           <Checkbox label={t.allDates} checked={allDates} onChange={setAllDates} />
           {!allDates && (
             <>
-              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             </>
           )}
           <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
         </div>
       </section>
 
+      <div className="master-tabs profile-tabs" role="tablist" aria-label={t.overview}>
+        {[
+          { id: "overview" as const, label: t.overview, count: null as number | null },
+          { id: "sales" as const, label: farmer ? t.selling : t.buying, count: profile.total_sales },
+          { id: "payments" as const, label: farmer ? t.paymentsTab : t.receiptsTab, count: profile.total_payments },
+          { id: "ledger" as const, label: t.ledger, count: profile.total_ledger },
+          { id: "items" as const, label: t.itemsTab, count: profile.item_summary.length },
+          ...(!farmer ? [{ id: "price" as const, label: t.priceRules, count: profile.price_rules.length }] : []),
+          { id: "details" as const, label: t.details, count: null as number | null },
+        ].map((entry, index, entries) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.id}
+            tabIndex={tab === entry.id ? 0 : -1}
+            className={tab === entry.id ? "master-tab active" : "master-tab"}
+            onClick={() => { setTab(entry.id); setPage(0); }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              event.preventDefault();
+              const next = entries[(index + (event.key === "ArrowRight" ? 1 : entries.length - 1)) % entries.length];
+              if (next) { setTab(next.id); setPage(0); }
+            }}
+          >
+            {entry.label}{entry.count !== null ? ` ${entry.count}` : ""}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && (
       <div className="grid two profile-grid">
         <section className="panel" aria-label={t.overview}>
           <SectionHeader icon={<ChartIcon size={18} />} title={t.overview} />
@@ -397,7 +433,7 @@ export function PartyProfile({
             </div>
             <div>
               <dt>{farmer ? t.currentPayable : t.outstandingBalance}</dt>
-              <dd>{formatMoney(totals.current_balance)}</dd>
+              <dd>{partyBalanceLabel(t, party.kind, totals.current_balance)}</dd>
             </div>
             <div>
               <dt>{t.salesCount}</dt>
@@ -409,7 +445,7 @@ export function PartyProfile({
             </div>
             <div>
               <dt>{t.lastActivity}</dt>
-              <dd>{totals.last_activity ?? "-"}</dd>
+              <dd>{totals.last_activity ? formatDisplayDate(totals.last_activity, locale, dateFormat) : "-"}</dd>
             </div>
           </dl>
           <h3>{t.details}</h3>
@@ -428,137 +464,169 @@ export function PartyProfile({
             </div>
             <div>
               <dt>{t.enrolledOn}</dt>
-              <dd>{profile.enrolled_at.slice(0, 10)}</dd>
+              <dd>{formatDisplayDate(profile.enrolled_at, locale, dateFormat)}</dd>
             </div>
           </dl>
         </section>
 
-        <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
-          <SectionHeader icon={<BookIcon size={18} />} title={farmer ? t.sellingHistory : t.buyingHistory} />
-          {profile.sales.length === 0 ? (
-            <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
+        <section className="panel" aria-label={t.recentActivity}>
+          <SectionHeader icon={<BookIcon size={18} />} title={t.recentActivity} />
+          {profile.sales.length === 0 && profile.payments.length === 0 ? (
+            <EmptyState compact icon={<BookIcon size={18} />} text={t.noLedgerYet} />
           ) : (
             <ul className="rows compact-rows">
-              {profile.sales.map((sale) => (
-                <li key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
+              {profile.sales.slice(0, 5).map((sale) => (
+                <li key={sale.id}>
                   <span>
-                    <button
-                      type="button"
-                      className="ghost compact-action"
-                      onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}
-                    >
-                      {farmer ? sale.wholesaler_name : sale.farmer_name}
+                    <button type="button" className="party-link" onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}>
+                      <span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span>
+                      <small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small>
                     </button>{" "}
-                    <small>
-                      {sale.business_date} ·{" "}
-                      {sale.lines
-                        .map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`)
-                        .join(", ")}
-                    </small>
-                    {sale.note && <small> · {sale.note}</small>}{" "}
-                    <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
-                      {sale.status === "voided" ? t.voided : t.posted}
-                    </small>
+                    <small>{formatDisplayDate(sale.business_date, locale, dateFormat)}</small>
                   </span>
                   <strong>{formatMoney(sale.total)}</strong>
                 </li>
               ))}
-            </ul>
-          )}
-          <Pagination t={t} total={profile.total_sales} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
-        </section>
-
-        <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
-          <SectionHeader icon={<WalletIcon size={18} />} title={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler} />
-          {profile.payments.length === 0 ? (
-            <EmptyState icon={<WalletIcon size={18} />} text={farmer ? t.noPaymentsYet : t.noReceiptsYet} actionLabel={farmer ? t.recordPaymentFor : t.recordReceiptFor} onAction={() => setPanel("payment")} />
-          ) : (
-            <ul className="rows compact-rows">
-              {profile.payments.map((payment) => (
-                <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
-                  <span>
-                    {payment.business_date}{" "}
-                    <small>
-                      {methodLabel(t, payment.method)} · {payment.status === "voided" ? t.voided : t.posted}{payment.reference ? ` · ${payment.reference}` : ""}
-                    </small>
-                  </span>
+              {profile.payments.slice(0, 5).map((payment) => (
+                <li key={payment.id}>
+                  <span>{formatDisplayDate(payment.business_date, locale, dateFormat)} <small>{methodLabel(t, payment.method)}</small></span>
                   <strong>{formatMoney(payment.amount)}</strong>
                 </li>
               ))}
             </ul>
           )}
+          <div className="action-row">
+            <button type="button" className="ghost" onClick={() => setTab("sales")}>{t.viewAll}: {farmer ? t.selling : t.buying}</button>
+            <button type="button" className="ghost" onClick={() => setTab("payments")}>{t.viewAll}: {farmer ? t.paymentsTab : t.receiptsTab}</button>
+          </div>
+        </section>
+      </div>
+      )}
+
+      {tab === "sales" && (
+        <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
+          <SectionHeader icon={<BookIcon size={18} />} title={farmer ? t.sellingHistory : t.buyingHistory} />
+          {profile.sales.length === 0 ? (
+            <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
+          ) : (
+            <div className="table-wrap"><table className="profile-table">
+              <thead><tr><th>{t.dateShort}</th><th>{farmer ? t.wholesaler : t.farmer}</th><th>{t.item}</th><th>{t.status}</th><th className="num">{t.total}</th></tr></thead>
+              <tbody>
+              {profile.sales.map((sale) => (
+                <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
+                  <td>{formatDisplayDate(sale.business_date, locale, dateFormat)}</td>
+                  <td><button type="button" className="party-link" title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}><span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span><small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small></button></td>
+                  <td>{sale.lines.map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`).join(", ")}{sale.note ? ` · ${sale.note}` : ""}</td>
+                  <td><small className={sale.status === "voided" ? "stamp voided" : "stamp"}>{sale.status === "voided" ? t.voided : t.posted}</small></td>
+                  <td className="num"><strong>{formatMoney(sale.total)}</strong></td>
+                </tr>
+              ))}
+              </tbody></table></div>
+          )}
+          <Pagination t={t} total={profile.total_sales} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
+        </section>
+      )}
+
+      {tab === "payments" && (
+        <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
+          <SectionHeader icon={<WalletIcon size={18} />} title={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler} />
+          {profile.payments.length === 0 ? (
+            <EmptyState icon={<WalletIcon size={18} />} text={farmer ? t.noPaymentsYet : t.noReceiptsYet} actionLabel={farmer ? t.recordPaymentFor : t.recordReceiptFor} onAction={() => setPanel("payment")} />
+          ) : (
+            <div className="table-wrap"><table className="profile-table">
+              <thead><tr><th>{t.dateShort}</th><th>{t.method}</th><th>{t.reference}</th><th>{t.status}</th><th className="num">{t.amount}</th></tr></thead>
+              <tbody>
+              {profile.payments.map((payment) => (
+                <tr key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
+                  <td>{formatDisplayDate(payment.business_date, locale, dateFormat)}</td>
+                  <td>{methodLabel(t, payment.method)}</td>
+                  <td>{payment.reference ?? "-"}</td>
+                  <td>{payment.status === "voided" ? t.voided : t.posted}</td>
+                  <td className="num"><strong>{formatMoney(payment.amount)}</strong></td>
+                </tr>
+              ))}
+              </tbody></table></div>
+          )}
           <Pagination t={t} total={profile.total_payments} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
         </section>
+      )}
 
+      {tab === "ledger" && (
         <section className="panel" aria-label={t.ledger}>
           <SectionHeader icon={<BookIcon size={18} />} title={t.ledger} />
           {profile.ledger.length === 0 ? (
             <EmptyState icon={<BookIcon size={18} />} text={t.noLedgerYet} actionLabel={t.addOpeningBalance} onAction={() => setPanel("opening")} />
           ) : (
-            <ul className="rows compact-rows">
+            <div className="table-wrap"><table className="profile-table">
+              <thead><tr><th>{t.dateShort}</th><th>{t.movement}</th><th className="num">{t.amount}</th><th className="num">{t.runningBalance}</th></tr></thead>
+              <tbody>
               {profile.ledger.map((entry) => (
-                <li key={entry.id}>
-                  <span>
-                    {entry.business_date}{" "}
-                    <small>
-                      {movementLabel(t, entry.movement_type)}
-                    </small>
-                  </span>
-                  <span className="row-end">
-                    <strong>{formatMoney(entry.amount)}</strong>{" "}
-                    <small>
-                      {t.balance}: {formatMoney(entry.running_balance)}
-                    </small>
-                  </span>
-                </li>
+                <tr key={entry.id}>
+                  <td>{formatDisplayDate(entry.business_date, locale, dateFormat)}</td>
+                  <td>{movementLabel(t, entry.movement_type)}</td>
+                  <td className="num"><strong>{formatMoney(entry.amount)}</strong></td>
+                  <td className="num">{formatMoney(entry.running_balance)}</td>
+                </tr>
               ))}
-            </ul>
+              </tbody></table></div>
           )}
           <Pagination t={t} total={profile.total_ledger} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
         </section>
+      )}
 
+      {tab === "items" && (
         <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
           <SectionHeader icon={<BoxIcon size={18} />} title={farmer ? t.itemsSold : t.itemsBought} />
           {profile.item_summary.length === 0 ? (
             <EmptyState compact icon={<BoxIcon size={18} />} text={t.noItemsYet} />
           ) : (
-            <ul className="rows compact-rows">
+            <div className="table-wrap"><table className="profile-table">
+              <thead><tr><th>{t.item}</th><th>{t.unit}</th><th className="num">{t.quantity}</th><th className="num">{t.salesCount}</th><th className="num">{t.total}</th></tr></thead>
+              <tbody>
               {profile.item_summary.map((row) => (
-                <li key={`${row.item_name}-${row.unit_name}`}>
-                  <span>
-                    {row.item_name}{" "}
-                    <small>
-                      {row.quantity} {row.unit_name} · {row.sale_count}
-                    </small>
-                  </span>
-                  <strong>{formatMoney(row.total)}</strong>
-                </li>
+                <tr key={`${row.item_name}-${row.unit_name}`}>
+                  <td>{row.item_name}</td><td>{row.unit_name}</td>
+                  <td className="num">{row.quantity}</td><td className="num">{row.sale_count}</td>
+                  <td className="num"><strong>{formatMoney(row.total)}</strong></td>
+                </tr>
               ))}
-            </ul>
+              </tbody></table></div>
           )}
         </section>
+      )}
 
-        {!farmer && (
+      {tab === "price" && !farmer && (
           <section className="panel" aria-label={t.priceRules}>
             <SectionHeader icon={<TagIcon size={18} />} title={t.priceRules} />
             {profile.price_rules.length === 0 ? (
               <EmptyState compact icon={<TagIcon size={18} />} text={t.noPriceRulesYet} />
             ) : (
-              <ul className="rows compact-rows">
+              <div className="table-wrap"><table className="profile-table">
+                <thead><tr><th>{t.item}</th><th>{t.unit}</th><th>{t.status}</th><th className="num">{t.unitPrice}</th></tr></thead>
+                <tbody>
                 {profile.price_rules.map((rule) => (
-                  <li key={`${rule.item_name}-${rule.unit_name}-${rule.wholesaler_specific}`}>
-                    <span>
-                      {rule.item_name} / {rule.unit_name}{" "}
-                      <small>{rule.wholesaler_specific ? t.forThisWholesaler : t.generalDefault}</small>
-                    </span>
-                    <strong>{formatMoney(rule.price)}</strong>
-                  </li>
+                  <tr key={`${rule.item_name}-${rule.unit_name}-${rule.wholesaler_specific}`}>
+                    <td>{rule.item_name}</td><td>{rule.unit_name}</td>
+                    <td>{rule.wholesaler_specific ? t.forThisWholesaler : t.generalDefault}</td>
+                    <td className="num"><strong>{formatMoney(rule.price)}</strong></td>
+                  </tr>
                 ))}
-              </ul>
+                </tbody></table></div>
             )}
           </section>
-        )}
-      </div>
+      )}
+      {tab === "details" && (
+        <section className="panel" aria-label={t.details}>
+          <SectionHeader icon={<BookIcon size={18} />} title={t.details} />
+          <dl className="stats">
+            <div><dt>{t.name}</dt><dd>{party.name} {party.code}</dd></div>
+            <div><dt>{t.phone}</dt><dd>{party.phone ?? "-"}</dd></div>
+            <div><dt>{t.villageAddress}</dt><dd>{party.address ?? "-"}</dd></div>
+            <div><dt>{t.enrolledOn}</dt><dd>{formatDisplayDate(profile.enrolled_at, locale, dateFormat)}</dd></div>
+            <div><dt>{t.status}</dt><dd>{party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</dd></div>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }
