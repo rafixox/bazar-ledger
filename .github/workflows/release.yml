@@ -2,30 +2,97 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      build_macos:
+        description: "Build macOS installer (universal)"
+        type: boolean
+        default: true
+      build_windows:
+        description: "Build Windows installer"
+        type: boolean
+        default: false
+      build_linux:
+        description: "Build Linux installer"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
 
+# Manual test builds cancel a superseded manual run on the same ref.
+# Tag releases are never cancelled by a newer run.
+concurrency:
+  group: release-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
 jobs:
+  prepare:
+    name: Choose platforms
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BUILD_MACOS: ${{ inputs.build_macos }}
+          BUILD_WINDOWS: ${{ inputs.build_windows }}
+          BUILD_LINUX: ${{ inputs.build_linux }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, sys
+          all_platforms = [
+              {"name": "macos", "platform": "macos-latest", "args": "--target universal-apple-darwin"},
+              {"name": "windows", "platform": "windows-latest", "args": ""},
+              {"name": "linux", "platform": "ubuntu-latest", "args": ""},
+          ]
+          if os.environ["EVENT"] == "push":
+              # A version tag is a full release: every platform, always.
+              chosen = all_platforms
+              mode = "full release (tag): all platforms"
+          else:
+              wanted = {
+                  "macos": os.environ.get("BUILD_MACOS") == "true",
+                  "windows": os.environ.get("BUILD_WINDOWS") == "true",
+                  "linux": os.environ.get("BUILD_LINUX") == "true",
+              }
+              chosen = [p for p in all_platforms if wanted[p["name"]]]
+              mode = "manual test build: " + ", ".join(p["name"] for p in chosen)
+              if not chosen:
+                  print("::error::No platform selected. Tick at least one of build_macos, build_windows, build_linux.")
+                  sys.exit(1)
+          print(mode)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": chosen}) + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("Build mode: " + mode + "\n")
+              if os.environ["EVENT"] != "push":
+                  summary.write("Manual builds upload artifacts only. They never create or change a GitHub release and never touch latest.json, so in-app updates are unaffected.\n")
+          PYEOF
+
   desktop:
+    name: Build ${{ matrix.name }}
+    needs: prepare
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: ubuntu-latest
-            args: ""
-          - platform: macos-latest
-            args: "--target universal-apple-darwin"
-          - platform: windows-latest
-            args: ""
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.name }}
+          workspaces: |
+            . -> target
+            src-tauri -> target
+          cache-on-failure: true
       - uses: pnpm/action-setup@v4
         with:
           version: 10.15.0
@@ -99,7 +166,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: bazar-ledger-${{ matrix.platform }}
+          name: bazar-ledger-manual-${{ matrix.name }}-not-a-release
           if-no-files-found: error
           path: |
             src-tauri/target/release/bundle/**/*.AppImage

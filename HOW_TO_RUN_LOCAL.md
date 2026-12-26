@@ -199,6 +199,25 @@ Full detail is in `docs/UPDATER.md`. Short version for an agent:
   commit, push a tag like `v0.2.0`, wait for the Release workflow to
   create the draft release, check the assets and `latest.json`, then
   publish the draft.
+- Quick test build for one platform: GitHub, Actions, Release, Run
+  workflow. Tick only what you need. macOS is ticked by default,
+  Windows and Linux are off. A manual run uploads installer artifacts
+  named `bazar-ledger-manual-<platform>-not-a-release`. It never
+  creates or changes a GitHub release and never touches
+  `latest.json`, so in-app updates cannot be broken by a partial
+  build. Ticking nothing fails fast with a clear message.
+- A version tag is the only full release path: it always builds
+  macOS, Windows, and Linux, creates the draft release with signed
+  updater bundles and `latest.json`, and is published by hand after
+  checking the assets.
+- Build time expectations: Linux and Windows usually finish in about
+  5 to 7 minutes. macOS builds both Apple silicon and Intel in one
+  universal installer and is the slowest job. It can also wait in
+  GitHub's macOS runner queue; that queue wait is not a failure and
+  not something the workflow controls. The v0.2.2 run waited about
+  30 minutes for a macOS runner while Linux and Windows finished.
+  For a quick Mac check, run the manual macOS-only build instead of
+  tagging a release.
 - Updater bundles are signed with secrets named
   `TAURI_SIGNING_PRIVATE_KEY` and
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in GitHub Actions. The public
