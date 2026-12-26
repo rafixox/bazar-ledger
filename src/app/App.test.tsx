@@ -79,14 +79,14 @@ describe("resizable counter and ledger panels", () => {
     const maximizeButtons = screen.getAllByRole("button", { name: "Maximize panel" });
     expect(maximizeButtons).toHaveLength(2);
     await user.click(maximizeButtons[1] as HTMLElement);
-    expect(screen.getByRole("button", { name: /Counter — Restore/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Counter: Restore/ })).toBeTruthy();
     expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12");
-    await user.click(screen.getByRole("button", { name: /Counter — Restore/ }));
+    await user.click(screen.getByRole("button", { name: /Counter: Restore/ }));
     expect(screen.getByRole("separator", { name: /Resize counter/ })).toBeTruthy();
     expect((screen.getByLabelText(/Note/) as HTMLInputElement).value).toBe("keep me");
 
     await user.click(screen.getAllByRole("button", { name: "Maximize panel" })[0] as HTMLElement);
-    expect(screen.getByRole("button", { name: /Live ledger — Restore/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Live ledger: Restore/ })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.getByRole("separator", { name: /Resize counter/ })).toBeTruthy();
     expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12");
@@ -99,7 +99,7 @@ describe("resizable counter and ledger panels", () => {
     );
     localStorage.setItem("bazar-ledger-density", "compact");
     const { container } = render(<App />);
-    expect(screen.getByRole("button", { name: /Counter — Restore/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Counter: Restore/ })).toBeTruthy();
     expect(container.querySelector(".density-compact")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Density: Compact/ })).toBeTruthy();
   });

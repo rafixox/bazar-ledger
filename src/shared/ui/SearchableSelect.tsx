@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
 
 export interface SelectOption {
   value: string;
@@ -35,7 +36,7 @@ export function SearchableSelect({
   options,
   onChange,
   placeholder,
-  emptyText = "—",
+  emptyText = "-",
   clearable = false,
   required = false,
   disabled = false,
@@ -197,7 +198,7 @@ export function SearchableSelect({
               inputRef.current?.focus();
             }}
           >
-            ×
+            <XIcon size={13} />
           </button>
         )}
         <button
@@ -210,9 +211,7 @@ export function SearchableSelect({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => (open ? setOpen(false) : openList())}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <ChevronDownIcon size={14} />
         </button>
         {open && (
           <ul className="picker-popover" role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
@@ -240,9 +239,7 @@ export function SearchableSelect({
                 <span className="picker-option-label">{option.label}</span>
                 {option.subtitle && <span className="picker-option-subtitle">{option.subtitle}</span>}
                 {option.value === value && (
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className="picker-check">
-                    <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <span className="picker-check"><CheckIcon size={14} /></span>
                 )}
               </li>
             ))}

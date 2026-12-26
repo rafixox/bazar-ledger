@@ -1,3 +1,5 @@
+import { SearchIcon, XIcon } from "./icons";
+
 interface Props {
   label: string;
   value: string;
@@ -8,10 +10,7 @@ interface Props {
 export function SearchInput({ label, value, onChange, placeholder }: Props) {
   return (
     <div className="search-input">
-      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-        <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.7" />
-        <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
+      <SearchIcon size={15} />
       <input
         type="text"
         aria-label={label}
@@ -33,7 +32,7 @@ export function SearchInput({ label, value, onChange, placeholder }: Props) {
           aria-label={`Clear ${label}`}
           onClick={() => onChange("")}
         >
-          ×
+          <XIcon size={13} />
         </button>
       )}
     </div>

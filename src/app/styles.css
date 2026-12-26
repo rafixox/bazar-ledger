@@ -304,3 +304,19 @@ footer {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+.with-icon { display: inline-flex; align-items: center; gap: 7px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.brand h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.01em; }
+.brand svg { flex: none; }
+table, .stats dd, footer, input { font-variant-numeric: tabular-nums; }
+tbody td { border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border)); }
+thead th { border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.stamp {
+  display: inline-block; margin-top: 2px; padding: 0 5px;
+  border: 1px solid currentColor; border-radius: 3px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent);
+}
+.stamp.voided { color: var(--danger); }
+.panel { box-shadow: none; }

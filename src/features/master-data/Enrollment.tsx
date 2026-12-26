@@ -9,6 +9,7 @@ import {
 } from "../../shared/api/client";
 import { formatMoney, todayIso, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
+import { AlertIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -167,13 +168,13 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
       </label>
       {exact.length > 0 && (
         <div className="duplicate-warning exact" role="alert">
-          <strong>{t.alreadyEnrolled}</strong>
+          <strong className="with-icon"><AlertIcon size={15} />{t.alreadyEnrolled}</strong>
           <ul className="rows">{exact.map((candidate) => candidateCard(candidate))}</ul>
         </div>
       )}
       {warnings.length > 0 && (
         <div className="duplicate-warning" role="alert">
-          <strong>{t.possibleDuplicate}</strong>
+          <strong className="with-icon"><AlertIcon size={15} />{t.possibleDuplicate}</strong>
           <ul className="rows">{warnings.map((candidate) => candidateCard(candidate))}</ul>
           <Checkbox
             label={t.differentPerson}

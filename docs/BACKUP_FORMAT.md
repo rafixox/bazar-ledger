@@ -33,7 +33,7 @@ touches the live database.
    required tables, schema version not newer than the app supports, and
    manifest counts matching the database inside.
 2. Preview: creation date, schema, record counts, sales total, farmer
-   payable, and wholesaler outstanding — before anything changes.
+   payable, and wholesaler outstanding, before anything changes.
 3. Confirm: the operator explicitly confirms replacement.
 4. Safety: a backup of the current data is saved next to the database
    before import.
@@ -45,8 +45,8 @@ leaves live data untouched. Import replaces; it does not merge.
 
 ## Legacy files
 
-Plain SQLite `.db` backups from earlier versions — including the
+Plain SQLite `.db` backups from earlier versions, including the
 automatic daily backups (`auto-YYYY-MM-DD.db`, 7 retained, in the app
-data `backups/` folder) — can be previewed and imported through the same
+data `backups/` folder) can be previewed and imported through the same
 flow. They carry no manifest/checksum, so integrity and schema checks
 still apply.

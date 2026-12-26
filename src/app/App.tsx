@@ -20,6 +20,16 @@ import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { DatePicker } from "../shared/ui/DatePicker";
 import { SearchableSelect } from "../shared/ui/SearchableSelect";
+import {
+  BookIcon,
+  ChartIcon,
+  LogoMark,
+  MaximizeIcon,
+  RestoreIcon,
+  ScaleIcon,
+  WalletIcon,
+  XIcon,
+} from "../shared/ui/icons";
 
 type View = "counter" | "master" | "payments" | "reports";
 type PanelMode = "split" | "counter" | "ledger";
@@ -100,7 +110,7 @@ export function App() {
           setLayout((current) => ({ ...current, mode: maximized ? "split" : panel }))
         }
       >
-        {maximized ? "⤡" : "⛶"}
+        {maximized ? <RestoreIcon /> : <MaximizeIcon />}
       </button>
     );
   };
@@ -179,17 +189,18 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [layout.mode]);
 
-  const nav: Array<[View, string]> = [
-    ["counter", t.counter],
-    ["master", t.masterData],
-    ["payments", t.payments],
-    ["reports", t.reports],
+  const nav: Array<[View, string, React.ReactNode]> = [
+    ["counter", t.counter, <ScaleIcon key="counter" />],
+    ["master", t.masterData, <BookIcon key="master" />],
+    ["payments", t.payments, <WalletIcon key="payments" />],
+    ["reports", t.reports, <ChartIcon key="reports" />],
   ];
 
   return (
     <div className={`shell density-${density}`}>
       <header>
         <div className="brand">
+          <LogoMark />
           <h1>{t.appName}</h1>
           <span
             className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
@@ -199,8 +210,9 @@ export function App() {
           <small>v{diagnostics?.app_version ?? "0.1.0"}</small>
         </div>
         <nav aria-label="Primary">
-          {nav.map(([key, label]) => (
+          {nav.map(([key, label, icon]) => (
             <button key={key} className={view === key ? "nav active" : "nav"} onClick={() => setView(key)}>
+              {icon}
               {label}
             </button>
           ))}
@@ -244,7 +256,9 @@ export function App() {
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
           {notice.text}
-          <button className="ghost" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
+          <button className="ghost icon-action" aria-label="Dismiss" onClick={() => setNotice(null)}>
+            <XIcon />
+          </button>
         </div>
       )}
 
@@ -316,7 +330,7 @@ export function App() {
               <button
                 type="button"
                 className="restore-rail"
-                aria-label={`${layout.mode === "counter" ? t.liveLedger : t.counter} — ${t.restorePanel}`}
+                aria-label={`${layout.mode === "counter" ? t.liveLedger : t.counter}: ${t.restorePanel}`}
                 title={t.restorePanel}
                 onClick={() => setLayout((current) => ({ ...current, mode: "split" }))}
               >

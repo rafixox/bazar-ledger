@@ -95,7 +95,7 @@ const en = {
   density: "Density",
   compact: "Compact",
   comfortable: "Comfortable",
-  noSalesYet: "No sales yet — save the first sale from the counter.",
+  noSalesYet: "No sales yet. Save the first sale from the counter.",
   setupHint: "Add farmers, wholesalers, and items in Master data to start selling.",
   enrollFarmer: "Enroll farmer",
   enrollWholesaler: "Enroll wholesaler",
@@ -103,8 +103,8 @@ const en = {
   enrollAndAddAnother: "Enroll & add another",
   villageAddress: "Village / address (optional)",
   openingBalanceOptional: "Opening balance (optional)",
-  possibleDuplicate: "Possible duplicate — check before enrolling",
-  alreadyEnrolled: "Already enrolled — use the existing party",
+  possibleDuplicate: "Possible duplicate. Check before enrolling",
+  alreadyEnrolled: "Already enrolled. Use the existing party",
   useExisting: "Use existing",
   reactivate: "Reactivate",
   differentPerson: "This is a different person",
@@ -217,7 +217,7 @@ const bn: Record<MessageKey, string> = {
   density: "ঘনত্ব",
   compact: "কমপ্যাক্ট",
   comfortable: "আরামদায়ক",
-  noSalesYet: "এখনো বিক্রয় নেই — কাউন্টার থেকে প্রথম বিক্রয় সংরক্ষণ করুন।",
+  noSalesYet: "এখনো বিক্রয় নেই। কাউন্টার থেকে প্রথম বিক্রয় সংরক্ষণ করুন।",
   setupHint: "বিক্রয় শুরু করতে মাস্টার ডেটায় কৃষক, পাইকার ও পণ্য যোগ করুন।",
   enrollFarmer: "কৃষক নথিভুক্ত করুন",
   enrollWholesaler: "পাইকার নথিভুক্ত করুন",
@@ -225,8 +225,8 @@ const bn: Record<MessageKey, string> = {
   enrollAndAddAnother: "নথিভুক্ত করে আরেকজন যোগ করুন",
   villageAddress: "গ্রাম / ঠিকানা (ঐচ্ছিক)",
   openingBalanceOptional: "প্রারম্ভিক ব্যালেন্স (ঐচ্ছিক)",
-  possibleDuplicate: "সম্ভাব্য ডুপ্লিকেট — নথিভুক্ত করার আগে যাচাই করুন",
-  alreadyEnrolled: "ইতিমধ্যে নথিভুক্ত — বিদ্যমান পার্টি ব্যবহার করুন",
+  possibleDuplicate: "সম্ভাব্য ডুপ্লিকেট। নথিভুক্ত করার আগে যাচাই করুন",
+  alreadyEnrolled: "ইতিমধ্যে নথিভুক্ত। বিদ্যমান পার্টি ব্যবহার করুন",
   useExisting: "বিদ্যমানটি ব্যবহার করুন",
   reactivate: "পুনরায় সক্রিয় করুন",
   differentPerson: "ইনি আলাদা ব্যক্তি",
@@ -247,7 +247,7 @@ export function messages(locale: Locale): Record<MessageKey, string> {
 }
 
 export function formatMoney(value: string | undefined): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "-";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return value;
   return `৳${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

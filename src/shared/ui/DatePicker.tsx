@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../i18n/messages";
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 export function parseIso(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -182,10 +183,7 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
           }}
         >
           <span>{formatDate(value, locale)}</span>
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-            <rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M2 6.5h12M5.5 1.8V4M10.5 1.8V4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
+          <CalendarIcon size={15} />
         </button>
         {open && (
           <div className="picker-popover calendar" role="dialog" aria-label={label}>
@@ -196,7 +194,7 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
                 aria-label="Previous month"
                 onClick={() => setViewMonth(addMonths(viewMonth, -1))}
               >
-                ‹
+                <ChevronLeftIcon size={14} />
               </button>
               <button
                 type="button"
@@ -212,17 +210,17 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
                 aria-label="Next month"
                 onClick={() => setViewMonth(addMonths(viewMonth, 1))}
               >
-                ›
+                <ChevronRightIcon size={14} />
               </button>
             </div>
             {jump ? (
               <div className="calendar-jump">
                 <div className="calendar-year">
-                  <button type="button" className="ghost icon-button" aria-label="Previous year" onClick={() => setViewMonth(addMonths(viewMonth, -12))}>‹</button>
+                  <button type="button" className="ghost icon-button" aria-label="Previous year" onClick={() => setViewMonth(addMonths(viewMonth, -12))}><ChevronLeftIcon size={14} /></button>
                   <strong>
                     {new Intl.NumberFormat(intlLocale, { useGrouping: false }).format(viewMonth.getFullYear())}
                   </strong>
-                  <button type="button" className="ghost icon-button" aria-label="Next year" onClick={() => setViewMonth(addMonths(viewMonth, 12))}>›</button>
+                  <button type="button" className="ghost icon-button" aria-label="Next year" onClick={() => setViewMonth(addMonths(viewMonth, 12))}><ChevronRightIcon size={14} /></button>
                 </div>
                 <div className="calendar-months">
                   {monthNames.map((name, index) => (

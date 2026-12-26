@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ClockIcon } from "./icons";
 import type { Locale } from "../i18n/messages";
 
 export function parseTime(value: string): { hour: number; minute: number } {
@@ -126,10 +127,7 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
           onClick={() => setOpen(!open)}
         >
           <span>{formatTime(value, locale)}</span>
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M8 4.8V8l2.4 1.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
+          <ClockIcon size={15} />
         </button>
         {open && (
           <div className="picker-popover time-popover" role="dialog" aria-label={label}>

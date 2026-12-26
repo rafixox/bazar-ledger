@@ -11,6 +11,7 @@ import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
+import { LeafIcon, StoreIcon } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
 
 interface Props {
@@ -77,7 +78,7 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
             className={partyKind === "farmer" ? "nav active" : "nav"}
             onClick={() => setPartyKind("farmer")}
           >
-            🌾 {t.enrollFarmer}
+            <LeafIcon /> {t.enrollFarmer}
           </button>
           <button
             type="button"
@@ -86,7 +87,7 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
             className={partyKind === "wholesaler" ? "nav active" : "nav"}
             onClick={() => setPartyKind("wholesaler")}
           >
-            🏪 {t.enrollWholesaler}
+            <StoreIcon /> {t.enrollWholesaler}
           </button>
         </div>
         <Enrollment

@@ -13,6 +13,7 @@ import {
 import { formatMoney, todayIso, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
+import { DownloadIcon, FileTextIcon, UploadIcon } from "../../shared/ui/icons";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 
 interface Props {
@@ -96,7 +97,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
             })
           }
         >
-          {t.exportCsv}
+          <DownloadIcon size={14} /> {t.exportCsv}
         </button>
         <button
           className="ghost"
@@ -107,7 +108,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
             })
           }
         >
-          {t.exportPdfDaily}
+          <FileTextIcon size={14} /> {t.exportPdfDaily}
         </button>
       </section>
 
@@ -150,7 +151,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
             })
           }
         >
-          {t.exportPdfLedger}
+          <FileTextIcon size={14} /> {t.exportPdfLedger}
         </button>
         <ul className="rows">
           {ledger.map((entry) => (
@@ -174,7 +175,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
             })
           }
         >
-          {t.backupToFile}
+          <DownloadIcon size={14} /> {t.backupToFile}
         </button>
         <button
           className="ghost"
@@ -188,14 +189,14 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
             })()
           }
         >
-          {t.importBackup}
+          <UploadIcon size={14} /> {t.importBackup}
         </button>
         {preview && (
           <div className="preview-card" role="group" aria-label={t.importPreview}>
             <h3>{t.importPreview}</h3>
             <dl className="stats">
               <div><dt>{t.filePath}</dt><dd>{preview.path}</dd></div>
-              <div><dt>{t.created}</dt><dd>{preview.created_at ?? "—"}</dd></div>
+              <div><dt>{t.created}</dt><dd>{preview.created_at ?? "-"}</dd></div>
               <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
               <div>
                 <dt>{t.records}</dt>
@@ -247,15 +248,15 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
               </button>
             </li>
           ))}
-          {autoBackups.length === 0 && <li><span className="empty">—</span></li>}
+          {autoBackups.length === 0 && <li><span className="empty">-</span></li>}
         </ul>
         <h3>{t.diagnostics}</h3>
         {diagnostics ? (
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
-            <div><dt>{t.databaseLocation}</dt><dd>{diagnostics.database_path ?? "—"}</dd></div>
+            <div><dt>{t.databaseLocation}</dt><dd>{diagnostics.database_path ?? "-"}</dd></div>
             <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ?? "—"}</dd></div>
+            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ?? "-"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (

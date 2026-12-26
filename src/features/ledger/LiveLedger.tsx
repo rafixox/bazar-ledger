@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { api, type Sale } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { SearchInput } from "../../shared/ui/SearchInput";
+import { BanIcon, PencilIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -55,12 +56,12 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit, headerAction }
                 <td>{sale.lines.map((line) => line.item_name).join(", ")}</td>
                 <td>{sale.lines.map((line) => `${line.quantity} ${line.unit_name}`).join(", ")}</td>
                 <td>{sale.lines.map((line) => formatMoney(line.unit_price)).join(", ")}</td>
-                <td><strong>{formatMoney(sale.total)}</strong><br /><small>{sale.status === "voided" ? t.voided : t.posted}</small></td>
+                <td><strong>{formatMoney(sale.total)}</strong><br /><small className={sale.status === "voided" ? "stamp voided" : "stamp"}>{sale.status === "voided" ? t.voided : t.posted}</small></td>
                 <td>
                   {sale.status === "posted" && (
                     <>
-                      <button className="ghost compact-action" onClick={() => onEdit(sale)}>{t.edit}</button>
-                      <button className="ghost danger compact-action" onClick={() => void voidSale(sale)}>{t.void}</button>
+                      <button className="ghost compact-action" onClick={() => onEdit(sale)}><PencilIcon size={13} />{t.edit}</button>
+                      <button className="ghost danger compact-action" onClick={() => void voidSale(sale)}><BanIcon size={13} />{t.void}</button>
                     </>
                   )}
                 </td>

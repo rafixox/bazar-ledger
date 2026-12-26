@@ -21,14 +21,14 @@ Requires a paid Apple Developer Program membership.
 2. Create an app-specific password for the Apple ID used for notarization.
 3. Add these GitHub repository secrets
    (Settings → Secrets and variables → Actions):
-   - `APPLE_CERTIFICATE` — base64 of the `.p12` file
+   - `APPLE_CERTIFICATE`: base64 of the `.p12` file
      (`base64 -i certificate.p12 | pbcopy`)
-   - `APPLE_CERTIFICATE_PASSWORD` — the `.p12` export password
-   - `APPLE_SIGNING_IDENTITY` — e.g.
+   - `APPLE_CERTIFICATE_PASSWORD`: the `.p12` export password
+   - `APPLE_SIGNING_IDENTITY`: e.g.
      `Developer ID Application: Your Name (TEAMID)`
-   - `APPLE_ID` — Apple ID email used for notarization
-   - `APPLE_PASSWORD` — app-specific password (not the account password)
-   - `APPLE_TEAM_ID` — 10-character Apple Developer team ID
+   - `APPLE_ID`: Apple ID email used for notarization
+   - `APPLE_PASSWORD`: app-specific password (not the account password)
+   - `APPLE_TEAM_ID`: 10-character Apple Developer team ID
 4. Run the Release workflow manually. The macOS job logs
    "macOS signing secrets found" and Tauri signs + notarizes the universal
    `.dmg`. Verify with `spctl -a -vv "Bazar Ledger.app"` on a Mac.
@@ -41,9 +41,9 @@ cloud HSM; if the CA cannot export a `.pfx`, use their cloud-signing action
 instead and adapt the workflow step.
 
 1. Add these GitHub repository secrets:
-   - `WINDOWS_CERTIFICATE` — base64 of the `.pfx` file
+   - `WINDOWS_CERTIFICATE`: base64 of the `.pfx` file
      (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.pfx"))`)
-   - `WINDOWS_CERTIFICATE_PASSWORD` — the `.pfx` password
+   - `WINDOWS_CERTIFICATE_PASSWORD`: the `.pfx` password
 2. Run the Release workflow manually. The Windows job imports the certificate
    into the runner's certificate store, generates
    `src-tauri/tauri.windows.conf.json` (git-ignored, CI-only) with the

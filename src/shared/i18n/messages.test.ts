@@ -9,6 +9,6 @@ describe("i18n", () => {
   });
   it("formats money", () => {
     expect(formatMoney("4000")).toContain("4,000.00");
-    expect(formatMoney(undefined)).toBe("—");
+    expect(formatMoney(undefined)).toBe("-");
   });
 });

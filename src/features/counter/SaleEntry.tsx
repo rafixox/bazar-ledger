@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { LeafIcon, PlusIcon, StoreIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
 import type { PartyKind } from "../../shared/api/client";
 
@@ -153,7 +154,7 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         onChange={setFarmerId}
       />
       <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("farmer")}>
-        + {t.enrollFarmer}
+        <PlusIcon size={13} /> {t.enrollFarmer}
       </button>
       <SearchableSelect
         label={t.wholesaler}
@@ -168,7 +169,7 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         onChange={setWholesalerId}
       />
       <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("wholesaler")}>
-        + {t.enrollWholesaler}
+        <PlusIcon size={13} /> {t.enrollWholesaler}
       </button>
       {lines.map((line, index) => (
         <fieldset key={index} className="line">
@@ -238,14 +239,14 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
             onClick={(event) => event.stopPropagation()}
           >
             <div className="panel-head">
-              <h2>{quickEnroll === "farmer" ? `🌾 ${t.enrollFarmer}` : `🏪 ${t.enrollWholesaler}`}</h2>
+              <h2 className="with-icon">{quickEnroll === "farmer" ? <LeafIcon /> : <StoreIcon />}{quickEnroll === "farmer" ? t.enrollFarmer : t.enrollWholesaler}</h2>
               <button
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
                 onClick={() => setQuickEnroll(null)}
               >
-                ×
+                <XIcon />
               </button>
             </div>
             <Enrollment
