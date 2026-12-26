@@ -16,11 +16,16 @@ work without internet, a browser, online registration, or technical setup.
 
 ## Status
 
-First implementation session in progress. `PRD.md` was not included in the
-uploaded documentation pack; that is recorded as BLK-009 in
-`project-management/BLOCKERS.md`. Work proceeds from the docs in `docs/`
-plus the safe interim assumptions recorded in `docs/DECISIONS.md`. No PRD
-has been fabricated.
+First full implementation delivered 2026-12-26: master data, multi-line sale
+entry with live ledger, payments/receipts with partial settlement, opening
+balances, party ledgers, dashboard/reports, CSV export, verified backup and
+safe restore, sync outbox + Axum/PostgreSQL sync server, dark/light/system
+themes, Bangla/English UI. `PRD.md` was not included in the uploaded
+documentation pack; that is recorded as BLK-009 in
+`project-management/BLOCKERS.md`, with safe interim assumptions in
+`docs/DECISIONS.md` (DEC-006). No PRD has been fabricated. Known gaps
+(edit workflows, remote sync materialization, installer verification) are
+tracked in `project-management/TASKS.md` and `BLOCKERS.md`.
 
 Development observability lives in `project-management/` (PROGRESS,
 CURRENT_STATE, TASKS, NEXT_STEPS, BLOCKERS). Application observability
@@ -34,9 +39,32 @@ system prerequisites for your OS.
 ```sh
 npm install
 npm run build          # frontend typecheck + build
-cargo test --workspace # Rust domain and database tests
+cargo test --workspace # Rust domain, database, and server tests
+cargo clippy --workspace --all-targets -- -D warnings
 npm run tauri dev      # desktop app (requires Tauri system libraries)
 ```
+
+### Sync server
+
+```sh
+DATABASE_URL=postgres://user:pass@host:5432/bazar_ledger \
+SYNC_API_TOKEN=change-me \
+cargo run -p bazar-server
+```
+
+Without `DATABASE_URL` the server uses an in-memory store (development only).
+Without `SYNC_API_TOKEN` the sync endpoints are unauthenticated (development
+only). Put the server behind TLS in production; see BLK-011.
+
+### Architecture
+
+- `crates/domain` - pure accounting rules, decimal-safe money/quantity, no IO
+- `crates/contracts` - versioned sync DTOs shared by desktop and server
+- `crates/application` - use cases and the `Store` port
+- `crates/infrastructure` - SQLite, migrations, backup/restore, sync client
+- `apps/server` - Axum sync API with PostgreSQL event store
+- `src-tauri` - Tauri 2 desktop shell and typed commands
+- `src/` - feature-sliced React + TypeScript UI
 
 ## Documentation
 

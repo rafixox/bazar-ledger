@@ -1,28 +1,18 @@
-# Project Change Log
+# Change Log
 
-Record meaningful product, architecture, data model, and implementation changes. For source-code release notes, also maintain the repository-root `CHANGELOG.md`.
+## 2026-12-26 - First full implementation session
 
-## Entry template
+All commits pushed to private `rafixox/bazar-ledger` on `main`, feature by feature:
 
-```markdown
-## YYYY-MM-DD - Change title
-- Type: Product / Architecture / Database / API / UI / Security / Release
-- Task ID:
-- Summary:
-- Reason:
-- Affected areas:
-- Migration required: Yes / No
-- Backward compatibility:
-- Tests/evidence:
-- Commit:
-```
+- `c9d9d5f` docs: add Bazar Ledger project documentation pack (PRD missing recorded as BLK-009)
+- `aa2882e` feat: scaffold Tauri 2 React TypeScript and Rust workspace
+- `5e324e3` feat: add decimal-safe accounting domain core (7 tests)
+- `acda020` feat: add application service layer and sync contracts
+- `a698e28` feat: add SQLite persistence backup restore and sync outbox (5 tests)
+- `eaf785d` feat: add Axum sync server with PostgreSQL event store (2 tests)
+- `c060995` feat: add Tauri commands and dark light counter UI (Bangla/English)
+- `bdf462f` ci: add Rust frontend Tauri and PostgreSQL checks
 
-## Initial entry
-
-## Initial documentation baseline
-- Type: Product / Architecture
-- Summary: Created the PRD companion documentation and AI-agent handoff structure.
-- Reason: Make project work observable and resumable across different AI agents.
-- Affected areas: Product documentation and project management.
-- Migration required: No.
-- Implementation status: Documentation only; application implementation is not claimed.
+Verification: rustc/cargo 1.101.0; `cargo test --workspace` 14 passed;
+clippy `-D warnings` passed; frontend build/lint/test (2) passed.
+Tauri native build blocked in sandbox by missing GUI libraries (BLK-010).

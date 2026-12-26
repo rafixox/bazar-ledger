@@ -1,64 +1,63 @@
 # Current Project State
 
-> Update this file before ending every work session. Record verified facts only.
-
-Last updated: Initial documentation setup
+Last updated: 2026-12-26
 
 ## Repository
 
-- Repository path: Not yet inspected
-- Branch: Unknown
-- Latest commit: Unknown
-- Working tree: Unknown
-- Application version: Not created
-- PRD version: 1.0
+- Repository: private GitHub `rafixox/bazar-ledger`
+- Local path: `~/workspace/bazar-ledger`
+- Branch: `main`
+- Application version: 0.1.0
+- PRD: **missing** (BLK-009); interim decisions in `docs/DECISIONS.md` DEC-006
+
+## Architecture
+
+- Rust workspace: `crates/domain` (pure accounting, decimal-safe money/quantity),
+  `crates/contracts` (versioned sync DTOs), `crates/application` (use cases + Store port),
+  `crates/infrastructure` (SQLite, backup/restore, sync client/outbox),
+  `apps/server` (Axum sync API, PostgreSQL event store, in-memory dev store),
+  `src-tauri` (Tauri 2 desktop shell + typed commands, excluded from workspace so
+  headless CI can test the core without GUI libraries).
+- Frontend: feature-sliced React + TypeScript (`src/features/*`, `src/shared/*`),
+  dark/light/system themes, Bangla/English i18n, two-panel counter layout.
+- No accounting logic in UI or server; both go through the domain/application layer
+  (server stores sync events only).
 
 ## Verified implementation
 
-- No application implementation has been verified by this document set.
-- Product requirements and agent workflow documentation have been prepared.
-- Do not infer that any application phase is complete.
-
-## Incomplete work
-
-- Repository inspection.
-- Phase 00 product decisions.
-- Architecture approval.
-- All implementation phases.
+- Master data: farmers, wholesalers, items, units (seeded kg/bag/crate/piece/maund/palla),
+  general + wholesaler-specific price rules with documented precedence.
+- Sales: header + multi-line, snapshots, atomic sale + 2 ledger entries + audit + outbox.
+- Payments/receipts: separate explicit events, partial settlement, void with reversal.
+- Opening balances, party ledgers with running balance, dashboard, item activity
+  grouped by unit (incompatible units never combined), CSV export.
+- Backup: VACUUM INTO + integrity verification; restore verifies, takes safety copy first.
+- Sync: durable outbox, idempotent push (event id + idempotency key), checkpoint pull,
+  stale-revision conflicts recorded, bearer-token auth on server when configured,
+  compact DB/sync/backup/version status in UI header/footer + diagnostics screen.
+- CI: Rust fmt/clippy/test, frontend lint/test/build, Tauri Linux check, PostgreSQL smoke.
 
 ## Database
 
-- Local database: Proposed SQLite
-- Central database: PostgreSQL
-- Local schema version: Not created
-- Server schema version: Not created
-- Latest migration: None verified
+- Local: SQLite, schema version 1 (`PRAGMA user_version`), WAL, synchronous=FULL, FKs on.
+- Central: PostgreSQL `sync_events`/`sync_conflicts` (apps/server/migrations/0001_sync.sql).
 
-## Tests
+## Tests (2026-12-26, actually run)
 
-- Tests executed: None
-- Passed: None
-- Failed: None
-- Not run: All implementation tests
+- `cargo test --workspace`: 14 passed, 0 failed.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
+- `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
+- Tauri native check in sandbox: blocked by missing gdk-3.0/webkit2gtk-4.1 (BLK-010);
+  covered by CI job. macOS/Windows installers and live PostgreSQL: not verified here.
 
-## Current task
+## Known gaps
 
-- ID: TASK-001
-- Description: Inspect repository, branch, and working tree.
-- Status: `NOT_STARTED`
-
-## Known risks / questions
-
-- Payment custody and settlement model requires owner confirmation.
-- Multi-item transaction requirement requires confirmation.
-- Single-device MVP assumption requires confirmation.
-- Exact local protection/authentication requirement requires confirmation.
-
-## Files changed in latest session
-
-- Documentation bundle created.
-- No application source code changes are claimed.
+- Sale/payment edit workflows (TASK-602/604) not implemented; void/reversal is.
+- Pulled remote events are inbox-recorded and conflict-checked but not yet
+  materialized into local business tables (BLK-011). Single-device MVP is the
+  supported mode until then.
+- Automatic backup (TASK-802), item/unit edit UI, PDF reports (deferred).
 
 ## Handoff
 
-Read `NEXT_STEPS.md` and `BLOCKERS.md` before continuing.
+Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: TASK-108, then TASK-602.

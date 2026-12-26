@@ -93,3 +93,21 @@ Add technical blockers with:
 ## Rule
 
 Do not use this file as a general idea backlog. Feature ideas belong in the PRD or roadmap. Only genuine unresolved decisions and blockers belong here.
+
+
+### BLK-010 - Tauri native build libraries missing in sandbox
+- Status: OPEN
+- Description: `cargo check` in `src-tauri` fails in this sandbox: `gdk-3.0` and `webkit2gtk-4.1` pkg-config packages not found.
+- Impact: Desktop binary cannot be compiled/run here until libraries are installed; frontend build, Rust workspace tests, and CI `tauri-linux` job cover verification.
+- Evidence: cargo check output 2026-12-26 (gdk-sys build failure).
+- Attempted solutions: apt install of libwebkit2gtk-4.1-dev etc. started; CI installs the same packages.
+- Required owner action: None; verify on a machine with Tauri prerequisites for macOS/Windows installers.
+- Resolution and date:
+
+### BLK-011 - Remote sync materialization and PostgreSQL live/TLS verification
+- Status: OPEN
+- Description: Pulled remote events are recorded in `sync_inbox` and stale revisions become conflicts, but events are not yet applied into local business tables. The Axum server's PostgreSQL store compiles and is smoke-tested in CI with a service container, but has not run against a live production PostgreSQL here; the Postgres connection currently uses NoTls, so TLS must be configured before production use. Bearer token auth exists; per-device credentials are not yet issued.
+- Impact: Single-device MVP is the supported mode; multi-device sync is not yet safe to enable for financial records.
+- Evidence: `crates/infrastructure/src/sync.rs` apply_remote_event; `apps/server/src/lib.rs` PgSyncStore.
+- Required owner action: Decide sync hosting/auth model when enabling Phase 09 fully.
+- Resolution and date:

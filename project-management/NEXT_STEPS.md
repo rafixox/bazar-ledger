@@ -2,52 +2,39 @@
 
 ## Mandatory reading
 
-1. `PRD.md`
+1. `PRD.md` (still missing - BLK-009; ask owner, do not fabricate)
 2. `AGENTS.md`
 3. `project-management/CURRENT_STATE.md`
 4. `project-management/PROGRESS.md`
 5. `project-management/TASKS.md`
 6. `project-management/BLOCKERS.md`
-7. `docs/ARCHITECTURE.md`
-8. `docs/ACCOUNTING_RULES.md`
-9. `docs/DECISIONS.md`
+7. `docs/ARCHITECTURE.md`, `docs/ACCOUNTING_RULES.md`, `docs/DECISIONS.md`
 
 ## Startup checklist
 
-- [ ] Confirm repository path and inspect files.
-- [ ] Run `git status --short --branch`.
-- [ ] Identify latest commit.
-- [ ] Verify whether the app already exists.
-- [ ] Verify task status against actual code and tests.
-- [ ] Do not overwrite or discard existing user work.
+- [ ] `git status --short --branch` and `git log --oneline -5`
+- [ ] `cargo test --workspace` and `npm run build`
+- [ ] Check CI status on `rafixox/bazar-ledger`
 
 ## Next task
 
-**TASK-001 - Inspect repository, branch, and working tree.**
+**TASK-108 - Verify development build and platform build strategy.**
 
-Expected result:
-- Record repository structure.
-- Record branch and latest commit.
-- Record uncommitted changes.
-- Identify existing app/framework/database setup.
-- Update `CURRENT_STATE.md`.
+- Confirm CI `tauri-linux` and `postgres-sync` jobs pass on the latest push.
+- With Tauri system libraries installed, run `cargo check --manifest-path src-tauri/Cargo.toml`,
+  then `npm run tauri build` on Linux and record the artifact.
+- Record macOS/Windows installer status honestly (release workflow exists, unverified).
 
 ## Then
 
-1. Review the product decisions in `BLOCKERS.md`.
-2. Ask the owner only for decisions that block safe implementation.
-3. Record approved answers in `docs/DECISIONS.md`.
-4. Update `TASKS.md` with task-level acceptance criteria.
-5. Continue with the first unblocked Phase 00 task.
+1. TASK-602/604: sale/payment edit = preserve prior version, reverse ledger effects,
+   repost corrected record, audit with reason, enqueue sync events, all atomic + tests.
+2. BLK-011: materialize pulled remote events into local tables; conflict resolution UI;
+   PostgreSQL TLS configuration for the server.
+3. TASK-802 automatic backup with retention; item/unit edit + deactivate UI.
+4. Phase 10: tagged release via `.github/workflows/release.yml`, installer smoke tests.
 
 ## Handoff requirements
 
-Before stopping, update:
-- `PROGRESS.md`
-- `CURRENT_STATE.md`
-- `TASKS.md`
-- `NEXT_STEPS.md`
-- `BLOCKERS.md`
-- Relevant phase report and decision/change logs
-
-Never claim work is complete without evidence.
+Before stopping, update PROGRESS, CURRENT_STATE, TASKS, NEXT_STEPS, BLOCKERS,
+CHANGE_LOG, and the relevant phase report. Never claim completion without evidence.
