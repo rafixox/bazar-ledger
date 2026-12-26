@@ -1,0 +1,198 @@
+pub const SCHEMA_VERSION: i64 = 1;
+
+pub const MIGRATION_V1: &str = r#"
+CREATE TABLE IF NOT EXISTS markets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    timezone TEXT NOT NULL DEFAULT 'Asia/Dhaka',
+    currency TEXT NOT NULL DEFAULT 'BDT',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS devices (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS parties (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    kind TEXT NOT NULL CHECK (kind IN ('farmer','wholesaler')),
+    name TEXT NOT NULL,
+    phone TEXT,
+    address TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_parties_kind_name ON parties(kind, name);
+CREATE TABLE IF NOT EXISTS items (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    name TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS units (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    name TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(market_id, name)
+);
+CREATE TABLE IF NOT EXISTS item_units (
+    item_id TEXT NOT NULL REFERENCES items(id),
+    unit_id TEXT NOT NULL REFERENCES units(id),
+    PRIMARY KEY (item_id, unit_id)
+);
+CREATE TABLE IF NOT EXISTS price_rules (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    item_id TEXT NOT NULL REFERENCES items(id),
+    unit_id TEXT NOT NULL REFERENCES units(id),
+    wholesaler_id TEXT REFERENCES parties(id),
+    price TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_price_rule_scope
+    ON price_rules(item_id, unit_id, IFNULL(wholesaler_id, ''));
+CREATE TABLE IF NOT EXISTS transactions (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    business_date TEXT NOT NULL,
+    farmer_id TEXT NOT NULL REFERENCES parties(id),
+    wholesaler_id TEXT NOT NULL REFERENCES parties(id),
+    total TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('posted','voided')),
+    note TEXT,
+    void_reason TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(business_date, created_at);
+CREATE INDEX IF NOT EXISTS idx_tx_farmer ON transactions(farmer_id, business_date);
+CREATE INDEX IF NOT EXISTS idx_tx_wholesaler ON transactions(wholesaler_id, business_date);
+CREATE TABLE IF NOT EXISTS transaction_lines (
+    id TEXT PRIMARY KEY,
+    transaction_id TEXT NOT NULL REFERENCES transactions(id),
+    item_id TEXT NOT NULL REFERENCES items(id),
+    item_name_snapshot TEXT NOT NULL,
+    unit_id TEXT NOT NULL REFERENCES units(id),
+    unit_name_snapshot TEXT NOT NULL,
+    quantity TEXT NOT NULL,
+    unit_price TEXT NOT NULL,
+    line_total TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lines_item ON transaction_lines(item_id);
+CREATE TABLE IF NOT EXISTS payments (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    party_kind TEXT NOT NULL CHECK (party_kind IN ('farmer','wholesaler')),
+    party_id TEXT NOT NULL REFERENCES parties(id),
+    direction TEXT NOT NULL CHECK (direction IN ('paid_to_farmer','received_from_wholesaler')),
+    amount TEXT NOT NULL,
+    method TEXT NOT NULL DEFAULT 'cash',
+    reference TEXT,
+    business_date TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('posted','voided')),
+    void_reason TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_payments_party_date ON payments(party_id, business_date);
+CREATE TABLE IF NOT EXISTS opening_balances (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    party_kind TEXT NOT NULL,
+    party_id TEXT NOT NULL REFERENCES parties(id),
+    amount TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    reference TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    party_kind TEXT NOT NULL,
+    party_id TEXT NOT NULL REFERENCES parties(id),
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    movement_type TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    reversal_of TEXT REFERENCES ledger_entries(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_party ON ledger_entries(party_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ledger_source ON ledger_entries(source_type, source_id);
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    reason TEXT,
+    device_id TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sync_outbox (
+    event_id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    market_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    payload_version INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','failed','conflict')),
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    last_error_code TEXT,
+    created_at TEXT NOT NULL,
+    acknowledged_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_outbox_status ON sync_outbox(status, created_at);
+CREATE TABLE IF NOT EXISTS sync_inbox (
+    event_id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    applied_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sync_conflicts (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sync_checkpoints (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    pull_checkpoint INTEGER NOT NULL DEFAULT 0,
+    last_sync_at TEXT
+);
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"#;
