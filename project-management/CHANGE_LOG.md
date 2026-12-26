@@ -128,3 +128,10 @@ selected states, profile sub tabs with filter tables.
 Square icon buttons (width equals height, never stretched), design
 system compliance pass: tabs, profile header, and overview sections on
 shared tokens with no container stretch or voids.
+
+
+## v0.2.6 (2026-12-26)
+
+Proper in-field validation with plain messages, date and time with
+AM/PM in ledger and payment rows, simple Pay farmer / Receive from
+wholesaler payments flow, drawer rail icon fix.

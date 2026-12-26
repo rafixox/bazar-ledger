@@ -32,6 +32,14 @@ import {
 } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
+import { TextField } from "../../shared/validation/Field";
+import { useValidation } from "../../shared/validation/useValidation";
+import {
+  positiveDecimal,
+  requiredSelect,
+  requiredText,
+  type FieldErrors,
+} from "../../shared/validation/validation";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -83,6 +91,27 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   const [rulePage, setRulePage] = useState(0);
   const [listPageSize, setListPageSize] = useState(25);
   const seq = useRef(0);
+  const itemValidation = useValidation(["name"]);
+  const itemErrors: FieldErrors = { name: requiredText(itemName, "valEnterName") };
+  const unitValidation = useValidation(["name", "symbol"]);
+  const unitErrors: FieldErrors = {
+    name: requiredText(unitName, "valEnterName"),
+    symbol: requiredText(unitSymbol, "valEnterSymbol"),
+  };
+  const ruleValidation = useValidation(["item", "unit", "price"]);
+  const ruleErrors: FieldErrors = {
+    item: requiredSelect(priceItem, "valSelectItem"),
+    unit: requiredSelect(priceUnit, "valSelectUnit"),
+    price: positiveDecimal(price, "valEnterPrice", "valPricePositive"),
+  };
+  const mergeValidation = useValidation(["primary", "duplicate", "confirm"]);
+  const mergeErrors: FieldErrors = {
+    primary: requiredSelect(mergePrimary, "valSelectPrimary"),
+    duplicate:
+      requiredSelect(mergeDuplicate, "valSelectDuplicate") ??
+      (mergePrimary && mergeDuplicate === mergePrimary ? "valSameParty" : undefined),
+    confirm: mergeConfirmed ? undefined : "valConfirmMerge",
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search), 250);
@@ -122,7 +151,13 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   }
 
   useEffect(() => {
-    if (!dialog) return;
+    if (!dialog) {
+      itemValidation.reset();
+      unitValidation.reset();
+      ruleValidation.reset();
+      mergeValidation.reset();
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || busy) return;
       if ((event.target as HTMLElement).closest?.(".picker.open")) return;
@@ -563,9 +598,12 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
 
             {dialog === "item" && (
               <form
+                noValidate
+                ref={itemValidation.formRef}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  const name = itemName;
+                  if (!itemValidation.attempt(itemErrors)) return;
+                  const name = itemName.trim();
                   const active = itemActive;
                   const editing = editingItem;
                   void run(async () => {
@@ -575,15 +613,16 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   }, name);
                 }}
               >
-                <label>
-                  {t.item}
-                  <input
-                    required
-                    autoFocus
-                    value={itemName}
-                    onChange={(event) => setItemName(event.target.value)}
-                  />
-                </label>
+                <TextField
+                  label={t.item}
+                  required
+                  autoFocus
+                  field="name"
+                  error={itemValidation.visible(itemErrors, t, "name")}
+                  value={itemName}
+                  onBlur={() => itemValidation.touch("name")}
+                  onChange={setItemName}
+                />
                 {editingItem && (
                   <Checkbox label={t.active} checked={itemActive} onChange={setItemActive} />
                 )}
@@ -600,10 +639,13 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
 
             {dialog === "unit" && (
               <form
+                noValidate
+                ref={unitValidation.formRef}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  const name = unitName;
-                  const symbol = unitSymbol;
+                  if (!unitValidation.attempt(unitErrors)) return;
+                  const name = unitName.trim();
+                  const symbol = unitSymbol.trim();
                   const active = unitActive;
                   const editing = editingUnit;
                   void run(async () => {
@@ -613,19 +655,25 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   }, name);
                 }}
               >
-                <label>
-                  {t.unit}
-                  <input
-                    required
-                    autoFocus
-                    value={unitName}
-                    onChange={(event) => setUnitName(event.target.value)}
-                  />
-                </label>
-                <label>
-                  {t.unitSymbol}
-                  <input value={unitSymbol} onChange={(event) => setUnitSymbol(event.target.value)} />
-                </label>
+                <TextField
+                  label={t.unit}
+                  required
+                  autoFocus
+                  field="name"
+                  error={unitValidation.visible(unitErrors, t, "name")}
+                  value={unitName}
+                  onBlur={() => unitValidation.touch("name")}
+                  onChange={setUnitName}
+                />
+                <TextField
+                  label={t.unitSymbol}
+                  required
+                  field="symbol"
+                  error={unitValidation.visible(unitErrors, t, "symbol")}
+                  value={unitSymbol}
+                  onBlur={() => unitValidation.touch("symbol")}
+                  onChange={setUnitSymbol}
+                />
                 {editingUnit && (
                   <Checkbox label={t.active} checked={unitActive} onChange={setUnitActive} />
                 )}
@@ -642,10 +690,12 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
 
             {dialog === "rule" && (
               <form
+                noValidate
+                ref={ruleValidation.formRef}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!priceItem || !priceUnit) {
-                    notify(t.select, true);
+                  if (!ruleValidation.attempt(ruleErrors)) {
+                    notify(t.valCheckFields, true);
                     return;
                   }
                   void run(async () => {
@@ -667,6 +717,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   addLabel={t.addItem}
                   addText={t.add}
                   onAdd={() => setDialog("item")}
+                  field="item"
+                  error={ruleValidation.visible(ruleErrors, t, "item")}
+                  onBlur={() => ruleValidation.touch("item")}
                   onChange={setPriceItem}
                 />
                 <SearchableSelect
@@ -682,6 +735,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   addLabel={t.addUnit}
                   addText={t.add}
                   onAdd={() => setDialog("unit")}
+                  field="unit"
+                  error={ruleValidation.visible(ruleErrors, t, "unit")}
+                  onBlur={() => ruleValidation.touch("unit")}
                   onChange={setPriceUnit}
                 />
                 <SearchableSelect
@@ -699,15 +755,16 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   onAdd={() => { setPartyKind("wholesaler"); setDialog("enroll"); }}
                   onChange={setPriceWholesaler}
                 />
-                <label>
-                  {t.unitPrice}
-                  <input
-                    required
-                    inputMode="decimal"
-                    value={price}
-                    onChange={(event) => setPrice(event.target.value)}
-                  />
-                </label>
+                <TextField
+                  label={t.unitPrice}
+                  required
+                  inputMode="decimal"
+                  field="price"
+                  error={ruleValidation.visible(ruleErrors, t, "price")}
+                  value={price}
+                  onBlur={() => ruleValidation.touch("price")}
+                  onChange={setPrice}
+                />
                 <div className="dialog-actions">
                   <button type="button" className="ghost" onClick={() => setDialog(null)}>
                     {t.cancel}
@@ -720,7 +777,26 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
             )}
 
             {dialog === "merge" && (
-              <div>
+              <form
+                noValidate
+                ref={mergeValidation.formRef}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!mergeValidation.attempt(mergeErrors)) {
+                    notify(t.valCheckFields, true);
+                    return;
+                  }
+                  void run(async () => {
+                    const merged = await api.mergeParties(
+                      mergePrimary,
+                      mergeDuplicate,
+                      "duplicate enrollment",
+                    );
+                    setDialog(null);
+                    return merged;
+                  }, t.merge);
+                }}
+              >
                 <p className="merge-warning">
                   <AlertIcon size={15} /> {t.mergeHelp}
                 </p>
@@ -734,6 +810,10 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   clearLabel={t.clear}
                   optionsLabel={t.options}
                   options={mergePool.filter((party) => party.active).map((party) => partyOption(t, party))}
+                  required
+                  field="primary"
+                  error={mergeValidation.visible(mergeErrors, t, "primary")}
+                  onBlur={() => mergeValidation.touch("primary")}
                   onChange={setMergePrimary}
                 />
                 <SearchableSelect
@@ -746,6 +826,10 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   clearLabel={t.clear}
                   optionsLabel={t.options}
                   options={mergePool.filter((party) => party.id !== mergePrimary).map((party) => partyOption(t, party))}
+                  required
+                  field="duplicate"
+                  error={mergeValidation.visible(mergeErrors, t, "duplicate")}
+                  onBlur={() => mergeValidation.touch("duplicate")}
                   onChange={setMergeDuplicate}
                 />
                 {mergePrimary && mergeDuplicate && (
@@ -759,31 +843,16 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     )}
                   </p>
                 )}
-                <div className="confirm-row"><Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} /></div>
+                <div className="confirm-row"><Checkbox label={t.mergeConfirm} checked={mergeConfirmed} field="confirm" error={mergeValidation.visible(mergeErrors, t, "confirm")} onChange={setMergeConfirmed} /></div>
                 <div className="dialog-actions">
                   <button type="button" className="ghost" onClick={() => setDialog(null)}>
                     {t.cancel}
                   </button>
-                  <button
-                    type="button"
-                    className="danger-solid"
-                    disabled={busy || !mergePrimary || !mergeDuplicate || !mergeConfirmed}
-                    onClick={() =>
-                      void run(async () => {
-                        const merged = await api.mergeParties(
-                          mergePrimary,
-                          mergeDuplicate,
-                          "duplicate enrollment",
-                        );
-                        setDialog(null);
-                        return merged;
-                      }, t.merge)
-                    }
-                  >
+                  <button type="submit" className="danger-solid" disabled={busy}>
                     {t.merge}
                   </button>
                 </div>
-              </div>
+              </form>
             )}
           </div>
         </div>

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { MessageKey } from "../i18n/messages";
 import { XIcon } from "./icons";
+import { TextField } from "../validation/Field";
+import { useValidation } from "../validation/useValidation";
+import {
+  maxLength,
+  positiveDecimal,
+  requiredText,
+  type FieldErrors,
+} from "../validation/validation";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -50,8 +58,14 @@ export function ReasonDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, onCancel]);
 
-  const valid =
-    reason.trim().length > 0 && (!amountLabel || amount.trim().length > 0);
+  const validation = useValidation(["amount", "reference", "reason"]);
+  const errors: FieldErrors = {
+    amount: amountLabel
+      ? positiveDecimal(amount, "valEnterAmount", "valAmountPositive")
+      : undefined,
+    reference: maxLength(reference, 200, "valTextTooLong"),
+    reason: requiredText(reason, "valReasonRequired"),
+  };
 
   return (
     <div
@@ -81,41 +95,48 @@ export function ReasonDialog({
           </button>
         </div>
         <form
+          noValidate
+          ref={validation.formRef}
           onSubmit={(event) => {
             event.preventDefault();
-            if (valid && !busy) onConfirm({ reason: reason.trim(), amount, reference });
+            if (!busy && validation.attempt(errors)) {
+              onConfirm({ reason: reason.trim(), amount, reference });
+            }
           }}
         >
           {amountLabel && (
-            <label>
-              {amountLabel}
-              <input
-                ref={firstInputRef}
-                required
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-            </label>
+            <TextField
+              label={amountLabel}
+              required
+              inputMode="decimal"
+              field="amount"
+              error={validation.visible(errors, t, "amount")}
+              inputRef={firstInputRef}
+              value={amount}
+              onBlur={() => validation.touch("amount")}
+              onChange={setAmount}
+            />
           )}
           {referenceLabel && (
-            <label>
-              {referenceLabel}
-              <input
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-              />
-            </label>
-          )}
-          <label>
-            {reasonLabel}
-            <input
-              ref={amountLabel ? undefined : firstInputRef}
-              required
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
+            <TextField
+              label={referenceLabel}
+              field="reference"
+              error={validation.visible(errors, t, "reference")}
+              value={reference}
+              onBlur={() => validation.touch("reference")}
+              onChange={setReference}
             />
-          </label>
+          )}
+          <TextField
+            label={reasonLabel}
+            required
+            field="reason"
+            error={validation.visible(errors, t, "reason")}
+            inputRef={amountLabel ? undefined : firstInputRef}
+            value={reason}
+            onBlur={() => validation.touch("reason")}
+            onChange={setReason}
+          />
           <div className="action-row dialog-actions">
             <button
               className="ghost"
@@ -125,7 +146,7 @@ export function ReasonDialog({
             >
               {t.cancel}
             </button>
-            <button className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={!valid || busy}>
+            <button className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={busy}>
               {t.confirm}
             </button>
           </div>

@@ -11,6 +11,15 @@ import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messa
 import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
 import { Checkbox } from "../../shared/ui/Checkbox";
+import { TextField } from "../../shared/validation/Field";
+import { useValidation } from "../../shared/validation/useValidation";
+import {
+  maxLength,
+  optionalNonNegativeDecimal,
+  optionalPhone,
+  requiredText,
+  type FieldErrors,
+} from "../../shared/validation/validation";
 import { AlertIcon } from "../../shared/ui/icons";
 
 interface Props {
@@ -63,11 +72,27 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
 
   const exact = check?.exact ?? [];
   const warnings = check?.warnings ?? [];
-  const blocked =
-    exact.length > 0 || (warnings.length > 0 && !differentPerson) || checkFailed;
+  // Exact duplicates and a failed duplicate check stay blocked with the
+  // reason already on screen. Everything else validates in the field:
+  // the enroll button stays enabled so pressing it explains the problem.
+  const blocked = exact.length > 0 || checkFailed;
+  const validation = useValidation(["name", "phone", "address", "opening", "different"]);
+  const errors: FieldErrors = {
+    name: requiredText(name, "valEnterName"),
+    phone: optionalPhone(phone),
+    address: maxLength(address, 200, "valTextTooLong"),
+    opening: optionalNonNegativeDecimal(openingBalance, "valOpeningAmount"),
+    different:
+      warnings.length > 0 && !differentPerson ? "valConfirmDifferent" : undefined,
+  };
+  const fieldError = (field: string) => validation.visible(errors, t, field);
 
   async function enroll(addAnother: boolean) {
-    if (saving || blocked || !name.trim()) return;
+    if (saving || blocked) return;
+    if (!validation.attempt(errors)) {
+      notify(t.valCheckFields, true);
+      return;
+    }
     setSaving(true);
     try {
       const party = await api.createParty(
@@ -86,6 +111,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
       setOpeningBalance("");
       setCheck(null);
       setDifferentPerson(false);
+      validation.reset();
       await onEnrolled(party);
       if (!addAnother) {
         // Caller decides whether to close (quick enroll) or stay (master data).
@@ -159,41 +185,50 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
   return (
     <form
       className="enrollment"
+      noValidate
+      ref={validation.formRef}
       onSubmit={(event) => {
         event.preventDefault();
         void enroll(false);
       }}
     >
-      <label>
-        {t.name}
-        <input
-          required
-          autoFocus={autoFocus}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      <label>
-        {t.phone}
-        <input
-          inputMode="tel"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-        />
-      </label>
-      <label>
-        {t.villageAddress}
-        <input value={address} onChange={(event) => setAddress(event.target.value)} />
-      </label>
-      <label>
-        {t.openingBalanceOptional}
-        <input
-          inputMode="decimal"
-          value={openingBalance}
-          onChange={(event) => setOpeningBalance(event.target.value)}
-        />
-        <small className="field-help">{t.openingBalanceHelp}</small>
-      </label>
+      <TextField
+        label={t.name}
+        required
+        autoFocus={autoFocus}
+        field="name"
+        error={fieldError("name")}
+        value={name}
+        onBlur={() => validation.touch("name")}
+        onChange={setName}
+      />
+      <TextField
+        label={t.phone}
+        inputMode="tel"
+        field="phone"
+        error={fieldError("phone")}
+        value={phone}
+        onBlur={() => validation.touch("phone")}
+        onChange={setPhone}
+      />
+      <TextField
+        label={t.villageAddress}
+        field="address"
+        error={fieldError("address")}
+        value={address}
+        onBlur={() => validation.touch("address")}
+        onChange={setAddress}
+      />
+      <TextField
+        label={t.openingBalanceOptional}
+        inputMode="decimal"
+        field="opening"
+        error={fieldError("opening")}
+        help={t.openingBalanceHelp}
+        value={openingBalance}
+        onBlur={() => validation.touch("opening")}
+        onChange={setOpeningBalance}
+      />
       {checkFailed && (
         <div className="duplicate-warning" role="alert">
           <strong className="with-icon">
@@ -215,6 +250,8 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
           <Checkbox
             label={t.differentPerson}
             checked={differentPerson}
+            field="different"
+            error={fieldError("different")}
             onChange={setDifferentPerson}
           />
         </div>

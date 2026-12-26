@@ -228,6 +228,13 @@ For each substantial task, add or link a detail section:
   preview, date format setting, picker ID/due/Add, counter form rhythm,
   button states, profile sub tabs and plain names. Evidence in
   phase-reports/2026-12-26-polish-round.md.
+- [x] TASK-438 `DONE` - Inline validation system-wide, EN/BN field
+  messages, focus first invalid. docs/VALIDATION.md.
+- [x] TASK-439 `DONE` - Date and time AM/PM default, 24 hour setting,
+  ledger/payments/profile/reports/backup/diagnostics surfaces.
+- [x] TASK-440 `DONE` - Simple Payments flow and drawer rail fix.
+  Evidence: phase-reports/2026-12-26-validation-datetime-payments.md.
+  Cargo 51, pnpm 100 passed.
 - [ ] TASK-422..436 `NOT_STARTED` - Smart feature backlog, 15 items in
   three tiers, awaiting owner go-ahead per item. Full detail in
   `project-management/BACKLOG.md`. Do not implement without go-ahead.

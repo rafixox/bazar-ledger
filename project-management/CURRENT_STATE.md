@@ -216,3 +216,15 @@ about 30 minutes in GitHub's runner queue, then built in about
 9 minutes; Linux took about 4.5 minutes, Windows about 6.5.
 Backlog TASK-422 to TASK-436 recorded in BACKLOG.md, NOT_STARTED,
 awaiting owner go-ahead per item.
+
+
+## v0.2.6 (2026-12-26)
+
+Inline field validation everywhere (docs/VALIDATION.md): save stays
+enabled and explains, message under field EN/BN, focus first invalid.
+Ledger/payments/profile/reports rows show business date plus real
+local entry time, 12 hour AM/PM default, 24 hour in Settings.
+Payments is one job at a time: Pay farmer / Receive from wholesaler,
+steps Who/How much/How, full-due button, remaining preview, exact
+save label; Opening balance and History are quiet tabs. Drawer rail
+square centered icons, shortcut never alone in rail.

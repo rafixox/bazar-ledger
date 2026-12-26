@@ -102,8 +102,10 @@ describe("Backup preview redesign", () => {
     expect(screen.getByText(t.afterImport)).toBeTruthy();
     expect(screen.getByText(t.replaceWarningTitle)).toBeTruthy();
     const replace = screen.getByRole("button", { name: t.replaceData }) as HTMLButtonElement;
-    expect(replace.disabled).toBe(true);
+    // Replace stays enabled; pressing it explains the confirmation.
+    expect(replace.disabled).toBe(false);
     fireEvent.click(replace);
     expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText(t.valConfirmImport)).toBeTruthy();
   });
 });

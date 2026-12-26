@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, isDesktop, type Item, type Sale } from "../../shared/api/client";
 import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
-import { formatDisplayDate, formatDisplayDateTime, type DateFormatPreference } from "../../shared/date/dateFormat";
+import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type DateFormatPreference, type TimeFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -14,6 +14,7 @@ interface Props {
   t: Record<MessageKey, string>;
   locale?: Locale;
   dateFormat?: DateFormatPreference | undefined;
+  timeFormat?: TimeFormatPreference | undefined;
   refreshKey: number;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
@@ -26,6 +27,7 @@ export function LiveLedger({
   t,
   locale = "en",
   dateFormat,
+  timeFormat,
   refreshKey,
   onChanged,
   notify,
@@ -128,7 +130,7 @@ export function LiveLedger({
         <table className="ledger-table">
           <thead>
             <tr>
-              <th>{t.dateShort}</th>
+              <th>{t.dateTime}</th>
               <th>{t.farmer}</th>
               <th>{t.wholesaler}</th>
               <th>{t.item}</th>
@@ -149,8 +151,12 @@ export function LiveLedger({
                 .join(", ");
               return (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
-                  <td className="cell-date" title={formatDisplayDateTime(sale.created_at, locale, dateFormat)}>
-{formatDisplayDate(sale.business_date, locale, dateFormat)}
+                  <td
+                    className="cell-date cell-datetime"
+                    title={formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}
+                  >
+                    {formatDisplayDate(sale.business_date, locale, dateFormat)}
+                    <small>{formatDisplayTime(sale.created_at, locale, timeFormat)}</small>
                   </td>
                   <td className="cell-name">
                     <button

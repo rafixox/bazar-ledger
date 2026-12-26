@@ -17,7 +17,25 @@ import {
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
-import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
+import {
+  formatBusinessDateTime,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  type DateFormatPreference,
+  type TimeFormatPreference,
+} from "../../shared/date/dateFormat";
+import { TextField } from "../../shared/validation/Field";
+import { useValidation } from "../../shared/validation/useValidation";
+import {
+  dateRange,
+  maxLength,
+  optionalPhone,
+  parseDecimalInputSafe,
+  positiveDecimal,
+  requiredSelect,
+  requiredText,
+  type FieldErrors,
+} from "../../shared/validation/validation";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -31,6 +49,7 @@ interface Props {
   partyId: string;
   date: string;
   dateFormat?: DateFormatPreference | undefined;
+  timeFormat?: TimeFormatPreference | undefined;
   sameKindParties: Party[];
   onBack: () => void;
   onOpenProfile: (partyId: string) => void;
@@ -45,6 +64,7 @@ export function PartyProfile({
   partyId,
   date,
   dateFormat,
+  timeFormat,
   sameKindParties,
   onBack,
   onOpenProfile,
@@ -69,6 +89,24 @@ export function PartyProfile({
   const [reference, setReference] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
+  const editValidation = useValidation(["name", "phone", "address"]);
+  const editErrors: FieldErrors = {
+    name: requiredText(editName, "valEnterName"),
+    phone: optionalPhone(editPhone),
+    address: maxLength(editAddress, 200, "valTextTooLong"),
+  };
+  const moneyValidation = useValidation(["amount", "method", "reference"]);
+  const moneyErrors: FieldErrors = {
+    amount: positiveDecimal(amount, "valEnterAmount", "valAmountPositive"),
+    method: panel === "payment" ? requiredSelect(method, "valSelectMethod") : undefined,
+    reference: maxLength(reference, 200, "valTextTooLong"),
+  };
+  const mergeValidation = useValidation(["duplicate", "confirm"]);
+  const mergeErrors: FieldErrors = {
+    duplicate: requiredSelect(mergeDuplicate, "valSelectDuplicate"),
+    confirm: mergeConfirmed ? undefined : "valConfirmMerge",
+  };
+  const rangeError = !allDates && dateRange(from, to) ? t.valDateRange : undefined;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 250);
@@ -144,6 +182,16 @@ export function PartyProfile({
 
   const party = profile.party;
   const farmer = party.kind === "farmer";
+  const dueAmount = Number(party.balance);
+  const typedAmount = parseDecimalInputSafe(amount);
+  const amountWarning =
+    panel === "payment" && typedAmount !== null && typedAmount > 0
+      ? dueAmount > 0 && typedAmount > dueAmount
+        ? t.valOverpayWarning
+        : dueAmount <= 0
+          ? t.valAdvanceWarning
+          : undefined
+      : undefined;
   const totals = profile.totals;
 
   return (
@@ -163,7 +211,7 @@ export function PartyProfile({
             <small>
               {farmer ? t.farmerProfile : t.wholesalerProfile} ·{" "}
               {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
-              {formatDisplayDate(profile.enrolled_at, locale, dateFormat)}
+              {formatDisplayDateTime(profile.enrolled_at, locale, dateFormat, timeFormat)}
               {party.phone ? ` · ${party.phone}` : ""}
               {party.address ? ` · ${party.address}` : ""}
             </small>
@@ -250,30 +298,24 @@ export function PartyProfile({
         {panel === "edit" && (
           <form
             className="profile-form"
+            noValidate
+            ref={editValidation.formRef}
             onSubmit={(event) => {
               event.preventDefault();
+              if (!editValidation.attempt(editErrors)) return;
               void run(
                 () =>
                   api.updateParty(
-                    { ...party, name: editName, phone: editPhone || null, address: editAddress || null },
+                    { ...party, name: editName.trim(), phone: editPhone.trim() || null, address: editAddress.trim() || null },
                     party.active,
                   ),
                 t.editDetails,
               );
             }}
           >
-            <label>
-              {t.name}
-              <input required value={editName} onChange={(event) => setEditName(event.target.value)} />
-            </label>
-            <label>
-              {t.phone}
-              <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} />
-            </label>
-            <label>
-              {t.villageAddress}
-              <input value={editAddress} onChange={(event) => setEditAddress(event.target.value)} />
-            </label>
+            <TextField label={t.name} required field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={setEditName} />
+            <TextField label={t.phone} inputMode="tel" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={setEditPhone} />
+            <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={setEditAddress} />
             <button className="primary" type="submit">
               {t.save}
             </button>
@@ -283,8 +325,11 @@ export function PartyProfile({
         {(panel === "payment" || panel === "opening") && (
           <form
             className="profile-form"
+            noValidate
+            ref={moneyValidation.formRef}
             onSubmit={(event) => {
               event.preventDefault();
+              if (!moneyValidation.attempt(moneyErrors)) return;
               if (panel === "payment") {
                 void run(
                   () =>
@@ -307,18 +352,14 @@ export function PartyProfile({
               }
             }}
           >
-            <label>
-              {t.amount}
-              <input
-                required
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-            </label>
+            <TextField label={t.amount} required inputMode="decimal" field="amount" error={moneyValidation.visible(moneyErrors, t, "amount")} warning={amountWarning} value={amount} onBlur={() => moneyValidation.touch("amount")} onChange={setAmount} />
             {panel === "payment" && (
               <SearchableSelect
                 label={t.method}
+                required
+                field="method"
+                error={moneyValidation.visible(moneyErrors, t, "method")}
+                onBlur={() => moneyValidation.touch("method")}
                 value={method}
                 searchable={false}
                 options={[
@@ -330,10 +371,7 @@ export function PartyProfile({
                 onChange={setMethod}
               />
             )}
-            <label>
-              {t.reference}
-              <input value={reference} onChange={(event) => setReference(event.target.value)} />
-            </label>
+            <TextField label={t.reference} field="reference" error={moneyValidation.visible(moneyErrors, t, "reference")} value={reference} onBlur={() => moneyValidation.touch("reference")} onChange={setReference} />
             <button className="primary" type="submit">
               {t.save}
             </button>
@@ -341,7 +379,20 @@ export function PartyProfile({
         )}
 
         {panel === "merge" && (
-          <div className="profile-form">
+          <form
+            className="profile-form"
+            noValidate
+            ref={mergeValidation.formRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!mergeValidation.attempt(mergeErrors)) return;
+              void run(async () => {
+                await api.mergeParties(party.id, mergeDuplicate, "duplicate enrollment");
+                setMergeDuplicate("");
+                setMergeConfirmed(false);
+              }, t.merge);
+            }}
+          >
             <SearchableSelect
               label={t.mergeDuplicateInto}
               emptyText={t.noPeoplePicker}
@@ -352,32 +403,25 @@ export function PartyProfile({
               options={sameKindParties
                 .filter((candidate) => candidate.id !== party.id && !candidate.merged_into_id)
                 .map((candidate) => partyOption(t, candidate))}
+              required
+              field="duplicate"
+              error={mergeValidation.visible(mergeErrors, t, "duplicate")}
+              onBlur={() => mergeValidation.touch("duplicate")}
               onChange={setMergeDuplicate}
             />
-            <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} />
-            <button
-              type="button"
-              className="primary"
-              disabled={!mergeDuplicate || !mergeConfirmed}
-              onClick={() =>
-                void run(async () => {
-                  await api.mergeParties(party.id, mergeDuplicate, "duplicate enrollment");
-                  setMergeDuplicate("");
-                  setMergeConfirmed(false);
-                }, t.merge)
-              }
-            >
+            <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} field="confirm" error={mergeValidation.visible(mergeErrors, t, "confirm")} onChange={setMergeConfirmed} />
+            <button type="submit" className="primary" disabled={busy}>
               {t.merge}
             </button>
-          </div>
+          </form>
         )}
 
         <div className="profile-filters">
           <Checkbox label={t.allDates} checked={allDates} onChange={setAllDates} />
           {!allDates && (
             <>
-              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} field="from" error={rangeError} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} field="to" previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             </>
           )}
           <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
@@ -463,14 +507,14 @@ export function PartyProfile({
                       <span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span>
                       <small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small>
                     </button>{" "}
-                    <small>{formatDisplayDate(sale.business_date, locale, dateFormat)}</small>
+                    <small>{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</small>
                   </span>
                   <strong>{formatMoney(sale.total)}</strong>
                 </li>
               ))}
               {profile.payments.slice(0, 5).map((payment) => (
                 <li key={payment.id}>
-                  <span>{formatDisplayDate(payment.business_date, locale, dateFormat)} <small>{methodLabel(t, payment.method)}</small></span>
+                  <span>{formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)} <small>{methodLabel(t, payment.method)}</small></span>
                   <strong>{formatMoney(payment.amount)}</strong>
                 </li>
               ))}
@@ -491,11 +535,11 @@ export function PartyProfile({
             <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
-              <thead><tr><th>{t.dateShort}</th><th>{farmer ? t.wholesaler : t.farmer}</th><th>{t.item}</th><th>{t.status}</th><th className="num">{t.total}</th></tr></thead>
+              <thead><tr><th>{t.dateTime}</th><th>{farmer ? t.wholesaler : t.farmer}</th><th>{t.item}</th><th>{t.status}</th><th className="num">{t.total}</th></tr></thead>
               <tbody>
               {profile.sales.map((sale) => (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
-                  <td>{formatDisplayDate(sale.business_date, locale, dateFormat)}</td>
+                  <td className="cell-date">{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</td>
                   <td><button type="button" className="party-link" title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}><span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span><small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small></button></td>
                   <td>{sale.lines.map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`).join(", ")}{sale.note ? ` · ${sale.note}` : ""}</td>
                   <td><small className={sale.status === "voided" ? "stamp voided" : "stamp"}>{sale.status === "voided" ? t.voided : t.posted}</small></td>
@@ -515,11 +559,11 @@ export function PartyProfile({
             <EmptyState icon={<WalletIcon size={18} />} text={farmer ? t.noPaymentsYet : t.noReceiptsYet} actionLabel={farmer ? t.recordPaymentFor : t.recordReceiptFor} onAction={() => setPanel("payment")} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
-              <thead><tr><th>{t.dateShort}</th><th>{t.method}</th><th>{t.reference}</th><th>{t.status}</th><th className="num">{t.amount}</th></tr></thead>
+              <thead><tr><th>{t.dateTime}</th><th>{t.method}</th><th>{t.reference}</th><th>{t.status}</th><th className="num">{t.amount}</th></tr></thead>
               <tbody>
               {profile.payments.map((payment) => (
                 <tr key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
-                  <td>{formatDisplayDate(payment.business_date, locale, dateFormat)}</td>
+                  <td className="cell-date">{formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)}</td>
                   <td>{methodLabel(t, payment.method)}</td>
                   <td>{payment.reference ?? "-"}</td>
                   <td>{payment.status === "voided" ? t.voided : t.posted}</td>
@@ -539,11 +583,11 @@ export function PartyProfile({
             <EmptyState icon={<BookIcon size={18} />} text={t.noLedgerYet} actionLabel={t.addOpeningBalance} onAction={() => setPanel("opening")} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
-              <thead><tr><th>{t.dateShort}</th><th>{t.movement}</th><th className="num">{t.amount}</th><th className="num">{t.runningBalance}</th></tr></thead>
+              <thead><tr><th>{t.dateTime}</th><th>{t.movement}</th><th className="num">{t.amount}</th><th className="num">{t.runningBalance}</th></tr></thead>
               <tbody>
               {profile.ledger.map((entry) => (
                 <tr key={entry.id}>
-                  <td>{formatDisplayDate(entry.business_date, locale, dateFormat)}</td>
+                  <td className="cell-date">{formatBusinessDateTime(entry.business_date, entry.created_at, locale, dateFormat, timeFormat)}</td>
                   <td>{movementLabel(t, entry.movement_type)}</td>
                   <td className="num"><strong>{formatMoney(entry.amount)}</strong></td>
                   <td className="num">{formatMoney(entry.running_balance)}</td>
@@ -603,7 +647,7 @@ export function PartyProfile({
             <div><dt>{t.name}</dt><dd>{party.name} {party.code}</dd></div>
             <div><dt>{t.phone}</dt><dd>{party.phone ?? "-"}</dd></div>
             <div><dt>{t.villageAddress}</dt><dd>{party.address ?? "-"}</dd></div>
-            <div><dt>{t.enrolledOn}</dt><dd>{formatDisplayDate(profile.enrolled_at, locale, dateFormat)}</dd></div>
+            <div><dt>{t.enrolledOn}</dt><dd>{formatDisplayDateTime(profile.enrolled_at, locale, dateFormat, timeFormat)}</dd></div>
             <div><dt>{t.status}</dt><dd>{party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</dd></div>
           </dl>
         </section>

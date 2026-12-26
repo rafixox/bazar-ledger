@@ -45,11 +45,15 @@ describe("ReasonDialog", () => {
     const confirm = screen.getByRole("button", {
       name: "Confirm",
     }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
+    // Save stays enabled so pressing it explains the problem in-field.
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    expect(screen.getByText("Write the reason")).toBeTruthy();
+    expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Reason for edit/), {
       target: { value: "wrong quantity" },
     });
-    expect(confirm.disabled).toBe(false);
+    expect(screen.queryByText("Write the reason")).toBeNull();
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith({
       reason: "wrong quantity",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
   isDesktop,
@@ -21,7 +21,14 @@ import {
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
-import { formatDisplayDate, formatDisplayDateTime, type DateFormatPreference } from "../../shared/date/dateFormat";
+import {
+  formatBusinessDateTime,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  type DateFormatPreference,
+  type TimeFormatPreference,
+} from "../../shared/date/dateFormat";
+import { dateRange, focusField } from "../../shared/validation/validation";
 import { partyOption } from "../../shared/party/partyBalance";
 import { AlertIcon, BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -32,6 +39,7 @@ interface Props {
   t: Record<MessageKey, string>;
   locale: Locale;
   dateFormat?: DateFormatPreference | undefined;
+  timeFormat?: TimeFormatPreference | undefined;
   date: string;
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
@@ -44,16 +52,18 @@ interface Props {
 }
 
 
-export function BackupPreviewCard({ t, locale, dateFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel }: {
-  t: Record<MessageKey, string>; locale: Locale; dateFormat?: DateFormatPreference | undefined; title: string; preview: BackupPreview;
+export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel }: {
+  t: Record<MessageKey, string>; locale: Locale; dateFormat?: DateFormatPreference | undefined; timeFormat?: TimeFormatPreference | undefined; title: string; preview: BackupPreview;
   understood: boolean; onUnderstood: (value: boolean) => void; busy: boolean;
   onConfirm: () => void; onCancel: () => void;
 }) {
+  const [confirmAttempted, setConfirmAttempted] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const filename = preview.path.split(/[\\/]/).pop() ?? preview.path;
   const summary = preview.summary;
   const current = preview.current_summary;
   const created = preview.created_at
-    ? formatDisplayDateTime(preview.created_at, locale, dateFormat)
+    ? formatDisplayDateTime(preview.created_at, locale, dateFormat, timeFormat)
     : "-";
   const range = summary.first_business_date
     ? summary.first_business_date === summary.last_business_date
@@ -76,7 +86,7 @@ export function BackupPreviewCard({ t, locale, dateFormat, title, preview, under
     [t.wholesalerOutstanding, current.wholesaler_outstanding, summary.wholesaler_outstanding],
   ] as const;
   return (
-    <div className="preview-card backup-preview" role="group" aria-label={title}>
+    <div className="preview-card backup-preview" role="group" aria-label={title} ref={cardRef}>
       <div className="backup-preview-head">
         <span className="backup-preview-icon" aria-hidden="true"><ShieldIcon size={20} /></span>
         <div>
@@ -125,11 +135,22 @@ export function BackupPreviewCard({ t, locale, dateFormat, title, preview, under
         </div>
       </div>
       <div className="confirm-row">
-        <Checkbox label={t.importUnderstand} checked={understood} onChange={onUnderstood} />
+        <Checkbox label={t.importUnderstand} checked={understood} field="confirm" error={confirmAttempted && !understood ? t.valConfirmImport : undefined} onChange={onUnderstood} />
       </div>
       <div className="action-row dialog-actions">
         <button className="ghost" onClick={onCancel}>{t.cancel}</button>
-        <button className="primary danger-solid" disabled={busy || !understood} onClick={onConfirm}>
+        <button
+          className="primary danger-solid"
+          disabled={busy}
+          onClick={() => {
+            if (!understood) {
+              setConfirmAttempted(true);
+              requestAnimationFrame(() => focusField(cardRef.current, "confirm"));
+              return;
+            }
+            onConfirm();
+          }}
+        >
           {t.replaceData}
         </button>
       </div>
@@ -137,11 +158,13 @@ export function BackupPreviewCard({ t, locale, dateFormat, title, preview, under
   );
 }
 
-export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
+export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
   const [ledgerParty, setLedgerParty] = useState("");
+  const [partyAttempted, setPartyAttempted] = useState(false);
+  const partyRef = useRef<HTMLDivElement>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [ledgerTotal, setLedgerTotal] = useState(0);
   const [ledgerPage, setLedgerPage] = useState(0);
@@ -256,8 +279,8 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
           </dl>
         )}
         <div className="date-range">
-        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} field="from" error={dateRange(from, to) ? t.valDateRange : undefined} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} field="to" previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         </div>
         <button
           className="primary"
@@ -312,21 +335,31 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
 
       {tab === "party" && (
       <div className="report-tab" aria-label={t.partyLedger}>
+        <div ref={partyRef}>
         <SearchableSelect
           label={`${t.farmer} / ${t.wholesaler}`}
           emptyText={t.noPeoplePicker}
           noMatchText={t.noMatch}
           value={ledgerParty}
+          required
+          field="party"
+          error={partyAttempted && !ledgerParty ? t.valSelectParty : undefined}
           clearable
           placeholder={t.search}
           options={parties.map((party) => partyOption(t, party, true))}
           onChange={(value) => { setLedgerParty(value); setLedgerPage(0); setLedgerLoaded(false); setLedger([]); setLedgerTotal(0); }}
         />
+        </div>
         <div className="action-row">
         <button
           className="primary"
-          disabled={busy || !ledgerParty}
-          onClick={() =>
+          disabled={busy}
+          onClick={() => {
+            if (!ledgerParty) {
+              setPartyAttempted(true);
+              requestAnimationFrame(() => focusField(partyRef.current, "party"));
+              return;
+            }
             void (async () => {
               try {
                 const result = await api.partyLedgerPage(ledgerParty, pageSize, 0);
@@ -337,8 +370,8 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
               } catch (error) {
                 notify(errorText(error, t), true);
               }
-            })()
-          }
+            })();
+          }}
         >
           {t.partyLedger}
         </button>
@@ -367,7 +400,7 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
         <ul className="rows compact-rows master-list">
           {ledger.map((entry) => (
             <li key={entry.id}>
-              <span>{formatDisplayDate(entry.business_date, locale, dateFormat)} <small>{movementLabel(t, entry.movement_type)}</small></span>
+              <span>{formatBusinessDateTime(entry.business_date, entry.created_at, locale, dateFormat, timeFormat)} <small>{movementLabel(t, entry.movement_type)}</small></span>
               <span className="row-end"><strong>{formatMoney(entry.amount)}</strong> <small>{t.balance}: {formatMoney(entry.running_balance)}</small></span>
             </li>
           ))}
@@ -413,7 +446,7 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
         </div>
         {preview && (
           <BackupPreviewCard
-            t={t} locale={locale} dateFormat={dateFormat} title={t.importPreview} preview={preview}
+            t={t} locale={locale} dateFormat={dateFormat} timeFormat={timeFormat} title={t.importPreview} preview={preview}
             understood={importUnderstood} onUnderstood={setImportUnderstood} busy={busy}
             onCancel={() => { setPreview(null); setImportUnderstood(false); }}
             onConfirm={() => void run(async () => {
@@ -451,7 +484,7 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
         </ul>
         {autoPreview && (
           <BackupPreviewCard
-            t={t} locale={locale} dateFormat={dateFormat} title={t.restoreAutoBackup} preview={autoPreview}
+            t={t} locale={locale} dateFormat={dateFormat} timeFormat={timeFormat} title={t.restoreAutoBackup} preview={autoPreview}
             understood={autoUnderstood} onUnderstood={setAutoUnderstood} busy={busy}
             onCancel={() => { setAutoPreview(null); setAutoUnderstood(false); }}
             onConfirm={() => void run(async () => {
@@ -474,7 +507,7 @@ export function Reports({ t, locale, dateFormat, date, dashboard, diagnostics, p
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
             <div><dt>{t.databaseLocation}</dt><dd className="path-cell">{diagnostics.database_path ?? "-"}</dd></div>
             <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? formatDisplayDateTime(diagnostics.last_backup_at, locale, dateFormat) : "-"}</dd></div>
+            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? formatDisplayDateTime(diagnostics.last_backup_at, locale, dateFormat, timeFormat) : "-"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
           {diagnostics.database_path && (

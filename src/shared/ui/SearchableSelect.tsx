@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "./icons";
+import { FieldError } from "../validation/Field";
 import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 
 export interface SelectOption {
@@ -36,6 +37,9 @@ interface Props {
   addLabel?: string;
   addText?: string;
   onAdd?: () => void;
+  error?: string | undefined;
+  field?: string;
+  onBlur?: () => void;
 }
 
 export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
@@ -66,6 +70,9 @@ export function SearchableSelect({
   addLabel,
   addText = "Add",
   onAdd,
+  error,
+  field,
+  onBlur,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -77,6 +84,7 @@ export function SearchableSelect({
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const listboxId = `${baseId}-listbox`;
   const labelId = `${baseId}-label`;
+  const errorId = `${baseId}-error`;
 
   const flipUp = usePopoverFlip(open, rootRef);
   useCloseOtherPopovers(baseId, open, () => {
@@ -194,7 +202,7 @@ export function SearchableSelect({
   }
 
   return (
-    <div className="field">
+    <div className={error ? "field field-invalid" : "field"} data-field={field}>
       <span className="field-label-row">
         <span className="field-label" id={labelId}>
           {label}
@@ -217,6 +225,9 @@ export function SearchableSelect({
           aria-activedescendant={open && visible[highlight] ? `${baseId}-option-${highlight}` : undefined}
           aria-labelledby={labelId}
           aria-required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onBlur={onBlur}
           autoComplete="off"
           autoFocus={autoFocus}
           disabled={disabled}
@@ -358,6 +369,7 @@ export function SearchableSelect({
         </button>
       )}
       </div>
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

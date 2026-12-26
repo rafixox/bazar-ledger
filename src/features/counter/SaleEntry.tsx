@@ -20,6 +20,16 @@ import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../
 import { Enrollment } from "../master-data/Enrollment";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
+import { TextField } from "../../shared/validation/Field";
+import { useValidation } from "../../shared/validation/useValidation";
+import {
+  fieldForRustError,
+  maxLength,
+  positiveDecimal,
+  requiredSelect,
+  requiredText,
+  type FieldErrors,
+} from "../../shared/validation/validation";
 
 interface LineDraft {
   id: number;
@@ -86,9 +96,49 @@ export function SaleEntry({
   const [addLineId, setAddLineId] = useState<number | null>(null);
   const [addName, setAddName] = useState("");
   const [addSymbol, setAddSymbol] = useState("");
+  const addValidation = useValidation(["name", "symbol"]);
+  const addErrors: FieldErrors = {
+    name: requiredText(addName, "valEnterName"),
+    symbol: addKind === "unit" ? requiredText(addSymbol, "valEnterSymbol") : undefined,
+  };
   const [editReasonOpen, setEditReasonOpen] = useState(false);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const suggestSeq = useRef(new Map<number, number>());
+  const [serverField, setServerField] = useState<string | undefined>(undefined);
+  const validation = useValidation([
+    "farmer",
+    "wholesaler",
+    ...lines.flatMap((line) => [
+      `item-${line.id}`,
+      `unit-${line.id}`,
+      `quantity-${line.id}`,
+      `unitPrice-${line.id}`,
+    ]),
+    "note",
+  ]);
+  const errors: FieldErrors = {
+    farmer: requiredSelect(farmerId, "valSelectFarmer"),
+    wholesaler: requiredSelect(wholesalerId, "valSelectWholesaler"),
+    note: maxLength(note, 500, "valNoteTooLong"),
+  };
+  for (const line of lines) {
+    errors[`item-${line.id}`] = requiredSelect(line.itemId, "valSelectItem");
+    errors[`unit-${line.id}`] = requiredSelect(line.unitId, "valSelectUnit");
+    errors[`quantity-${line.id}`] = positiveDecimal(
+      line.quantity,
+      "valEnterQuantity",
+      "valQuantityPositive",
+    );
+    errors[`unitPrice-${line.id}`] = positiveDecimal(
+      line.unitPrice,
+      "valEnterPrice",
+      "valPricePositive",
+    );
+  }
+  if (serverField && !errors[serverField]) {
+    errors[serverField] = "valCheckFields";
+  }
+  const fieldError = (field: string) => validation.visible(errors, t, field);
 
   useEffect(() => {
     if (editing) {
@@ -201,19 +251,8 @@ export function SaleEntry({
 
   async function save(reason?: string) {
     if (savingRef.current) return;
-    const missing = !farmerId
-      ? t.farmer
-      : !wholesalerId
-        ? t.wholesaler
-        : lines.some((line) => !line.itemId)
-          ? t.item
-          : lines.some((line) => !line.unitId)
-            ? t.unit
-            : lines.some((line) => !line.quantity)
-              ? t.quantity
-              : null;
-    if (missing) {
-      notify(`${t.missingField}: ${missing}`, true);
+    if (!validation.attempt(errors)) {
+      notify(t.valCheckFields, true);
       return;
     }
     savingRef.current = true;
@@ -241,11 +280,22 @@ export function SaleEntry({
       });
       setLines([kept]);
       setNote("");
+      setServerField(undefined);
+      validation.reset();
       setEditReasonOpen(false);
       onCancelEdit();
       await onSaved();
       void suggestPrice(kept, wholesalerId);
     } catch (error) {
+      const mapped = fieldForRustError(error);
+      if (mapped) {
+        const lineId = lines[0]?.id;
+        setServerField(
+          ["item", "unit", "quantity", "unitPrice"].includes(mapped) && lineId
+            ? `${mapped}-${lineId}`
+            : mapped,
+        );
+      }
       notify(errorText(error, t), true);
     } finally {
       savingRef.current = false;
@@ -255,6 +305,10 @@ export function SaleEntry({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (editing && !validation.attempt(errors)) {
+      notify(t.valCheckFields, true);
+      return;
+    }
     if (editing) {
       setEditReasonOpen(true);
       return;
@@ -264,7 +318,7 @@ export function SaleEntry({
 
   return (
     <>
-      <form className="panel entry" onSubmit={submit}>
+      <form className="panel entry" noValidate ref={validation.formRef} onSubmit={submit}>
         <div className="panel-head">
           <h2 className="with-icon"><ScaleIcon size={18} />{editing ? t.editSale : t.newSale}</h2>
           {headerAction}
@@ -307,7 +361,10 @@ export function SaleEntry({
           addLabel={t.enrollFarmer}
           addText={t.add}
           onAdd={() => setQuickEnroll("farmer")}
-          onChange={setFarmerId}
+          field="farmer"
+          error={fieldError("farmer")}
+          onBlur={() => validation.touch("farmer")}
+          onChange={(value) => { setFarmerId(value); setServerField(undefined); }}
         />
         <SearchableSelect
           label={t.wholesaler}
@@ -324,6 +381,9 @@ export function SaleEntry({
           addLabel={t.enrollWholesaler}
           addText={t.add}
           onAdd={() => setQuickEnroll("wholesaler")}
+          field="wholesaler"
+          error={fieldError("wholesaler")}
+          onBlur={() => validation.touch("wholesaler")}
           onChange={changeWholesaler}
         />
         {lines.map((line, index) => (
@@ -346,6 +406,9 @@ export function SaleEntry({
               addLabel={t.addItem}
               addText={t.add}
               onAdd={() => { setAddKind("item"); setAddLineId(line.id); }}
+              field={`item-${line.id}`}
+              error={fieldError(`item-${line.id}`)}
+              onBlur={() => validation.touch(`item-${line.id}`)}
               onChange={(value) => updateLine(line.id, { itemId: value })}
             />
             <SearchableSelect
@@ -367,39 +430,44 @@ export function SaleEntry({
               addLabel={t.addUnit}
               addText={t.add}
               onAdd={() => { setAddKind("unit"); setAddLineId(line.id); }}
+              field={`unit-${line.id}`}
+              error={fieldError(`unit-${line.id}`)}
+              onBlur={() => validation.touch(`unit-${line.id}`)}
               onChange={(value) => updateLine(line.id, { unitId: value })}
             />
-            <label>
-              {t.quantity}
-              <input
-                required
-                inputMode="decimal"
-                value={line.quantity}
-                onChange={(event) =>
-                  updateLine(line.id, { quantity: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              {t.unitPrice}
-              <input
-                inputMode="decimal"
-                value={line.unitPrice}
-                onChange={(event) =>
-                  updateLine(line.id, {
-                    unitPrice: event.target.value,
-                    manualPrice: event.target.value.trim().length > 0,
-                    suggestedPrice: false,
-                  })
-                }
-              />
-              {line.suggestedPrice && line.unitPrice && (
-                <span className="suggested-price"><TagIcon size={13} />{t.suggestedPrice}</span>
-              )}
-              {line.manualPrice && line.unitPrice && (
-                <span className="suggested-price"><TagIcon size={13} />{t.typedPrice}</span>
-              )}
-            </label>
+            <TextField
+              label={t.quantity}
+              required
+              field={`quantity-${line.id}`}
+              error={fieldError(`quantity-${line.id}`)}
+              inputMode="decimal"
+              value={line.quantity}
+              onBlur={() => validation.touch(`quantity-${line.id}`)}
+              onChange={(value) => updateLine(line.id, { quantity: value })}
+            />
+            <TextField
+              label={t.unitPrice}
+              required
+              field={`unitPrice-${line.id}`}
+              error={fieldError(`unitPrice-${line.id}`)}
+              inputMode="decimal"
+              value={line.unitPrice}
+              trailing={
+                line.suggestedPrice && line.unitPrice ? (
+                  <span className="suggested-price"><TagIcon size={13} />{t.suggestedPrice}</span>
+                ) : line.manualPrice && line.unitPrice ? (
+                  <span className="suggested-price"><TagIcon size={13} />{t.typedPrice}</span>
+                ) : undefined
+              }
+              onBlur={() => validation.touch(`unitPrice-${line.id}`)}
+              onChange={(value) =>
+                updateLine(line.id, {
+                  unitPrice: value,
+                  manualPrice: value.trim().length > 0,
+                  suggestedPrice: false,
+                })
+              }
+            />
             {lines.length > 1 && (
               <button
                 type="button"
@@ -422,10 +490,14 @@ export function SaleEntry({
         >
           <PlusIcon size={13} /> {t.addLine}
         </button>
-        <label>
-          {t.note}
-          <input value={note} onChange={(event) => setNote(event.target.value)} />
-        </label>
+        <TextField
+          label={t.note}
+          field="note"
+          error={fieldError("note")}
+          value={note}
+          onBlur={() => validation.touch("note")}
+          onChange={setNote}
+        />
         <div className="sale-footer">
           <div className="total-row">
             <span>{t.total}</span>
@@ -498,8 +570,11 @@ export function SaleEntry({
               </button>
             </div>
             <form
+              noValidate
+              ref={addValidation.formRef}
               onSubmit={(event) => {
                 event.preventDefault();
+                if (!addValidation.attempt(addErrors)) return;
                 void (async () => {
                   try {
                     if (addKind === "item") {
@@ -519,15 +594,26 @@ export function SaleEntry({
                 })();
               }}
             >
-              <label>
-                {t.name}
-                <input autoFocus required value={addName} onChange={(event) => setAddName(event.target.value)} />
-              </label>
+              <TextField
+                label={t.name}
+                required
+                autoFocus
+                field="name"
+                error={addValidation.visible(addErrors, t, "name")}
+                value={addName}
+                onBlur={() => addValidation.touch("name")}
+                onChange={setAddName}
+              />
               {addKind === "unit" && (
-                <label>
-                  {t.unitSymbol}
-                  <input required value={addSymbol} onChange={(event) => setAddSymbol(event.target.value)} />
-                </label>
+                <TextField
+                  label={t.unitSymbol}
+                  required
+                  field="symbol"
+                  error={addValidation.visible(addErrors, t, "symbol")}
+                  value={addSymbol}
+                  onBlur={() => addValidation.touch("symbol")}
+                  onChange={setAddSymbol}
+                />
               )}
               <div className="action-row dialog-actions">
                 <button type="button" className="ghost" onClick={() => setAddKind(null)}>{t.cancel}</button>

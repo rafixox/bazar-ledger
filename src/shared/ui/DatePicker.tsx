@@ -3,6 +3,7 @@ import type { Locale } from "../i18n/messages";
 import { formatDisplayDate, type DateFormatPreference } from "../date/dateFormat";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
 import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
+import { FieldError } from "../validation/Field";
 
 export function parseIso(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -62,6 +63,8 @@ interface Props {
   nextMonthLabel?: string;
   previousYearLabel?: string;
   nextYearLabel?: string;
+  error?: string | undefined;
+  field?: string;
 }
 
 export function DatePicker({
@@ -78,6 +81,8 @@ export function DatePicker({
   nextMonthLabel = "Next month",
   previousYearLabel = "Previous year",
   nextYearLabel = "Next year",
+  error,
+  field,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [jump, setJump] = useState(false);
@@ -192,8 +197,9 @@ export function DatePicker({
   }).format(viewMonth);
   const todayIso = toIso(new Date());
 
+  const errorId = `${popoverId.replace(/[^a-zA-Z0-9_-]/g, "")}-error`;
   return (
-    <div className="field">
+    <div className={error ? "field field-invalid" : "field"} data-field={field}>
       <span className="field-label">{label}</span>
       <div className="picker" ref={rootRef}>
         <button
@@ -203,6 +209,8 @@ export function DatePicker({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-label={`${label}: ${formatDate(value, locale, dateFormat)}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           disabled={disabled}
           onClick={() => (open ? setOpen(false) : openPicker())}
           onKeyDown={(event) => {
@@ -312,6 +320,7 @@ export function DatePicker({
           </div>
         )}
       </div>
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

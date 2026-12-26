@@ -82,9 +82,12 @@ describe("Enrollment duplicate prevention", () => {
     await typeName("Rahim Uddin");
     expect(screen.getByText(/Possible duplicate/)).toBeTruthy();
     const enrollButton = screen.getByRole("button", { name: "Enroll farmer" });
-    expect((enrollButton as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox", { name: /different person/ }));
+    // Button stays enabled; pressing it explains the confirmation.
     expect((enrollButton as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(enrollButton);
+    expect(screen.getByText(/Tick the box if this is a different person/)).toBeTruthy();
+    expect(createParty).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /different person/ }));
     await act(async () => {
       fireEvent.click(enrollButton);
     });

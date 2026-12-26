@@ -18,6 +18,26 @@ export const DATE_FORMAT_OPTIONS: Array<{ value: DateFormatPreference; pattern: 
 
 const STORAGE_KEY = "bazar-ledger-date-format";
 
+export type TimeFormatPreference = "12h" | "24h";
+export const DEFAULT_TIME_FORMAT: TimeFormatPreference = "12h";
+const TIME_STORAGE_KEY = "bazar-ledger-time-format";
+
+export function storedTimeFormat(): TimeFormatPreference {
+  try {
+    return localStorage.getItem(TIME_STORAGE_KEY) === "24h" ? "24h" : "12h";
+  } catch {
+    return DEFAULT_TIME_FORMAT;
+  }
+}
+
+export function storeTimeFormat(value: TimeFormatPreference): void {
+  try {
+    localStorage.setItem(TIME_STORAGE_KEY, value);
+  } catch {
+    // Display preference only; storage failure must not block work.
+  }
+}
+
 export function storedDateFormat(): DateFormatPreference {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
@@ -80,17 +100,53 @@ export function formatDisplayDate(
   }).format(date);
 }
 
-export function formatDisplayDateTime(
+/**
+ * Local time of a stored timestamp. created_at values are UTC
+ * RFC3339 from Rust; the operator sees their own clock. 12 hour with
+ * AM/PM is the default (9:41 AM); 24 hour is a Settings option.
+ * Bangla uses Bangla numerals and localized AM/PM words.
+ */
+export function formatDisplayTime(
   value: string | null | undefined,
   locale: Locale,
-  preference: DateFormatPreference = DEFAULT_DATE_FORMAT,
+  timePreference: TimeFormatPreference = DEFAULT_TIME_FORMAT,
 ): string {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const time = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-US", {
     hour: "numeric",
     minute: "2-digit",
+    hourCycle: timePreference === "24h" ? "h23" : "h12",
   }).format(date);
-  return `${formatDisplayDate(value, locale, preference)}, ${time}`;
+}
+
+export function formatDisplayDateTime(
+  value: string | null | undefined,
+  locale: Locale,
+  preference: DateFormatPreference = DEFAULT_DATE_FORMAT,
+  timePreference: TimeFormatPreference = DEFAULT_TIME_FORMAT,
+): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${formatDisplayDate(value, locale, preference)}, ${formatDisplayTime(value, locale, timePreference)}`;
+}
+
+/**
+ * Ledger row stamp: the selected business date with the real local
+ * time the record was entered. The date is never invented from the
+ * clock and the time is never invented from the date; a backdated
+ * sale keeps its business date and shows when it was typed in.
+ */
+export function formatBusinessDateTime(
+  businessDate: string | null | undefined,
+  createdAt: string | null | undefined,
+  locale: Locale,
+  preference: DateFormatPreference = DEFAULT_DATE_FORMAT,
+  timePreference: TimeFormatPreference = DEFAULT_TIME_FORMAT,
+): string {
+  const datePart = formatDisplayDate(businessDate, locale, preference);
+  if (!createdAt || Number.isNaN(new Date(createdAt).getTime())) return datePart;
+  return `${datePart}, ${formatDisplayTime(createdAt, locale, timePreference)}`;
 }

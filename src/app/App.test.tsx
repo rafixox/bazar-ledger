@@ -124,7 +124,7 @@ describe("left drawer", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Payments" }));
-    expect(screen.getByRole("heading", { name: "Payments" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Pay farmer/ })).toBeTruthy();
   });
 
   it("nav has four places and settings open in a dialog", async () => {

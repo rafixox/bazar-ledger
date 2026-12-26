@@ -215,3 +215,20 @@ tables and staggered overview. Cargo 51 passed, pnpm 80 passed,
 lint/typecheck/build/clippy/fmt green. Screenshots refreshed from the
 real app with fictional dummy data. Detail:
 project-management/phase-reports/2026-12-26-polish-round.md
+
+
+## 2026-12-26 validation, date/time, simple Payments v0.2.6
+
+Owner Mac feedback on v0.2.5: counter unit/price empty with Save
+active and nothing flagged; ledger date only, wants date time with
+AM PM; Payments confusing stacked forms. Inline validation system
+(save explains, error border/icon/plain EN/BN message under field,
+focus first invalid, warnings distinct), date/time "26 Dec 26,
+9:41 AM" from real entry time with 12/24 hour setting, Payments
+redesigned Pay farmer / Receive from wholesaler with 1 Who 2 How
+much 3 How, full-due button, remaining preview, exact save label,
+quiet Opening/History tabs, drawer rail square icons fixed.
+Cargo 51 passed, pnpm 100 passed, lint/typecheck/build/clippy/fmt
+green. Screenshots from real app, fictional dummy data, harness
+removed and verified absent, original app data restored (md5 match).
+Detail: phase-reports/2026-12-26-validation-datetime-payments.md

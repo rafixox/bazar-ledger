@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../ui/icons";
+import { FieldError } from "../validation/Field";
 import type { MessageKey } from "../i18n/messages";
 import {
   PRESET_COLORS,
@@ -268,13 +269,14 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
                 background={`linear-gradient(to right, #000, ${hslToHex({ ...draft, l: 50 })}, #fff)`}
                 onChange={(l) => updateHsl({ ...draft, l })}
               />
-              <label className="theme-hex">
+              <label className={hexError ? "theme-hex field-invalid" : "theme-hex"} data-field="hex">
                 {t.hexColor}
                 <span className="theme-hex-row">
                   <span className="theme-hex-chip" style={{ background: draftHex }} aria-hidden="true" />
                   <input
                     value={hexText}
-                    aria-invalid={hexError}
+                    aria-invalid={hexError || undefined}
+                    aria-describedby={hexError ? "theme-hex-error" : undefined}
                     spellCheck={false}
                     onChange={(event) => {
                       setHexText(event.target.value);
@@ -288,7 +290,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
                     }}
                   />
                 </span>
-                {hexError && <small className="theme-hex-error">{t.invalidHex}</small>}
+                {hexError && <FieldError id="theme-hex-error" message={t.invalidHex} />}
               </label>
               <div className="theme-previews">
                 {preview(lightPalette, t.light)}

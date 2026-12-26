@@ -35,10 +35,14 @@ import { PartyProfile } from "../features/profile/PartyProfile";
 import { DatePicker } from "../shared/ui/DatePicker";
 import {
   DATE_FORMAT_OPTIONS,
+  formatBusinessDateTime,
   formatDisplayDate,
   storedDateFormat,
+  storedTimeFormat,
   storeDateFormat,
+  storeTimeFormat,
   type DateFormatPreference,
+  type TimeFormatPreference,
 } from "../shared/date/dateFormat";
 import { SearchableSelect } from "../shared/ui/SearchableSelect";
 import {
@@ -91,6 +95,7 @@ export function App() {
   );
   const [theme, setTheme] = useState<ThemePreference>(storedTheme);
   const [dateFormat, setDateFormat] = useState<DateFormatPreference>(storedDateFormat);
+  const [timeFormat, setTimeFormat] = useState<TimeFormatPreference>(storedTimeFormat);
   const [customColor, setCustomColor] = useState<string | null>(storedCustomColor);
   const [date, setDate] = useState(todayIso());
   const [farmers, setFarmers] = useState<Party[]>([]);
@@ -230,6 +235,10 @@ export function App() {
   useEffect(() => {
     storeDateFormat(dateFormat);
   }, [dateFormat]);
+
+  useEffect(() => {
+    storeTimeFormat(timeFormat);
+  }, [timeFormat]);
 
   useEffect(() => {
     localStorage.setItem("bazar-ledger-locale", locale);
@@ -435,6 +444,7 @@ export function App() {
             partyId={profileId}
             date={date}
             dateFormat={dateFormat}
+            timeFormat={timeFormat}
             sameKindParties={profileParty?.kind === "wholesaler" ? wholesalers : farmers}
             onBack={() => {
               setProfileId(null);
@@ -526,6 +536,7 @@ export function App() {
                 t={t}
                 locale={locale}
                 dateFormat={dateFormat}
+                timeFormat={timeFormat}
                 refreshKey={refreshKey}
                 onChanged={refresh}
                 notify={notify}
@@ -563,6 +574,7 @@ export function App() {
             t={t}
             locale={locale}
             dateFormat={dateFormat}
+            timeFormat={timeFormat}
             date={date}
             farmers={farmers}
             wholesalers={wholesalers}
@@ -577,6 +589,7 @@ export function App() {
             t={t}
             locale={locale}
             dateFormat={dateFormat}
+            timeFormat={timeFormat}
             date={date}
             dashboard={dashboard}
             diagnostics={diagnostics}
@@ -662,6 +675,20 @@ export function App() {
               />
               <p className="hint date-format-preview">
                 {t.dateFormatPreview}: {formatDisplayDate(date, locale, dateFormat)}
+              </p>
+              <SearchableSelect
+                label={t.timeFormat}
+                value={timeFormat}
+                searchable={false}
+                options={[
+                  { value: "12h", label: t.time12, subtitle: "9:41 AM" },
+                  { value: "24h", label: t.time24, subtitle: "21:41" },
+                ]}
+                onChange={(value) => setTimeFormat(value as TimeFormatPreference)}
+              />
+              <p className="hint date-format-preview">
+                {t.dateFormatPreview}:{" "}
+                {formatBusinessDateTime(date, new Date().toISOString(), locale, dateFormat, timeFormat)}
               </p>
               <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
               <button

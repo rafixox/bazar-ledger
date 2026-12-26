@@ -1,18 +1,27 @@
+import { useId } from "react";
+import { FieldError } from "../validation/Field";
+
 interface Props {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
   indeterminate?: boolean;
+  error?: string | undefined;
+  field?: string;
 }
 
-export function Checkbox({ label, checked, onChange, disabled, indeterminate }: Props) {
+export function Checkbox({ label, checked, onChange, disabled, indeterminate, error, field }: Props) {
+  const errorId = `${useId().replace(/[^a-zA-Z0-9_-]/g, "")}-error`;
   return (
+    <span className={error ? "checkbox-field field-invalid" : "checkbox-field"} data-field={field}>
     <button
       type="button"
       role="checkbox"
       aria-checked={indeterminate ? "mixed" : checked}
       aria-label={label}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
       disabled={disabled}
       className="checkbox-row"
       onClick={() => onChange(!checked)}
@@ -30,5 +39,7 @@ export function Checkbox({ label, checked, onChange, disabled, indeterminate }: 
       </span>
       <span>{label}</span>
     </button>
+    <FieldError id={errorId} message={error} />
+    </span>
   );
 }
