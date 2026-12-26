@@ -155,3 +155,14 @@ Timezone: Asia/Dhaka
   com.rafixox.bazarledger before first real install, because an
   identifier ending in .app is not recommended on macOS and changing
   it later would move the app data folder.
+- Sebastian installed the Mac build and is testing on a real machine.
+  First real-machine feedback: App color picker was squeezed in the
+  narrow drawer, and dropdowns opened past the drawer with clipped
+  labels. Fixes: App color now opens in a wide dialog (drawer keeps a
+  compact swatch row with Change and reset; presets, sliders, hex,
+  light and dark preview side by side; Apply only changes the app,
+  Cancel and Escape change nothing). Dropdown popovers now match the
+  trigger width, flip up when space below is tight, keep the selected
+  value visible, and opening one closes the others. Drawer no longer
+  scrolls sideways. Release v0.2.0 published with latest.json and
+  signed updater bundles for Linux, macOS, and Windows.

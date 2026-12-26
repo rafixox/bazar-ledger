@@ -1,4 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { XIcon } from "../ui/icons";
 import type { MessageKey } from "../i18n/messages";
 import {
   PRESET_COLORS,
@@ -13,6 +15,7 @@ interface Props {
   t: Record<MessageKey, string>;
   customColor: string | null;
   onApply: (hex: string | null) => void;
+  modeLabel?: string;
 }
 
 function Slider({
@@ -84,11 +87,13 @@ function Slider({
   );
 }
 
-export function CustomTheme({ t, customColor, onApply }: Props) {
+export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Hsl>(() => hexToHsl(customColor ?? "#176b3a"));
   const [hexText, setHexText] = useState(customColor ?? "#176b3a");
   const [hexError, setHexError] = useState(false);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const draftHex = hslToHex(draft);
   const lightPalette = useMemo(() => generatePalette(draftHex, "light"), [draftHex]);
@@ -106,17 +111,49 @@ export function CustomTheme({ t, customColor, onApply }: Props) {
     setHexError(false);
   }
 
+  function closeDialog() {
+    setOpen(false);
+    openButtonRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    panel?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDialog();
+      } else if (event.key === "Tab" && panel) {
+        const focusable = Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), [tabindex="0"]',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   const preview = (palette: ReturnType<typeof generatePalette>, label: string) => (
-    <div
-      className="theme-preview"
-      aria-label={label}
-      style={palette.vars as React.CSSProperties}
-    >
+    <div className="theme-preview" aria-label={label} style={palette.vars as React.CSSProperties}>
       <div className="theme-preview-drawer">
         <span className="theme-preview-nav active">{t.counter}</span>
         <span className="theme-preview-nav">{t.payments}</span>
       </div>
       <div className="theme-preview-main">
+        <span className="theme-preview-mode">{label}</span>
         <button type="button" className="primary theme-preview-button" tabIndex={-1}>
           {t.save}
         </button>
@@ -141,121 +178,156 @@ export function CustomTheme({ t, customColor, onApply }: Props) {
   return (
     <div className="custom-theme">
       <span className="field-label">{t.customColor}</span>
-      <div className="theme-swatches" role="group" aria-label={t.customColor}>
-        {PRESET_COLORS.map((preset) => (
-          <button
-            key={preset.hex}
-            type="button"
-            className={customColor === preset.hex ? "theme-swatch selected" : "theme-swatch"}
-            style={{ background: preset.hex }}
-            aria-label={preset.name}
-            title={preset.name}
-            aria-pressed={customColor === preset.hex}
-            onClick={() => {
-              setDraftColor(preset.hex);
-              onApply(preset.hex);
-            }}
-          />
-        ))}
+      <div className="theme-drawer-row">
+        <span
+          className="theme-current-swatch"
+          style={{ background: customColor ?? "#176b3a" }}
+          aria-hidden="true"
+        />
+        <span className="theme-current-label">
+          {customColor ?? t.defaultColor}
+          {modeLabel ? <small>{modeLabel}</small> : null}
+        </span>
         <button
+          ref={openButtonRef}
           type="button"
-          className="ghost theme-custom-button"
-          aria-expanded={open}
+          className="ghost theme-change-button"
+          aria-haspopup="dialog"
           onClick={() => {
-            if (!open) setDraftColor(customColor ?? draftHex);
-            setOpen(!open);
+            setDraftColor(customColor ?? "#176b3a");
+            setOpen(true);
           }}
         >
-          {t.custom}
+          {t.changeColor}
         </button>
       </div>
-      {open && (
-        <div className="theme-editor">
-          <Slider
-            label={t.hue}
-            value={draft.h}
-            min={0}
-            max={360}
-            background="linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)"
-            onChange={(h) => updateHsl({ ...draft, h })}
-          />
-          <Slider
-            label={t.saturation}
-            value={draft.s}
-            min={0}
-            max={100}
-            background={`linear-gradient(to right, ${hslToHex({ ...draft, s: 0 })}, ${hslToHex({ ...draft, s: 100 })})`}
-            onChange={(s) => updateHsl({ ...draft, s })}
-          />
-          <Slider
-            label={t.lightness}
-            value={draft.l}
-            min={0}
-            max={100}
-            background={`linear-gradient(to right, #000, ${hslToHex({ ...draft, l: 50 })}, #fff)`}
-            onChange={(l) => updateHsl({ ...draft, l })}
-          />
-          <label className="theme-hex">
-            {t.hexColor}
-            <span className="theme-hex-row">
-              <span
-                className="theme-hex-chip"
-                style={{ background: draftHex }}
-                aria-hidden="true"
-              />
-              <input
-                value={hexText}
-                aria-invalid={hexError}
-                spellCheck={false}
-                onChange={(event) => {
-                  setHexText(event.target.value);
-                  const parsed = parseHex(event.target.value);
-                  if (parsed) {
-                    setDraft(hexToHsl(parsed));
-                    setHexError(false);
-                  } else {
-                    setHexError(true);
-                  }
-                }}
-              />
-            </span>
-            {hexError && <small className="theme-hex-error">{t.invalidHex}</small>}
-          </label>
-          {preview(lightPalette, t.light)}
-          {preview(darkPalette, t.dark)}
-          {(lightPalette.adjusted || darkPalette.adjusted) && (
-            <p className="hint theme-adjusted">{t.colorAdjusted}</p>
-          )}
-          <div className="theme-editor-actions">
-            <button
-              type="button"
-              className="primary"
-              disabled={hexError}
-              onClick={() => {
-                onApply(draftHex);
-                setOpen(false);
-              }}
-            >
-              {t.apply}
-            </button>
-            <button type="button" className="ghost" onClick={() => setOpen(false)}>
-              {t.cancel}
-            </button>
-          </div>
-        </div>
-      )}
       {customColor && (
-        <button
-          type="button"
-          className="ghost theme-reset"
-          onClick={() => {
-            onApply(null);
-            setOpen(false);
-          }}
-        >
+        <button type="button" className="ghost theme-reset" onClick={() => onApply(null)}>
           {t.resetDefaultColor}
         </button>
       )}
+      {open &&
+        createPortal(
+        <div className="modal-backdrop" role="presentation" onClick={closeDialog}>
+          <div
+            ref={panelRef}
+            className="modal-panel theme-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.customColor}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-head">
+              <h2>{t.customColor}</h2>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                onClick={closeDialog}
+              >
+                <XIcon />
+              </button>
+            </div>
+            <div className="theme-dialog-body">
+              <div className="theme-swatches" role="group" aria-label={t.customColor}>
+                {PRESET_COLORS.map((preset) => (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    data-autofocus={preset.hex === draftHex ? true : undefined}
+                    className={draftHex === preset.hex ? "theme-swatch selected" : "theme-swatch"}
+                    style={{ background: preset.hex }}
+                    aria-label={preset.name}
+                    title={preset.name}
+                    aria-pressed={draftHex === preset.hex}
+                    onClick={() => setDraftColor(preset.hex)}
+                  />
+                ))}
+              </div>
+              <Slider
+                label={t.hue}
+                value={draft.h}
+                min={0}
+                max={360}
+                background="linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)"
+                onChange={(h) => updateHsl({ ...draft, h })}
+              />
+              <Slider
+                label={t.saturation}
+                value={draft.s}
+                min={0}
+                max={100}
+                background={`linear-gradient(to right, ${hslToHex({ ...draft, s: 0 })}, ${hslToHex({ ...draft, s: 100 })})`}
+                onChange={(s) => updateHsl({ ...draft, s })}
+              />
+              <Slider
+                label={t.lightness}
+                value={draft.l}
+                min={0}
+                max={100}
+                background={`linear-gradient(to right, #000, ${hslToHex({ ...draft, l: 50 })}, #fff)`}
+                onChange={(l) => updateHsl({ ...draft, l })}
+              />
+              <label className="theme-hex">
+                {t.hexColor}
+                <span className="theme-hex-row">
+                  <span className="theme-hex-chip" style={{ background: draftHex }} aria-hidden="true" />
+                  <input
+                    value={hexText}
+                    aria-invalid={hexError}
+                    spellCheck={false}
+                    onChange={(event) => {
+                      setHexText(event.target.value);
+                      const parsed = parseHex(event.target.value);
+                      if (parsed) {
+                        setDraft(hexToHsl(parsed));
+                        setHexError(false);
+                      } else {
+                        setHexError(true);
+                      }
+                    }}
+                  />
+                </span>
+                {hexError && <small className="theme-hex-error">{t.invalidHex}</small>}
+              </label>
+              <div className="theme-previews">
+                {preview(lightPalette, t.light)}
+                {preview(darkPalette, t.dark)}
+              </div>
+              {(lightPalette.adjusted || darkPalette.adjusted) && (
+                <p className="hint theme-adjusted">{t.colorAdjusted}</p>
+              )}
+            </div>
+            <div className="theme-editor-actions">
+              <button
+                type="button"
+                className="primary"
+                disabled={hexError}
+                onClick={() => {
+                  onApply(draftHex);
+                  closeDialog();
+                }}
+              >
+                {t.apply}
+              </button>
+              <button type="button" className="ghost" onClick={closeDialog}>
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  onApply(null);
+                  closeDialog();
+                }}
+              >
+                {t.resetDefaultColor}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+        )}
     </div>
   );
 }

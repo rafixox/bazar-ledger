@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
+import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 
 export interface SelectOption {
   value: string;
@@ -58,6 +59,11 @@ export function SearchableSelect({
   const listboxId = `${baseId}-listbox`;
   const labelId = `${baseId}-label`;
 
+  const flipUp = usePopoverFlip(open, rootRef);
+  useCloseOtherPopovers(baseId, open, () => {
+    setOpen(false);
+    setQuery("");
+  });
   const selected = options.find((option) => option.value === value);
   const visible = useMemo(
     () => (open && searchable ? filterOptions(options, query) : options),
@@ -174,7 +180,7 @@ export function SearchableSelect({
         {label}
         {required ? <span aria-hidden="true"> *</span> : null}
       </span>
-      <div className="picker" ref={rootRef}>
+      <div className={open ? "picker open" : "picker"} ref={rootRef}>
         <input
           ref={inputRef}
           className="picker-input"
@@ -188,7 +194,7 @@ export function SearchableSelect({
           autoFocus={autoFocus}
           disabled={disabled}
           readOnly={!searchable}
-          placeholder={placeholder ?? label}
+          placeholder={open && searchable && selected ? selected.label : (placeholder ?? label)}
           value={open && searchable ? query : (selected?.label ?? "")}
           onFocus={() => {
             if (suppressInitialOpen.current) {
@@ -237,7 +243,7 @@ export function SearchableSelect({
           <ChevronDownIcon size={14} />
         </button>
         {open && (
-          <ul className="picker-popover" role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
+          <ul className={flipUp ? "picker-popover popover-up" : "picker-popover"} role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
             {visible.length === 0 && <li className="picker-empty">{emptyText}</li>}
             {visible.map((option, index) => (
               <li

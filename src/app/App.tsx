@@ -400,7 +400,7 @@ export function App() {
               ]}
               onChange={(value) => setTheme(value as ThemePreference)}
             />
-            <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} />
+            <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
             <button
               type="button"
               className="ghost density-toggle"

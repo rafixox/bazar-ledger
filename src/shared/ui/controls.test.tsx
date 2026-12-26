@@ -52,6 +52,29 @@ describe("SearchableSelect", () => {
   });
 });
 
+describe("popover behavior", () => {
+  it("opening one dropdown closes the other and keeps the selected value visible", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SearchableSelect label="Theme" value="light" searchable={false}
+          options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+          onChange={vi.fn()} />
+        <SearchableSelect label="Language" value="en" searchable={false}
+          options={[{ value: "en", label: "English" }, { value: "bn", label: "Bangla" }]}
+          onChange={vi.fn()} />
+      </>,
+    );
+    const theme = screen.getByRole("combobox", { name: /Theme/ });
+    await user.click(theme);
+    expect(screen.getAllByRole("listbox")).toHaveLength(1);
+    expect((theme as HTMLInputElement).value).toBe("Light");
+    await user.click(screen.getByRole("combobox", { name: /Language/ }));
+    expect(screen.getAllByRole("listbox")).toHaveLength(1);
+    expect(screen.getByRole("option", { name: /English/ })).toBeTruthy();
+  });
+});
+
 describe("DatePicker", () => {
   it("does ISO date math and localized formatting", () => {
     expect(toIso(addDays(parseIso("2026-12-26")!, 5))).toBe("2026-12-31");

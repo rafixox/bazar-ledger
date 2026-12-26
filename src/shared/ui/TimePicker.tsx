@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 import { ClockIcon } from "./icons";
 import type { Locale } from "../i18n/messages";
 
@@ -44,6 +45,9 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
   const intlLocale = locale === "bn" ? "bn-BD" : "en-GB";
   const number = (part: number) =>
     new Intl.NumberFormat(intlLocale, { minimumIntegerDigits: 2, useGrouping: false }).format(part);
+  const popoverId = useId();
+  const flipUp = usePopoverFlip(open, rootRef);
+  useCloseOtherPopovers(popoverId, open, () => setOpen(false));
   const minutes = Array.from(new Set([...Array.from({ length: 12 }, (_, i) => i * 5), minute])).sort(
     (a, b) => a - b,
   );
@@ -130,7 +134,7 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
           <ClockIcon size={15} />
         </button>
         {open && (
-          <div className="picker-popover time-popover" role="dialog" aria-label={label}>
+          <div className={flipUp ? "picker-popover time-popover popover-up" : "picker-popover time-popover"} role="dialog" aria-label={label}>
             {column("Hour", Array.from({ length: 12 }, (_, i) => i + 1), hour12, number, (next) =>
               setParts(next, minute, period),
             )}

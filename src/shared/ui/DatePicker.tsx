@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Locale } from "../i18n/messages";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
+import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
 
 export function parseIso(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -86,6 +87,9 @@ export function DatePicker({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const intlLocale = locale === "bn" ? "bn-BD" : "en-GB";
+  const popoverId = useId();
+  const flipUp = usePopoverFlip(open, rootRef);
+  useCloseOtherPopovers(popoverId, open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -211,7 +215,7 @@ export function DatePicker({
           <CalendarIcon size={15} />
         </button>
         {open && (
-          <div className="picker-popover calendar" role="dialog" aria-label={label}>
+          <div className={flipUp ? "picker-popover calendar popover-up" : "picker-popover calendar"} role="dialog" aria-label={label}>
             <div className="calendar-head">
               <button
                 type="button"
