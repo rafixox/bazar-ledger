@@ -1,5 +1,15 @@
 import type { ReactNode } from "react";
 
+/*
+Icon rules (one set, hand drawn, no emoji, no mixed libraries):
+- 24 viewBox, 1.8 stroke, round caps and joins, currentColor only.
+- Sizes: 14 row actions, 16 inline, 18 navigation, 22 profile kind.
+- Every icon-only button also has aria-label and title text.
+- Navigation and section icons always sit beside a text label when
+  space allows. Icons support words, they do not replace them.
+- Meaning is fixed: leaf farmer, store wholesaler, scale counter,
+  wallet payments, book master data, chart reports, gear settings.
+*/
 function Icon({ children, size = 16 }: { children: ReactNode; size?: number | undefined }) {
   return (
     <svg
@@ -214,4 +224,29 @@ export const SettingsIcon = ({ size }: { size?: number | undefined }) => (
     <circle cx="12" cy="12" r="3.2" />
     <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
   </Icon>
+);
+
+export const ArrowUpRightIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><path d="M6 18 18 6M9 6h9v9" /></Icon>
+);
+export const ArrowDownLeftIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><path d="M18 6 6 18M15 18H6V9" /></Icon>
+);
+export const TagIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><path d="M4 4h7l9 9-7 7-9-9V4Z" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /></Icon>
+);
+export const UsersIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><circle cx="9" cy="8" r="3.5" /><path d="M3.5 20c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5M16 5.2a3.5 3.5 0 0 1 0 6.1M17.8 15.3c1.5.7 2.4 2.2 2.7 4.7" /></Icon>
+);
+export const BoxIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.5 7.5 7.5 4 7.5-4M12 11.5V21" /></Icon>
+);
+export const ShieldIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6L12 3Z" /><path d="m9 12 2 2 4-4.5" /></Icon>
+);
+export const KeyboardIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></Icon>
+);
+export const InfoIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.7" fill="currentColor" /></Icon>
 );

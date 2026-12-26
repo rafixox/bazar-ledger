@@ -5,7 +5,7 @@ confusing. This audit looks at every module as a busy market counter
 operator would. For each module: the job, what confuses or slows the
 operator, what looks low effort, and the fix a senior product team
 would make. Fixes are grouped into waves. Wave 1 is implemented in
-this round. Wave 2 and 3 stay listed here until done.
+this round. Wave 1 is done. The owner then directed a full unclutter and refactor before any new DMG: every task gets its own space and priority, professional icons, then release. Waves 2 and 3 are folded into the refactor plan below.
 
 ## Standards used for every module
 
@@ -164,3 +164,53 @@ Wave 2, polish and consistency:
 Wave 3, nice to have:
 - Bangla preset color names. Density presets per view.
 - Recent parties first in pickers. Daily closing checklist.
+
+## Refactor plan after owner direction (2026-12-26)
+
+Owner direction: first unclutter and refactor the whole app, properly
+divide and separate every task, give each its own space and priority,
+add professional icons to avoid confusion, then build the DMG. No rush
+build until the refactor is verified. This supersedes wave 2 release
+timing.
+
+### Information architecture, operator day order
+1. Counter is the primary place: New sale on the left, Live ledger on
+   the right. Nothing else competes with recording a sale.
+2. Payments is second: money out to farmers, money in from
+   wholesalers, opening balances separated below.
+3. Master data is third: people, items and units, price rules, each
+   in its own panel with a plain explanation. Enrollment lives here
+   and as quick enroll from the counter.
+4. Reports and backup is fourth: daily numbers, party ledger, backup
+   and restore, diagnostics. Destructive import is visually separate.
+5. Profiles are a detail place reached from any party name, with the
+   balance and the next money action first.
+6. Settings is rare work in one dialog: language, theme, app color,
+   density, shortcuts, updates. The drawer keeps only places, business
+   date, Settings, and database status.
+
+### Refactor tasks by priority
+- R1 Shared design system: one SectionHeader, EmptyState, and icon set
+  with documented rules. Remove dead CSS and duplicated patterns.
+- R2 Shell and navigation: grouped places with purpose labels, update
+  badge on Settings, shortcuts listed in Settings.
+- R3 Counter and ledger: suggested price marked, quiet quick enroll,
+  empty ledger teaches the next step.
+- R4 Master data, enrollment, profiles: explanations, opening balance
+  example, profile balance and primary action first, empty states with
+  actions.
+- R5 Payments and reports: direction labels with icons, remembered
+  method, reports grouped by job, backup separated from restore.
+- R6 Backend proof: Rust journey test enroll, sell, pay, receipt, edit,
+  void, backup, import. Commands stay thin, Rust owns money.
+- R7 Verify, screenshots light/dark/Bangla at 1366x768 and 900x600,
+  then version bump, tag, release, DMG. Manual install once from
+  0.2.0 because of the package name change; updater after that.
+
+### Wave 3 disposition
+- Bangla preset color names: do in R2 settings polish if clean.
+- Recent parties first in pickers: backend ordering change, defer to a
+  focused task so picker behavior stays predictable in this refactor.
+- Daily closing checklist: reports grouping in R5 covers the numbers;
+  a checklist is new scope, defer until owner asks.
+- Density presets per view: skip, one density setting is clearer.
