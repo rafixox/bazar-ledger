@@ -1,39 +1,136 @@
+/* Bazar Ledger brand fonts, bundled locally (SIL OFL 1.1, licenses in
+   src/assets/fonts). No runtime web font loading: the app is offline first. */
+@font-face { font-family: "Hind Siliguri"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-400-bengali.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-500-bengali.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-600-bengali.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 700; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hind Siliguri"; font-weight: 700; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/HindSiliguri-700-bengali.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1; }
+@font-face { font-family: "Fraunces"; font-weight: 600 700; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/Fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Noto Serif Bengali"; font-weight: 600 700; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/NotoSerifBengali-bengali.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/IBMPlexMono-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url("../assets/fonts/IBMPlexMono-600-latin.woff2") format("woff2"); }
+
+/* Khata identity: ledger paper, bottle green ink, turmeric, brick, jute.
+   See docs/BRAND.md for roles and measured contrast. */
 :root {
   color-scheme: light;
-  --bg: #f4f6f3;
-  --surface: #ffffff;
-  --surface-muted: #e9efe8;
-  --text: #17211a;
-  --muted: #5b6a60;
-  --border: #cfd8cf;
-  --accent: #176b3a;
-  --accent-text: #ffffff;
-  --danger: #b3261e;
-  --focus: #0b57d0;
-  --shadow: 0 4px 14px rgba(23, 33, 26, 0.08);
+  --bg: #efe5cf;
+  --surface: #fbf5e6;
+  --surface-raised: #fffaf0;
+  --surface-muted: #e6d9bc;
+  --text: #1f2a1c;
+  --muted: #57543c;
+  --border: #cbb98f;
+  --border-strong: #a68f5e;
+  --brand: #0e4d31;
+  --brand-deep: #093a24;
+  --brand-text: #fbf5e6;
+  --accent: #0e5c3a;
+  --accent-text: #fbf5e6;
+  --turmeric: #7c4d00;
+  --marigold: #df9a26;
+  --marigold-text: #2a1d05;
+  --brick: #9c3a1c;
+  --farmer: #205c2e;
+  --wholesaler: #9c3a1c;
+  --money-in: #0e5c3a;
+  --money-out: #9c3a1c;
+  --due: #7c4d00;
+  --due-surface: #f7e3b0;
+  --paid: #1d6636;
+  --voided: #6b6250;
+  --warning: #7c4d00;
+  --success: #1d6636;
+  --danger: #a12218;
+  --danger-text: #fffaf0;
+  --focus: #2b4c9b;
+  --selected: #0e4d31;
+  --selected-text: #fbf5e6;
+  --disabled: #8a7f63;
+  --chart-1: #0e5c3a;
+  --chart-2: #df9a26;
+  --chart-3: #9c3a1c;
+  --chart-4: #2b4c9b;
+  --shadow: 0 4px 14px rgba(63, 48, 20, 0.14);
   --radius-sm: 2px;
   --radius: 4px;
+  --font-ui: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-display: "Fraunces", "Noto Serif Bengali", Georgia, serif;
+  --font-figures: "IBM Plex Mono", "Hind Siliguri", monospace;
 }
+/* Ink at night: green-black ink, rice paper text, marigold focus. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101511;
-  --surface: #1a211c;
-  --surface-muted: #242e27;
-  --text: #edf3ee;
-  --muted: #a9b8ad;
-  --border: #39463d;
-  --accent: #62c98a;
-  --accent-text: #0d1f14;
-  --danger: #ff8a80;
-  --focus: #8ab4f8;
-  --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --bg: #12180f;
+  --surface: #1b2417;
+  --surface-raised: #232f1e;
+  --surface-muted: #2a3622;
+  --text: #f2e9d3;
+  --muted: #c9bd9c;
+  --border: #4a5a3c;
+  --border-strong: #6b7d55;
+  --brand: #0d2f1e;
+  --brand-deep: #081f14;
+  --brand-text: #f2e9d3;
+  --accent: #9fd08a;
+  --accent-text: #12240f;
+  --turmeric: #f2c14e;
+  --marigold: #f2c14e;
+  --marigold-text: #2a1d05;
+  --brick: #f0a58a;
+  --farmer: #a9d18e;
+  --wholesaler: #f0a58a;
+  --money-in: #8fd0a8;
+  --money-out: #f0a58a;
+  --due: #f2c14e;
+  --due-surface: #3d3312;
+  --paid: #8fd0a8;
+  --voided: #a99e82;
+  --warning: #f2c14e;
+  --success: #8fd0a8;
+  --danger: #ff9d8a;
+  --danger-text: #2a0f0a;
+  --focus: #f2c14e;
+  --selected: #2e7d4f;
+  --selected-text: #fbf5e6;
+  --disabled: #7d8468;
+  --chart-1: #8fd0a8;
+  --chart-2: #f2c14e;
+  --chart-3: #f0a58a;
+  --chart-4: #a9c3f0;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
   font-size: 15px;
 }
 button, input { font: inherit; color: inherit; }
@@ -117,7 +214,7 @@ footer strong { color: var(--text); }
 .hint { color: var(--muted); line-height: 1.45; }
 .preview-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin: 12px 0; background: var(--surface-muted); }
 .preview-card h3, .panel h3 { margin: 14px 0 10px; font-size: 15px; }
-.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+.danger-solid { background: var(--danger); border-color: var(--danger); color: var(--danger-text); }
 
 .field { display: grid; gap: 5px; margin-bottom: 10px; min-width: 0; }
 .field-label { font-weight: 600; }
@@ -145,7 +242,7 @@ footer strong { color: var(--text); }
   min-width: min(320px, 90vw); width: max-content; max-width: min(420px, 92vw);
   max-height: 320px; overflow: auto; margin: 0; padding: 6px; list-style: none;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 10px 28px rgba(63, 48, 20, 0.28);
 }
 .picker-option {
   display: flex; align-items: center; gap: 10px; padding: 9px 10px;
@@ -212,7 +309,7 @@ header { padding: 6px 14px; gap: 14px; flex-wrap: wrap; }
 header h1 { font-size: 18px; white-space: nowrap; }
 .status-dot { width: 9px; height: 9px; border-radius: var(--radius-sm); background: var(--danger); flex: none; }
 .status-dot.ok { background: var(--accent); }
-.status-dot.unknown { background: var(--muted, #888); }
+.status-dot.unknown { background: var(--disabled); }
 nav { display: flex; gap: 4px; padding: 0; flex-wrap: wrap; }
 .nav { padding: 6px 11px; border-color: transparent; }
 .header-controls { gap: 8px; align-items: end; margin-left: auto; }
@@ -296,12 +393,12 @@ footer {
 .quick-enroll { padding: 3px 8px; margin: -2px 0 8px; font-size: 13px; }
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
-  background: rgba(0, 0, 0, 0.45); padding: 18px;
+  background: rgba(24, 32, 20, 0.55); padding: 18px;
 }
 .modal-panel {
   width: min(460px, 94vw); max-height: 92vh; overflow: auto;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.3);
+  border-radius: var(--radius); padding: 16px; box-shadow: 0 16px 40px rgba(24, 32, 20, 0.35);
 }
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -310,7 +407,7 @@ footer {
 
 .with-icon { display: inline-flex; align-items: center; gap: 7px; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.brand h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.01em; }
+.brand h1 { font-family: var(--font-display); letter-spacing: 0.01em; }
 .brand svg { flex: none; }
 table, .stats dd, footer, input { font-variant-numeric: tabular-nums; }
 tbody td { border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border)); }
@@ -403,3 +500,114 @@ footer { flex: none; }
 .profile-filters .search-input { flex: 1 1 200px; }
 .profile-grid { align-items: start; }
 .party-link { padding: 2px 6px; font-weight: 700; text-align: left; }
+
+/* Khata brand application: type scale, drawer, ledger ruling, semantics.
+   Farmer payable is paddy green, wholesaler receivable is brick, money in
+   is bottle green, money out is brick, due is turmeric. Labels always stay
+   next to color, so meaning never depends on color alone. */
+body { font-size: 15px; line-height: 1.45; }
+h1, h2, .brand h1, .panel h2, .profile-title h2, .calendar-title {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.005em;
+}
+.panel h2 { font-size: 17px; color: var(--accent); }
+:root[data-theme="dark"] .panel h2 { color: var(--text); }
+.panel h3, .preview-card h3 { font-size: 15px; font-weight: 700; }
+label, .field-label { font-weight: 600; font-size: 13.5px; }
+small, .hint { font-size: 12.5px; line-height: 1.4; }
+th { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+td, .rows li { line-height: 1.4; }
+table, .stats dd, footer strong, input, .total-row strong,
+.profile-balance strong, .picker-option-subtitle {
+  font-family: var(--font-figures); font-variant-numeric: tabular-nums;
+}
+.stats dd, footer strong { font-weight: 600; }
+.total-row { font-size: 19px; }
+.total-row strong { color: var(--accent); font-size: 22px; }
+.profile-balance strong { font-size: 24px; }
+.profile-balance.farmer strong { color: var(--farmer); }
+.profile-balance.wholesaler strong { color: var(--wholesaler); }
+.profile-kind.farmer { color: var(--farmer); }
+.profile-kind.wholesaler { color: var(--wholesaler); }
+.money-in, footer .money-in strong { color: var(--money-in); }
+.money-out, footer .money-out strong { color: var(--money-out); }
+.money-payable, footer .money-payable strong { color: var(--farmer); }
+.money-receivable, footer .money-receivable strong { color: var(--wholesaler); }
+::selection { background: var(--marigold); color: var(--marigold-text); }
+* { scrollbar-color: var(--border-strong) var(--surface-muted); scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--surface-muted); }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-sm); border: 2px solid var(--surface-muted); }
+
+.drawer {
+  background: var(--brand); color: var(--brand-text);
+  border-right: 3px solid var(--marigold);
+}
+.drawer .brand h1 { color: var(--brand-text); font-size: 19px; }
+.drawer .nav { color: var(--brand-text); border-color: transparent; font-weight: 600; }
+.drawer .nav:hover { background: color-mix(in srgb, var(--brand-text) 14%, transparent); }
+.drawer .nav.active {
+  background: var(--marigold); color: var(--marigold-text); border-color: var(--marigold);
+}
+.drawer .drawer-toggle { color: var(--brand-text); border-color: color-mix(in srgb, var(--brand-text) 45%, transparent); background: transparent; }
+.drawer-settings { border-top-color: color-mix(in srgb, var(--brand-text) 35%, transparent); }
+.drawer-settings h2 { color: color-mix(in srgb, var(--brand-text) 78%, transparent); }
+.drawer-settings .field-label { color: color-mix(in srgb, var(--brand-text) 88%, transparent); }
+.drawer-settings input, .drawer-settings .picker-button, .drawer-settings .search-input {
+  background: var(--surface); color: var(--text);
+}
+.drawer-settings > button { background: transparent; color: var(--brand-text); border-color: color-mix(in srgb, var(--brand-text) 45%, transparent); font-weight: 600; }
+.drawer-settings > button:hover { background: color-mix(in srgb, var(--brand-text) 14%, transparent); }
+.drawer-status { color: color-mix(in srgb, var(--brand-text) 82%, transparent); }
+.status-dot { background: var(--danger); }
+.status-dot.ok { background: var(--marigold); }
+.status-dot.unknown { background: var(--disabled); }
+.topbar { background: var(--surface); border-bottom: 2px solid var(--border); }
+.topbar strong, .topbar h2 { font-family: var(--font-display); }
+footer { background: var(--surface-muted); border-top: 2px solid var(--border); color: var(--text); }
+footer span { color: var(--muted); font-weight: 600; }
+
+.panel { background: var(--surface); border-color: var(--border); }
+button { background: var(--surface-raised); border-color: var(--border-strong); font-weight: 600; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { color: var(--disabled); opacity: 0.65; }
+.primary, .nav.active { background: var(--selected); color: var(--selected-text); border-color: var(--selected); }
+.primary:hover:not(:disabled) { background: var(--brand-deep); border-color: var(--brand-deep); }
+:root[data-theme="dark"] .primary:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.ghost { background: transparent; }
+.danger { color: var(--danger); }
+.danger-solid { background: var(--danger); border-color: var(--danger); color: var(--danger-text); }
+input, .picker-button, .search-input { background: var(--surface-raised); border-color: var(--border-strong); }
+input:focus, .search-input:focus-within { border-color: var(--accent); outline-color: color-mix(in srgb, var(--focus) 45%, transparent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.picker-popover, .modal-panel { background: var(--surface-raised); border-color: var(--border-strong); box-shadow: var(--shadow); }
+.picker-option.highlighted { background: var(--surface-muted); }
+.picker-option.selected { color: var(--accent); }
+.calendar-day.today { box-shadow: inset 0 0 0 2px var(--marigold); }
+.calendar-day.selected, .calendar-months .month.selected, .time-option.selected {
+  background: var(--selected); color: var(--selected-text);
+}
+.checkbox-box { background: var(--surface-raised); border-color: var(--border-strong); }
+.checkbox-box.checked { background: var(--selected); border-color: var(--selected); color: var(--selected-text); }
+.split-grip { background: var(--border-strong); }
+.split-divider:hover .split-grip, .split-divider:active .split-grip,
+.split-divider:focus-visible .split-grip { background: var(--marigold); }
+.restore-rail { background: var(--surface-muted); }
+.restore-rail:hover { border-color: var(--accent); color: var(--accent); }
+
+thead th { border-bottom: 2px solid var(--border-strong); color: var(--muted); }
+tbody td { border-bottom: 1px solid var(--border); }
+tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-muted) 38%, transparent); }
+.rows li { border-bottom: 1px solid var(--border); }
+.stamp {
+  color: var(--paid); border: 1.5px solid currentColor; transform: rotate(-1.2deg);
+  font-family: var(--font-figures); background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.stamp.voided { color: var(--danger); }
+tr.voided, li.voided { color: var(--voided); }
+.notice { background: var(--due-surface); border-color: var(--marigold); color: var(--text); }
+.notice.error { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); border-color: var(--danger); color: var(--danger); }
+.duplicate-warning { border-color: var(--warning); background: var(--due-surface); }
+.preview-card { background: var(--surface-muted); }
+.empty { color: var(--muted); }
+.party-link { color: var(--accent); }
+.enroll-tabs .nav.active { background: var(--selected); color: var(--selected-text); }

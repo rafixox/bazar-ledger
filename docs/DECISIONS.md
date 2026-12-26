@@ -129,3 +129,20 @@ chips, and the status mark is 2px instead of a circle. A guard test
 (`src/app/styles.test.ts`) fails on any larger or percentage radius.
 Sharp corners suit a paper ledger and keep the app from looking like a
 soft rounded template.
+
+## DEC-012 - Khata brand identity (2026-12-26)
+
+Owner rule: the color and font must be a proper professional brand trait,
+not generic AI colors, so nobody can say the app is a copy or AI
+generated. The identity is rooted in a Bangladeshi market khata: khata
+paper and rice paper surfaces, bottle green drawer and primary actions,
+turmeric and marigold for due and active states, brick for the
+wholesaler side and money out, paddy green for the farmer side, jute
+ruling lines, fountain pen ink focus in light theme and marigold focus
+in dark theme. Dark theme is ink at night, not generic gray. Typography
+is bundled locally under the SIL Open Font License: Hind Siliguri for
+the interface in Bangla and English, Fraunces and Noto Serif Bengali
+for display headings, IBM Plex Mono tabular figures for money and
+quantities. No runtime web fonts. Full tokens, roles, measured WCAG AA
+contrast, and do and do not rules live in `docs/BRAND.md`. A guard test
+fails if the old generic palette returns.

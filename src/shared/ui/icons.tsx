@@ -22,21 +22,21 @@ function Icon({ children, size = 16 }: { children: ReactNode; size?: number | un
 export function LogoMark({ size = 30 }: { size?: number | undefined }) {
   return (
     <svg viewBox="0 0 512 512" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect x="8" y="8" width="496" height="496" rx="64" fill="#14532d" />
-      <g stroke="#f7f3e3" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <rect x="8" y="8" width="496" height="496" rx="64" fill="#0e4d31" />
+      <g stroke="#fbf5e6" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path d="M118 158 H394" />
         <path d="M256 128 V384" />
         <path d="M118 158 L82 244 M118 158 L154 244" />
         <path d="M394 158 L358 244 M394 158 L430 244" />
       </g>
-      <circle cx="256" cy="112" r="22" fill="#e8a33d" />
-      <path d="M62 244 H174 A56 56 0 0 1 62 244 Z" fill="#e8a33d" />
-      <path d="M338 244 H450 A56 56 0 0 1 338 244 Z" fill="#e8a33d" />
+      <circle cx="256" cy="112" r="22" fill="#df9a26" />
+      <path d="M62 244 H174 A56 56 0 0 1 62 244 Z" fill="#df9a26" />
+      <path d="M338 244 H450 A56 56 0 0 1 338 244 Z" fill="#df9a26" />
       <path
         d="M92 396 C146 370 208 370 256 396 C304 370 366 370 420 396 V448 C366 422 304 422 256 448 C208 422 146 422 92 448 Z"
-        fill="#f7f3e3"
+        fill="#fbf5e6"
       />
-      <path d="M214 384 H298" stroke="#e8a33d" strokeWidth="20" strokeLinecap="round" />
+      <path d="M214 384 H298" stroke="#df9a26" strokeWidth="20" strokeLinecap="round" />
     </svg>
   );
 }

@@ -130,7 +130,7 @@ export function PartyProfile({
           <button type="button" className="ghost" onClick={onBack} autoFocus>
             <ChevronLeftIcon size={14} /> {t.back}
           </button>
-          <span className="profile-kind" aria-hidden="true">
+          <span className={`profile-kind ${farmer ? "farmer" : "wholesaler"}`} aria-hidden="true">
             {farmer ? <LeafIcon size={22} /> : <StoreIcon size={22} />}
           </span>
           <div>
@@ -145,7 +145,7 @@ export function PartyProfile({
               {party.address ? ` · ${party.address}` : ""}
             </small>
           </div>
-          <div className="profile-balance">
+          <div className={`profile-balance ${farmer ? "farmer" : "wholesaler"}`}>
             <small>{farmer ? t.currentPayable : t.outstandingBalance}</small>
             <strong>{formatMoney(totals.current_balance)}</strong>
           </div>

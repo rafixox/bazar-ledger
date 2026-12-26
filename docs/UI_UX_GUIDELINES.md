@@ -4,6 +4,15 @@
 
 The app is a market-counter tool. The operator may use it repeatedly during a busy day. The UI must prioritize speed, readability, and confidence.
 
+## Brand identity
+
+Colors and typography follow `docs/BRAND.md` (DEC-012): khata paper
+surfaces, bottle green drawer, turmeric and marigold, brick, jute
+ruling, Hind Siliguri interface text, Fraunces and Noto Serif Bengali
+display headings, IBM Plex Mono figures for money. Farmer payable is
+paddy green, wholesaler receivable is brick, and every colored amount
+keeps its label.
+
 ## 2. Main screen
 
 Primary desktop layout:

@@ -1,6 +1,6 @@
 # Current Project State
 
-Last updated: 2026-12-26 (full QA session)
+Last updated: 2026-12-26 (khata brand identity in progress)
 
 ## QA session (2026-12-26)
 
@@ -136,3 +136,11 @@ secrets and the manual per-OS smoke checklist are the open items.
   stored in the schema, so profiles show a Details section only.
 - Open blockers unchanged: BLK-009 (PRD.md missing), BLK-012 (signing
   certificates from the owner), TASK-1005/1006 manual OS smoke.
+
+## Brand identity (2026-12-26, in progress)
+
+TASK-413 / DEC-012: khata paper palette (bottle green, turmeric,
+marigold, brick, jute), semantic farmer and wholesaler colors, bundled
+Hind Siliguri, Fraunces, Noto Serif Bengali, and IBM Plex Mono fonts,
+logo and icons recolored, PDF header band. See `docs/BRAND.md`.
+Screenshots refresh and final verification pending.
