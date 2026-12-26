@@ -11,7 +11,8 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
-import { BanIcon, PencilIcon } from "../../shared/ui/icons";
+import { EmptyState, SectionHeader } from "../../shared/ui/Section";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, BanIcon, PencilIcon, WalletIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -36,7 +37,7 @@ export function Payments({
 }: Props) {
   const [partyId, setPartyId] = useState("");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [method, setMethod] = useState(() => localStorage.getItem("bazar-ledger-payment-method") ?? "cash");
   const [reference, setReference] = useState("");
   const [openingPartyId, setOpeningPartyId] = useState("");
   const [openingAmount, setOpeningAmount] = useState("");
@@ -100,7 +101,7 @@ export function Payments({
   return (
     <div className="grid two">
       <section className="panel">
-        <h2>{t.recordPayment}</h2>
+        <SectionHeader icon={<WalletIcon size={18} />} title={t.recordPayment} description={t.paymentDirectionHelp} />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -158,7 +159,7 @@ export function Payments({
               { value: "mobile_banking", label: t.mobileBanking },
               { value: "cheque", label: t.cheque },
             ]}
-            onChange={setMethod}
+            onChange={(value) => { setMethod(value); localStorage.setItem("bazar-ledger-payment-method", value); }}
           />
           <label>
             {t.reference}
@@ -172,7 +173,7 @@ export function Payments({
           </button>
         </form>
 
-        <h2>{t.openingBalance}</h2>
+        <SectionHeader icon={<WalletIcon size={18} />} title={t.openingBalance} description={t.openingBalanceSectionHelp} />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -254,9 +255,10 @@ export function Payments({
                 </button>{" "}
                 <small>
                   {payment.business_date} ·{" "}
-                  {payment.direction === "paid_to_farmer"
-                    ? t.paidToFarmer
-                    : t.receivedFromWholesaler}{" "}
+                  <span className={payment.direction === "paid_to_farmer" ? "direction-label direction-out" : "direction-label direction-in"}>
+                    {payment.direction === "paid_to_farmer" ? <ArrowUpRightIcon size={13} /> : <ArrowDownLeftIcon size={13} />}
+                    {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler}
+                  </span>{" "}
                   · {methodLabel(t, payment.method)} ·{" "}
                   {payment.status === "voided" ? t.voided : t.posted}
                   {payment.reference ? ` · ${payment.reference}` : ""}
@@ -292,7 +294,7 @@ export function Payments({
             </li>
           ))}
         </ul>
-        {payments.length === 0 && <p className="empty">{t.noPaymentsYet}</p>}
+        {payments.length === 0 && <EmptyState icon={<WalletIcon size={18} />} text={search ? t.noMatchingSales : t.noPaymentsYet} actionLabel={search ? t.clearSearch : undefined} onAction={search ? () => { setSearch(""); setPage(0); } : undefined} />}
         <Pagination
           t={t}
           total={total}

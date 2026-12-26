@@ -21,9 +21,10 @@ import {
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
-import { DownloadIcon, FileTextIcon, UploadIcon } from "../../shared/ui/icons";
+import { BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -124,8 +125,8 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
 
   return (
     <div className="grid">
-      <section className="panel">
-        <h2>{t.reports}</h2>
+      <section className="panel" aria-label={t.dailyReport}>
+        <SectionHeader icon={<ChartIcon size={18} />} title={t.dailyReport} description={t.dailyReportHelp} />
         {dashboard && (
           <dl className="stats">
             <div><dt>{t.turnover}</dt><dd>{formatMoney(dashboard.turnover)}</dd></div>
@@ -184,8 +185,8 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         </button>
       </section>
 
-      <section className="panel">
-        <h2>{t.partyLedger}</h2>
+      <section className="panel" aria-label={t.partyLedger}>
+        <SectionHeader icon={<BookIcon size={18} />} title={t.partyLedger} description={t.partyLedgerHelp} />
         <SearchableSelect
           label={`${t.farmer} / ${t.wholesaler}`}
           value={ledgerParty}
@@ -249,8 +250,8 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         )}
       </section>
 
-      <section className="panel">
-        <h2>{t.backup} / {t.importBackup}</h2>
+      <section className="panel" aria-label={t.backupRestore}>
+        <SectionHeader icon={<ShieldIcon size={18} />} title={t.backupRestore} description={t.backupRestoreHelp} />
         <p className="hint">{t.standaloneNote}</p>
         <button
           className="primary"
@@ -345,7 +346,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
               </button>
             </li>
           ))}
-          {autoBackups.length === 0 && <li><span className="empty">-</span></li>}
+          {autoBackups.length === 0 && <li><EmptyState icon={<ShieldIcon size={18} />} text={t.autoBackups} /></li>}
         </ul>
         {autoPreview && (
           <div className="preview-card" role="group" aria-label={t.restoreAutoBackup}>
@@ -396,7 +397,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             </button>
           </div>
         )}
-        <h3>{t.diagnostics}</h3>
+        <div className="reports-group"><SectionHeader icon={<ShieldIcon size={16} />} title={t.diagnostics} description={t.diagnosticsHelp} />
         {diagnostics ? (
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
@@ -406,8 +407,9 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (
-          <p className="empty">{t.unavailable}</p>
+          <EmptyState icon={<ShieldIcon size={18} />} text={t.unavailable} />
         )}
+        </div>
       </section>
     </div>
   );
