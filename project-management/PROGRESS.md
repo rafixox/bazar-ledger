@@ -86,3 +86,16 @@ Timezone: Asia/Dhaka
   `1386af3` and `3976954` restore `2923d70` exactly (empty diff proof).
 - TASK-414/415/416 IN_PROGRESS: compact vertical space, icon-only row
   actions, proper pagination, responsive any window size.
+- TASK-414/415/416 DONE: compact single-line ledger rows (15 full rows
+  plus pagination visible at 1366x768, was about 4 tall rows), icon-only
+  row actions with tooltips and aria-labels across ledger, payments,
+  master data, and price rules, proper pagination with range, page
+  numbers, and custom page-size picker on live ledger, payments, master
+  data parties/items/units/price rules, profile histories, and reports
+  activity/party ledger. Sales, payments, parties, party ledger, and
+  profile histories paginate at query level in Rust with totals.
+  Responsive checked with real Tauri screenshots at 900x600, 1366x768
+  light and dark, and 1920x1080 (fictional data, temp home). Minimum
+  window lowered to 760x520. Commits `23392da`, `6689ef2` plus
+  screenshot and responsive fix commit. Tests: cargo 50 passed, npm 39
+  passed, clippy, fmt, lint, typecheck, build passed.

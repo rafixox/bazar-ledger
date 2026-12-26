@@ -15,8 +15,8 @@
         "title": "Bazar Ledger",
         "width": 1366,
         "height": 768,
-        "minWidth": 960,
-        "minHeight": 600
+        "minWidth": 760,
+        "minHeight": 520
       }
     ],
     "security": {

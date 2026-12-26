@@ -93,7 +93,7 @@ export function LiveLedger({
         <table className="ledger-table">
           <thead>
             <tr>
-              <th>{t.date}</th>
+              <th>{t.dateShort}</th>
               <th>{t.farmer}</th>
               <th>{t.wholesaler}</th>
               <th>{t.item}</th>
@@ -107,7 +107,7 @@ export function LiveLedger({
             {sales.map((sale) => {
               const items = sale.lines.map((line) => line.item_name).join(", ");
               const quantities = sale.lines
-                .map((line) => `${line.quantity} ${line.unit_name}`)
+                .map((line) => `${line.quantity} ${line.unit_name === "Kilogram" ? "kg" : line.unit_name}`)
                 .join(", ");
               const prices = sale.lines
                 .map((line) => formatMoney(line.unit_price))
@@ -115,13 +115,7 @@ export function LiveLedger({
               return (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <td className="cell-date" title={new Date(sale.created_at).toLocaleString()}>
-                    {sale.business_date.slice(5)}{" "}
-                    <small>
-                      {new Date(sale.created_at).toLocaleTimeString([], {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </small>
+{sale.business_date.slice(5)}
                   </td>
                   <td className="cell-name">
                     <button

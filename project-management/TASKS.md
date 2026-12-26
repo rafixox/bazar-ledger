@@ -196,10 +196,10 @@ For each substantial task, add or link a detail section:
 
 ## Compact ledger and responsive (2026-12-26)
 
-- [ ] TASK-414 `IN_PROGRESS` - Compact live ledger vertical space and
+- [x] TASK-414 `DONE` - Compact live ledger vertical space and
   icon-only row actions on the old UI (brand identity rejected by
   owner, reverted `1386af3`/`3976954`, old UI at `2923d70` kept).
-- [ ] TASK-415 `IN_PROGRESS` - Proper pagination for live ledger and
+- [x] TASK-415 `DONE` - Proper pagination for live ledger and
   long lists, query-level in Rust where data grows.
-- [ ] TASK-416 `IN_PROGRESS` - Responsive layout at small, 1366x768,
+- [x] TASK-416 `DONE` - Responsive layout at small, 1366x768,
   1920x1080, and large window sizes.
