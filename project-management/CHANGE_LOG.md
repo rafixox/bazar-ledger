@@ -2,7 +2,7 @@
 
 ## 2026-12-26 - First full implementation session
 
-All commits pushed to private `rafixox/bazar-ledger` on `main`, feature by feature:
+All commits pushed to `rafixox/bazar-ledger` on `main`, feature by feature (repo created private, made public 2026-12-26 at owner's request after a secret scan found no sensitive filenames or high-confidence secret patterns):
 
 - `c9d9d5f` docs: add Bazar Ledger project documentation pack (PRD missing recorded as BLK-009)
 - `aa2882e` feat: scaffold Tauri 2 React TypeScript and Rust workspace
@@ -15,4 +15,4 @@ All commits pushed to private `rafixox/bazar-ledger` on `main`, feature by featu
 
 Verification: rustc/cargo 1.101.0; `cargo test --workspace` 14 passed;
 clippy `-D warnings` passed; frontend build/lint/test (2) passed.
-Tauri native build blocked in sandbox by missing GUI libraries (BLK-010).
+CI run 51912125785 passed all 4 jobs including tauri-linux and postgres-sync.

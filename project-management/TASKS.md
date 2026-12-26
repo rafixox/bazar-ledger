@@ -157,10 +157,10 @@ For each substantial task, add or link a detail section:
 
 ## Session evidence (2026-12-26)
 
-- Commits pushed to private `rafixox/bazar-ledger`: `c9d9d5f` docs, `aa2882e` scaffold, `5e324e3` domain, `acda020` application/contracts, `a698e28` SQLite/backup/outbox, `eaf785d` Axum/PostgreSQL sync server, `c060995` Tauri commands + dark/light UI, `bdf462f` CI.
+- Commits pushed to `rafixox/bazar-ledger` (created private, made public 2026-12-26 after secret scan): `c9d9d5f` docs, `aa2882e` scaffold, `5e324e3` domain, `acda020` application/contracts, `a698e28` SQLite/backup/outbox, `eaf785d` Axum/PostgreSQL sync server, `c060995` Tauri commands + dark/light UI, `bdf462f` CI.
 - Rust: `rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0`.
 - `cargo test --workspace`: 14 tests passed (7 domain, 5 infrastructure, 2 server), 0 failed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
 - `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
-- Tauri native `cargo check` in this sandbox initially failed: `gdk-3.0`/`webkit2gtk-4.1` system libraries missing; CI installs them. See BLOCKERS BLK-010.
+- CI run 51912125785: rust, frontend, tauri-linux, and postgres-sync (live PostgreSQL) jobs all passed.
 - Remaining known gaps: PRD.md missing (BLK-009), sale/payment edit workflows (TASK-602/604), automatic backup (TASK-802), remote sync events are recorded/conflict-checked locally but not yet materialized into local business tables (BLK-011), PostgreSQL live check only in CI, macOS/Windows installers unverified.

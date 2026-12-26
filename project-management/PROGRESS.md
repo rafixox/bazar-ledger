@@ -8,8 +8,8 @@ Timezone: Asia/Dhaka
 - Current phase: Phase 01-09 first full implementation; Phase 10 release readiness next
 - Current task: TASK-108 (verify desktop build) and TASK-602/604 (edit workflows)
 - Overall status: `IN_PROGRESS`
-- Repository: private `rafixox/bazar-ledger`, branch `main`
-- Latest pushed commit at last update: `bdf462f` (CI); see `git log` for newer docs commits
+- Repository: public `rafixox/bazar-ledger` (made public 2026-12-26 after secret scan), branch `main`
+- CI run 51912125785 passed all jobs: rust, frontend, tauri-linux, postgres-sync
 
 ## Phase summary
 

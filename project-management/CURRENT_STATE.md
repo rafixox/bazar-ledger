@@ -4,7 +4,7 @@ Last updated: 2026-12-26
 
 ## Repository
 
-- Repository: private GitHub `rafixox/bazar-ledger`
+- Repository: public GitHub `rafixox/bazar-ledger` (https://github.com/rafixox/bazar-ledger; created private, made public 2026-12-26 at owner's request after secret scan)
 - Local path: `~/workspace/bazar-ledger`
 - Branch: `main`
 - Application version: 0.1.0
@@ -47,15 +47,15 @@ Last updated: 2026-12-26
 - `cargo test --workspace`: 14 passed, 0 failed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
 - `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
-- Tauri native check in sandbox: blocked by missing gdk-3.0/webkit2gtk-4.1 (BLK-010);
-  covered by CI job. macOS/Windows installers and live PostgreSQL: not verified here.
+- CI run 51912125785: all 4 jobs passed (rust, frontend, tauri-linux, postgres-sync
+  with live PostgreSQL service container). macOS/Windows installers: not verified here.
 
 ## Known gaps
 
 - Sale/payment edit workflows (TASK-602/604) not implemented; void/reversal is.
 - Pulled remote events are inbox-recorded and conflict-checked but not yet
   materialized into local business tables (BLK-011). Single-device MVP is the
-  supported mode until then.
+  supported mode until then. Repository is public: never commit secrets or real data.
 - Automatic backup (TASK-802), item/unit edit UI, PDF reports (deferred).
 
 ## Handoff

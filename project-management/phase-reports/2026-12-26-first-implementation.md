@@ -11,7 +11,7 @@ CI (Rust, frontend, Tauri Linux, PostgreSQL smoke) and release workflow.
 
 ## Evidence
 
-- Commits: c9d9d5f, aa2882e, 5e324e3, acda020, a698e28, eaf785d, c060995, bdf462f (all pushed, private repo).
+- Commits: c9d9d5f, aa2882e, 5e324e3, acda020, a698e28, eaf785d, c060995, bdf462f (all pushed; repo later made public after secret scan).
 - `cargo test --workspace`: 14 passed, 0 failed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
 - `npm run build` / `npm test` (2 passed) / `npm run lint`: passed.
@@ -20,8 +20,8 @@ CI (Rust, frontend, Tauri Linux, PostgreSQL smoke) and release workflow.
 ## Not verified / known gaps
 
 - PRD.md missing (BLK-009) - interim assumptions DEC-006.
-- Tauri native compile in sandbox blocked by missing gdk/webkit libraries (BLK-010); CI covers Linux check.
-- macOS/Windows installers, live PostgreSQL, remote-event materialization (BLK-011).
+- CI run 51912125785: rust, frontend, tauri-linux, postgres-sync all passed.
+- macOS/Windows installers and remote-event materialization (BLK-011) remain unverified.
 - Sale/payment edit workflows, automatic backup.
 
 ## Next
