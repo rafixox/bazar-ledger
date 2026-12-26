@@ -17,64 +17,75 @@ you can carry on editing and back up again.
 
 ## Screenshots
 
-The names and numbers below are made up for the screenshots. No real
-customer data is in this repository.
+Version 0.2.3. The names and numbers below are made up for the
+screenshots. No real customer data is in this repository.
 
-### Counter, light theme
+### Counter
 
-Sale entry on the left, the day's ledger on the right. Drag the divider to
-resize them, or maximize either side.
+Sale entry on the left, the day's live ledger on the right. Farmer and
+wholesaler codes sit beside their names, the ledger filters by item,
+and the divider resizes or maximizes either side.
 
-![Bazar Ledger counter in light theme](docs/screenshots/counter-light.png)
+![Counter and live ledger in light theme](docs/screenshots/counter-light.png)
 
-The menu on the left collapses to a slim icon rail when you want the
-counter and ledger as wide as possible.
+![Counter and live ledger in dark theme](docs/screenshots/counter-dark.png)
 
-![Bazar Ledger counter with collapsed menu](docs/screenshots/counter-collapsed.png)
+![Counter and live ledger in Bangla with dark theme](docs/screenshots/counter-bangla-dark.png)
 
-### Counter, dark theme
+### First run
 
-![Bazar Ledger counter in dark theme](docs/screenshots/counter-dark.png)
+A fresh install says what to do first. An empty dropdown offers
+enrollment instead of a blank box, and an empty ledger says so with a
+button back to the counter.
 
-### Live ledger maximized
+![First run with empty states and setup checklist](docs/screenshots/fresh-empty-light.png)
 
-![Bazar Ledger live ledger maximized](docs/screenshots/ledger-maximized.png)
+### Master data
 
-### Enrolling a farmer
+One list at a time: Farmers, Wholesalers, Items, Units, Price rules.
+Search the list, then add or enroll with the one button. Merging a
+duplicate party lives behind its own warning dialog, out of the daily
+flow.
 
-Farmers and wholesalers enroll separately, with just a name and, if you
-have it, a phone number and village. If the same person is already in the
-book, the app says so before you create a second entry.
+![Master data farmers tab](docs/screenshots/master-light.png)
 
-![Bazar Ledger farmer enrollment](docs/screenshots/enrollment-light.png)
+![Master data farmers tab in dark theme](docs/screenshots/master-dark.png)
 
-### Farmer and wholesaler profiles
+### Payments
 
-Click a name anywhere, in the live ledger, master data, payments, or
-reports, and the profile opens. A farmer profile shows selling history,
-payments paid to the farmer, the full ledger, items sold, and what is
-still payable. A wholesaler profile shows buying history, receipts,
-items bought, price rules, and the outstanding balance. Empty sections
-say so plainly and point to the next step.
+Money paid to a farmer and money received from a wholesaler are
+separate events, labeled in words with the direction. Partial
+payments are normal.
 
-![Bazar Ledger farmer profile](docs/screenshots/farmer-profile.png)
+![Payments and receipts with direction labels](docs/screenshots/payments-light.png)
 
-![Bazar Ledger wholesaler profile](docs/screenshots/wholesaler-profile.png)
+### Farmer profile
 
-### Payments and receipts
+Click a name anywhere and the profile opens: current payable first,
+then overview, selling history, payments, ledger, and items. Empty
+sections say so and point to the next step.
 
-Money paid to a farmer and money received from a wholesaler are recorded
-as separate events, so partial payments are normal.
+![Farmer profile with balance and selling history](docs/screenshots/farmer-profile.png)
 
-![Bazar Ledger payments and receipts](docs/screenshots/payments-light.png)
+### Reports
 
-### Reports, backup and import
+Daily report, party ledger, backup and restore, and diagnostics, one
+tab at a time. Backup is the primary action on its tab; import shows a
+preview and saves a safety copy before replacing anything.
 
-![Bazar Ledger reports, backup and import](docs/screenshots/reports-light.png)
+![Daily report tab](docs/screenshots/reports-light.png)
 
-### Counter in Bangla, dark theme
+![Daily report tab in dark theme](docs/screenshots/reports-dark.png)
 
-![Bazar Ledger counter in Bangla with dark theme](docs/screenshots/counter-bangla-dark.png)
+### Settings and app color
+
+Language, theme, app color, density, keyboard shortcuts, and updates
+live in Settings. Pick any primary color and the rest of the palette
+is generated from it, or keep the default.
+
+![Settings dialog](docs/screenshots/settings-light.png)
+
+![App color dialog in light theme](docs/screenshots/app-color-dialog-light.png)
 
 ## What it does
 
@@ -101,7 +112,7 @@ as separate events, so partial payments are normal.
   if you prefer.
 - Uses its own dropdowns, calendar, and checkboxes throughout, built for
   keyboard use at a busy counter. No system pickers.
-- Pick your own app color in the drawer settings, or keep the default.
+- Pick your own app color in Settings, or keep the default.
   The rest of the palette is generated from your color.
 - Checks for app updates if you allow it, and installs a new version
   from inside the app only when you choose. Never silent. See
@@ -125,10 +136,21 @@ Details are in `docs/BACKUP_FORMAT.md`.
 
 ## Installers and signing
 
-The release workflow builds installers for Linux, macOS (universal), and
-Windows. They are not code-signed yet, so macOS and Windows will warn on
-first install. Signing is wired up and switches on when the owner adds
-the certificates as GitHub secrets. See `docs/CODE_SIGNING.md`.
+Download installers from the GitHub releases page: macOS universal
+(Apple silicon and Intel), Windows, and Linux. They are not
+code-signed yet, so macOS and Windows will warn on first install. On a
+Mac, right-click the app, choose Open, and confirm. Signing is wired
+up and switches on when the owner adds the certificates as GitHub
+secrets. See `docs/CODE_SIGNING.md`.
+
+From version 0.2.1 onward, updates install from inside the app with
+your permission: Settings, Check for updates. Your data and backup
+files are not touched by an update.
+
+For a quick test build of one platform, run the Release workflow
+manually from the Actions tab and tick what you need. macOS is ticked
+by default. Manual builds upload artifacts only and never change a
+release or the updater feed. A version tag builds all platforms.
 
 ## Built with
 
@@ -149,7 +171,7 @@ assumptions written down in `docs/DECISIONS.md` (DEC-006). Nothing has
 been invented to fill the gap. The standalone, no-server direction is
 DEC-007. Day-to-day progress, tasks, and blockers live in
 `project-management/`, and the app itself shows database health, version,
-data-file location, and last backup under Reports.
+data-file location, and last backup under Reports, Diagnostics.
 
 ## Development
 
