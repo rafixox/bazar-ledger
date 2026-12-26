@@ -135,3 +135,23 @@ Timezone: Asia/Dhaka
 - pnpm migration CI green: run 51947494024 for `ed49619`.
 - TASK-419 IN_PROGRESS: in-app updater requested by owner, user
   permission only, never silent.
+
+- TASK-419 updater: official Tauri updater and process plugins,
+  endpoint GitHub Releases latest.json, public key in tauri.conf.json,
+  private key and password only in GitHub Actions secrets
+  TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+  (names verified with gh secret list, values never printed). Drawer
+  App updates section: quiet auto check on start (can turn off),
+  manual check any time, version and notes, Update now, Later, Skip
+  this version, download progress, install, ask before restart.
+  Signature verification is enforced by the plugin and cannot be
+  disabled. Version bumped to 0.2.0 in tauri.conf.json, package.json,
+  and Cargo packages. Docs in docs/UPDATER.md including key custody
+  and the real-machine smoke checklist. OS code signing stays BLK-012.
+- Mac build fix: release workflow manual step used
+  `pnpm tauri build -- --target universal-apple-darwin`, passing the
+  target flag to cargo. Fixed to `pnpm tauri build ${{ matrix.args }}`.
+  Bundle identifier changed from com.bazarledger.app to
+  com.rafixox.bazarledger before first real install, because an
+  identifier ending in .app is not recommended on macOS and changing
+  it later would move the app data folder.
