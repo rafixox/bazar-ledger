@@ -93,8 +93,8 @@ tr.voided, li.voided { opacity: 0.62; text-decoration: line-through; }
 }
 .stats { display: grid; gap: 8px; margin: 0 0 16px; }
 .stats div { display: flex; justify-content: space-between; gap: 12px; }
-.stats dt { color: var(--muted); }
-.stats dd { margin: 0; font-weight: 700; text-align: right; }
+.stats dt { color: var(--muted); flex-shrink: 0; }
+.stats dd { margin: 0; font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .notice {
   margin: 12px 20px 0; padding: 11px 14px; border-radius: 10px;
   background: var(--surface-muted); border: 1px solid var(--border);
