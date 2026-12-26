@@ -9,6 +9,19 @@ use std::str::FromStr;
 #[serde(transparent)]
 pub struct Money(Decimal);
 
+pub const MAX_MONEY: &str = "999999999999.99";
+pub const MAX_QUANTITY: &str = "1000000000";
+
+pub fn normalize_digits(input: &str) -> String {
+    input
+        .chars()
+        .map(|ch| match ch {
+            '\u{09e6}'..='\u{09ef}' => char::from_digit(ch as u32 - 0x09e6, 10).unwrap_or(ch),
+            _ => ch,
+        })
+        .collect()
+}
+
 impl Money {
     pub fn new(value: Decimal) -> Self {
         Self(value.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))
@@ -17,9 +30,13 @@ impl Money {
         Self(Decimal::ZERO)
     }
     pub fn parse(input: &str) -> Result<Self, DomainError> {
-        Decimal::from_str(input.trim())
-            .map(Self::new)
-            .map_err(|_| DomainError::InvalidDecimal(input.to_string()))
+        let normalized = normalize_digits(input.trim());
+        let value = Decimal::from_str(&normalized)
+            .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
+        if value.abs() > Decimal::from_str(MAX_MONEY).unwrap_or(Decimal::MAX) {
+            return Err(DomainError::ValueTooLarge);
+        }
+        Ok(Self::new(value))
     }
     pub fn positive(input: &str) -> Result<Self, DomainError> {
         let value = Self::parse(input)?;
@@ -39,13 +56,13 @@ impl Money {
 impl Add for Money {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
-        Self::new(self.0 + rhs.0)
+        Self::new(self.0.checked_add(rhs.0).unwrap_or(Decimal::MAX))
     }
 }
 impl Sub for Money {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
-        Self::new(self.0 - rhs.0)
+        Self::new(self.0.checked_sub(rhs.0).unwrap_or(Decimal::MIN))
     }
 }
 impl Neg for Money {
@@ -66,6 +83,9 @@ pub struct Quantity(Decimal);
 
 impl Quantity {
     pub fn new(value: Decimal) -> Result<Self, DomainError> {
+        if value > Decimal::from_str(MAX_QUANTITY).unwrap_or(Decimal::MAX) {
+            return Err(DomainError::ValueTooLarge);
+        }
         let rounded = value.round_dp_with_strategy(3, RoundingStrategy::MidpointAwayFromZero);
         if rounded <= Decimal::ZERO {
             return Err(DomainError::NonPositiveQuantity);
@@ -73,7 +93,8 @@ impl Quantity {
         Ok(Self(rounded))
     }
     pub fn parse(input: &str) -> Result<Self, DomainError> {
-        let value = Decimal::from_str(input.trim())
+        let normalized = normalize_digits(input.trim());
+        let value = Decimal::from_str(&normalized)
             .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
         Self::new(value)
     }
@@ -81,7 +102,11 @@ impl Quantity {
         self.0
     }
     pub fn total(self, unit_price: Money) -> Money {
-        Money::new(self.0 * unit_price.decimal())
+        let product = self
+            .0
+            .checked_mul(unit_price.decimal())
+            .unwrap_or(Decimal::MAX);
+        Money::new(product)
     }
 }
 impl fmt::Display for Quantity {

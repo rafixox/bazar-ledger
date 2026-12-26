@@ -30,11 +30,8 @@ impl LedgerService {
 
     pub fn create_party(&self, input: CreateParty) -> Result<PartyView, AppError> {
         let mut party = Party::new(input.kind, &input.name)?;
-        party.phone = input.phone.clone().filter(|value| !value.trim().is_empty());
-        party.address = input
-            .address
-            .clone()
-            .filter(|value| !value.trim().is_empty());
+        party.phone = clean_optional(input.phone.clone());
+        party.address = clean_optional(input.address.clone());
         let check = self.store.check_party_duplicates(
             input.kind,
             &party.name,
@@ -59,13 +56,31 @@ impl LedgerService {
                 "possible duplicate of {names}; review the match or confirm this is a different person"
             )));
         }
+        let distinguisher_differs = check.warnings.iter().all(|candidate| {
+            let phone_differs = match (&party.phone, &candidate.party.phone) {
+                (Some(phone), Some(existing)) => {
+                    bazar_domain::normalize_phone(Some(phone))
+                        != bazar_domain::normalize_phone(Some(existing))
+                }
+                (Some(_), None) => true,
+                _ => false,
+            };
+            let address_differs = match (&party.address, &candidate.party.address) {
+                (Some(address), Some(existing)) => {
+                    bazar_domain::normalize_party_name(address)
+                        != bazar_domain::normalize_party_name(existing)
+                }
+                (Some(_), None) => true,
+                _ => false,
+            };
+            phone_differs || address_differs
+        });
         if input.confirm_distinct
             && check
                 .warnings
                 .iter()
                 .any(|candidate| candidate.match_type == "same_name")
-            && party.phone.is_none()
-            && party.address.is_none()
+            && !distinguisher_differs
         {
             return Err(AppError::Validation(
                 "a different person with the same name needs a phone number or village/address to tell them apart"
@@ -81,7 +96,10 @@ impl LedgerService {
             Some(amount) => {
                 let amount = Money::parse(amount)?;
                 if amount == Money::zero() {
-                    None
+                    return Err(AppError::Validation(
+                        "opening balance must not be zero; leave it blank if there is no opening balance"
+                            .to_string(),
+                    ));
                 } else {
                     let date = input
                         .business_date
@@ -102,6 +120,7 @@ impl LedgerService {
         duplicate_id: Uuid,
         reason: &str,
     ) -> Result<PartyView, AppError> {
+        require_reason(reason)?;
         if primary_id == duplicate_id {
             return Err(AppError::Validation(
                 "a party cannot be merged into itself".to_string(),
@@ -123,6 +142,14 @@ impl LedgerService {
             return Err(bazar_domain::DomainError::EmptyName.into());
         }
         let existing = self.store.get_party(id)?;
+        if existing.merged_into_id.is_some() {
+            return Err(AppError::Conflict(
+                "this party was merged into another party and can no longer be edited or reactivated"
+                    .to_string(),
+            ));
+        }
+        let phone = clean_optional(phone);
+        let address = clean_optional(address);
         let check = self.store.check_party_duplicates(
             existing.kind,
             name.trim(),
@@ -206,6 +233,44 @@ impl LedgerService {
 
     pub fn set_price_rule(&self, input: SetPriceRule) -> Result<PriceRuleView, AppError> {
         let price = Money::positive(&input.price)?;
+        let item = self
+            .store
+            .list_items("")?
+            .into_iter()
+            .find(|item| item.id == input.item_id)
+            .ok_or_else(|| AppError::NotFound(format!("item {}", input.item_id)))?;
+        if !item.active {
+            return Err(AppError::Validation(format!(
+                "item {} is inactive",
+                item.name
+            )));
+        }
+        let unit = self
+            .store
+            .list_units()?
+            .into_iter()
+            .find(|unit| unit.id == input.unit_id)
+            .ok_or_else(|| AppError::NotFound(format!("unit {}", input.unit_id)))?;
+        if !unit.active {
+            return Err(AppError::Validation(format!(
+                "unit {} is inactive",
+                unit.name
+            )));
+        }
+        if let Some(wholesaler_id) = input.wholesaler_id {
+            let wholesaler = self.store.get_party(wholesaler_id)?;
+            if wholesaler.kind != PartyKind::Wholesaler {
+                return Err(AppError::Validation(
+                    "price rule party must be a wholesaler".to_string(),
+                ));
+            }
+            if !wholesaler.active || wholesaler.merged_into_id.is_some() {
+                return Err(AppError::Validation(format!(
+                    "wholesaler {} is inactive",
+                    wholesaler.name
+                )));
+            }
+        }
         self.store
             .set_price_rule(input.item_id, input.unit_id, input.wholesaler_id, price)
     }
@@ -214,29 +279,37 @@ impl LedgerService {
         self.store.list_price_rules()
     }
 
+    pub fn delete_price_rule(&self, id: Uuid) -> Result<(), AppError> {
+        self.store.delete_price_rule(id)
+    }
+
     pub fn suggested_price(
         &self,
         item_id: Uuid,
         unit_id: Uuid,
         wholesaler_id: Uuid,
     ) -> Result<Option<PriceRuleView>, AppError> {
-        let rules = self.store.price_rules()?;
-        Ok(
-            resolve_price(&rules, item_id, unit_id, wholesaler_id, None).map(|resolved| {
-                PriceRuleView {
-                    id: Uuid::nil(),
-                    item_id,
-                    unit_id,
-                    wholesaler_id: Some(wholesaler_id),
-                    price: resolved.price,
-                }
-            }),
-        )
+        let rules = self.store.list_price_rules()?;
+        Ok(rules
+            .iter()
+            .find(|rule| {
+                rule.item_id == item_id
+                    && rule.unit_id == unit_id
+                    && rule.wholesaler_id == Some(wholesaler_id)
+            })
+            .or_else(|| {
+                rules.iter().find(|rule| {
+                    rule.item_id == item_id
+                        && rule.unit_id == unit_id
+                        && rule.wholesaler_id.is_none()
+                })
+            })
+            .cloned())
     }
 
     pub fn record_sale(&self, input: RecordSale) -> Result<SaleView, AppError> {
         let business_date = input.business_date.clone();
-        let note = input.note.clone();
+        let note = clean_optional(input.note.clone());
         let sale = self.build_sale(&input)?;
         self.store.post_sale(sale, &business_date, note)
     }
@@ -247,8 +320,9 @@ impl LedgerService {
         input: RecordSale,
         reason: &str,
     ) -> Result<SaleView, AppError> {
+        require_reason(reason)?;
         let business_date = input.business_date.clone();
-        let note = input.note.clone();
+        let note = clean_optional(input.note.clone());
         let mut sale = self.build_sale(&input)?;
         sale.id = id;
         self.store
@@ -263,6 +337,38 @@ impl LedgerService {
             return Err(AppError::Validation(
                 "sale requires a farmer and a wholesaler".to_string(),
             ));
+        }
+        for party in [&farmer, &wholesaler] {
+            if !party.active || party.merged_into_id.is_some() {
+                return Err(AppError::Validation(format!(
+                    "{} is inactive and cannot be used in a new sale",
+                    party.name
+                )));
+            }
+        }
+        let items = self.store.list_items("")?;
+        let units = self.store.list_units()?;
+        for line in &input.lines {
+            let item = items
+                .iter()
+                .find(|item| item.id == line.item_id)
+                .ok_or_else(|| AppError::NotFound(format!("item {}", line.item_id)))?;
+            if !item.active {
+                return Err(AppError::Validation(format!(
+                    "item {} is inactive",
+                    item.name
+                )));
+            }
+            let unit = units
+                .iter()
+                .find(|unit| unit.id == line.unit_id)
+                .ok_or_else(|| AppError::NotFound(format!("unit {}", line.unit_id)))?;
+            if !unit.active {
+                return Err(AppError::Validation(format!(
+                    "unit {} is inactive",
+                    unit.name
+                )));
+            }
         }
         let rules = self.store.price_rules()?;
         let mut lines = Vec::with_capacity(input.lines.len());
@@ -297,11 +403,15 @@ impl LedgerService {
         search: &str,
         limit: i64,
     ) -> Result<Vec<SaleView>, AppError> {
+        if let Some(date) = business_date {
+            validate_date(date)?;
+        }
         self.store
-            .list_sales(business_date, search.trim(), limit.clamp(1, 500))
+            .list_sales(business_date, search.trim(), limit.clamp(1, 100_000))
     }
 
     pub fn void_sale(&self, id: Uuid, reason: &str) -> Result<SaleView, AppError> {
+        require_reason(reason)?;
         self.store.void_sale(id, reason.trim())
     }
 
@@ -311,6 +421,12 @@ impl LedgerService {
         if party.kind != input.party_kind {
             return Err(AppError::Validation("party kind mismatch".to_string()));
         }
+        if party.merged_into_id.is_some() {
+            return Err(AppError::Validation(format!(
+                "{} was merged into another party; record the payment on the surviving party",
+                party.name
+            )));
+        }
         let mut payment = Payment::new(
             input.party_kind,
             input.party_id,
@@ -318,7 +434,7 @@ impl LedgerService {
             Money::positive(&input.amount)?,
             &input.method,
         )?;
-        payment.reference = input.reference;
+        payment.reference = clean_optional(input.reference);
         self.store.post_payment(payment, &input.business_date)
     }
 
@@ -327,10 +443,15 @@ impl LedgerService {
         business_date: Option<&str>,
         limit: i64,
     ) -> Result<Vec<PaymentView>, AppError> {
-        self.store.list_payments(business_date, limit.clamp(1, 500))
+        if let Some(date) = business_date {
+            validate_date(date)?;
+        }
+        self.store
+            .list_payments(business_date, limit.clamp(1, 100_000))
     }
 
     pub fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError> {
+        require_reason(reason)?;
         self.store.void_payment(id, reason.trim())
     }
 
@@ -343,12 +464,13 @@ impl LedgerService {
         business_date: &str,
         reason: &str,
     ) -> Result<PaymentView, AppError> {
+        require_reason(reason)?;
         validate_date(business_date)?;
         self.store.edit_payment(
             id,
             Money::positive(amount)?,
             method.trim(),
-            reference,
+            clean_optional(reference),
             business_date,
             reason.trim(),
         )
@@ -363,7 +485,18 @@ impl LedgerService {
     ) -> Result<LedgerEntryView, AppError> {
         validate_date(business_date)?;
         let party = self.store.get_party(party_id)?;
+        if party.merged_into_id.is_some() {
+            return Err(AppError::Validation(format!(
+                "{} was merged into another party; use the surviving party",
+                party.name
+            )));
+        }
         let amount = Money::parse(amount)?;
+        if amount == Money::zero() {
+            return Err(AppError::Validation(
+                "opening balance must not be zero".to_string(),
+            ));
+        }
         self.store.opening_balance(
             party.kind,
             party_id,
@@ -392,12 +525,15 @@ impl LedgerService {
         if let Some(to) = to {
             validate_date(to)?;
         }
+        if let (Some(from), Some(to)) = (from, to) {
+            validate_range(from, to)?;
+        }
         self.store.party_profile(
             party_id,
             from,
             to,
             search.trim(),
-            limit.clamp(1, 200),
+            limit.clamp(1, 10_000),
             offset.max(0),
         )
     }
@@ -410,6 +546,7 @@ impl LedgerService {
     pub fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError> {
         validate_date(from)?;
         validate_date(to)?;
+        validate_range(from, to)?;
         self.store.item_activity(from, to)
     }
 
@@ -420,24 +557,42 @@ impl LedgerService {
     pub fn export_sales_csv(&self, from: &str, to: &str) -> Result<String, AppError> {
         validate_date(from)?;
         validate_date(to)?;
+        validate_range(from, to)?;
         self.store.export_sales_csv(from, to)
     }
 }
 
 fn validate_date(value: &str) -> Result<(), AppError> {
-    let parts: Vec<&str> = value.split('-').collect();
-    let valid = parts.len() == 3
-        && parts[0].len() == 4
-        && parts[1].len() == 2
-        && parts[2].len() == 2
-        && parts
-            .iter()
-            .all(|part| part.chars().all(|ch| ch.is_ascii_digit()));
-    if valid {
-        Ok(())
-    } else {
-        Err(AppError::Validation(format!(
+    let parsed = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map_err(|_| AppError::Validation(format!("invalid business date: {value}")))?;
+    if parsed.format("%Y-%m-%d").to_string() != value {
+        return Err(AppError::Validation(format!(
             "invalid business date: {value}"
-        )))
+        )));
     }
+    Ok(())
+}
+
+fn validate_range(from: &str, to: &str) -> Result<(), AppError> {
+    if from > to {
+        return Err(AppError::Validation(
+            "from date must not be after to date".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn require_reason(reason: &str) -> Result<(), AppError> {
+    if reason.trim().is_empty() {
+        return Err(AppError::Validation(
+            "a reason is required so the audit history stays clear".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn clean_optional(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }

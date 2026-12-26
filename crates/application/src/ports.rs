@@ -59,6 +59,7 @@ pub trait Store: Send + Sync {
         price: Money,
     ) -> Result<PriceRuleView, AppError>;
     fn list_price_rules(&self) -> Result<Vec<PriceRuleView>, AppError>;
+    fn delete_price_rule(&self, id: Uuid) -> Result<(), AppError>;
     fn price_rules(&self) -> Result<Vec<PriceRule>, AppError>;
     fn item_name(&self, id: Uuid) -> Result<String, AppError>;
     fn unit_name(&self, id: Uuid) -> Result<String, AppError>;

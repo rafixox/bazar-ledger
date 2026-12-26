@@ -513,21 +513,21 @@ fn party_profile_totals_exclude_voided_and_empty_sections_stay_empty() {
         .party_profile(farmer, None, None, "", 20, 0)
         .expect("farmer profile");
     assert_eq!(profile.party.code, "F-0001");
-    assert_eq!(profile.totals.sales_total.to_string(), "3900.00");
+    assert_eq!(profile.totals.sales_total.to_string(), "4000.00");
     assert_eq!(profile.totals.payments_total.to_string(), "3000.00");
     assert_eq!(profile.totals.opening_total.to_string(), "500.00");
-    assert_eq!(profile.totals.current_balance.to_string(), "1400.00");
+    assert_eq!(profile.totals.current_balance.to_string(), "1500.00");
     assert_eq!(profile.totals.sale_count, 1);
     assert_eq!(profile.totals.payment_count, 1);
     assert_eq!(profile.sales.len(), 2);
     assert_eq!(profile.item_summary.len(), 1);
     assert_eq!(profile.item_summary[0].quantity, "10");
-    assert_eq!(profile.item_summary[0].total.to_string(), "3900.00");
+    assert_eq!(profile.item_summary[0].total.to_string(), "4000.00");
 
     let wholesaler_profile = service
         .party_profile(wholesaler, None, None, "", 20, 0)
         .expect("wholesaler profile");
-    assert_eq!(wholesaler_profile.totals.sales_total.to_string(), "3900.00");
+    assert_eq!(wholesaler_profile.totals.sales_total.to_string(), "4000.00");
     assert_eq!(wholesaler_profile.price_rules.len(), 1);
     assert!(wholesaler_profile.price_rules[0].wholesaler_specific);
     assert_eq!(
@@ -539,6 +539,6 @@ fn party_profile_totals_exclude_voided_and_empty_sections_stay_empty() {
         .party_profile(farmer, Some("2026-12-27"), Some("2026-12-31"), "", 20, 0)
         .expect("ranged profile");
     assert_eq!(ranged.totals.sales_total.to_string(), "0.00");
-    assert_eq!(ranged.totals.current_balance.to_string(), "1400.00");
+    assert_eq!(ranged.totals.current_balance.to_string(), "1500.00");
     assert!(ranged.sales.is_empty());
 }

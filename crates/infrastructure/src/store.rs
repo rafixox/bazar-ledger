@@ -42,6 +42,15 @@ pub(crate) fn parse_uuid(value: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(value).map_err(storage)
 }
 
+pub(crate) fn like_pattern(search: &str) -> String {
+    let escaped = search
+        .to_lowercase()
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    format!("%{escaped}%")
+}
+
 impl SqliteStore {
     pub fn open(path: &Path) -> Result<Self, AppError> {
         if let Some(parent) = path.parent() {
@@ -369,7 +378,7 @@ impl SqliteStore {
     fn party_view(conn: &Connection, id: Uuid) -> Result<PartyView, AppError> {
         let row = conn
             .query_row(
-                "SELECT kind,name,phone,address,active,revision,COALESCE(code,'') FROM parties WHERE id=?1",
+                "SELECT kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id FROM parties WHERE id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -380,6 +389,7 @@ impl SqliteStore {
                         row.get::<_, i64>(4)?,
                         row.get::<_, i64>(5)?,
                         row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(7)?,
                     ))
                 },
             )
@@ -395,6 +405,7 @@ impl SqliteStore {
             phone: row.2,
             address: row.3,
             active: row.4 != 0,
+            merged_into_id: row.7.as_deref().map(parse_uuid).transpose()?,
             balance: Self::party_balance(conn, id)?,
             revision: row.5,
         })
@@ -455,7 +466,7 @@ impl SqliteStore {
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
         let row = conn
             .query_row(
-                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -468,6 +479,7 @@ impl SqliteStore {
                         row.get::<_, String>(6)?,
                         row.get::<_, String>(7)?,
                         row.get::<_, i64>(8)?,
+                        row.get::<_, Option<String>>(9)?,
                     ))
                 },
             )
@@ -520,6 +532,7 @@ impl SqliteStore {
                 RecordStatus::Posted
             },
             revision: row.8,
+            note: row.9,
             lines,
         })
     }
@@ -527,7 +540,7 @@ impl SqliteStore {
     fn payment_view(conn: &Connection, id: Uuid) -> Result<PaymentView, AppError> {
         let row = conn
             .query_row(
-                "SELECT p.party_kind,p.party_id,pt.name,p.direction,p.amount,p.method,p.business_date,p.created_at,p.status,p.revision FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
+                "SELECT p.party_kind,p.party_id,pt.name,p.direction,p.amount,p.method,p.reference,p.business_date,p.created_at,p.status,p.revision FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -537,10 +550,11 @@ impl SqliteStore {
                         row.get::<_, String>(3)?,
                         row.get::<_, String>(4)?,
                         row.get::<_, String>(5)?,
-                        row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(6)?,
                         row.get::<_, String>(7)?,
                         row.get::<_, String>(8)?,
-                        row.get::<_, i64>(9)?,
+                        row.get::<_, String>(9)?,
+                        row.get::<_, i64>(10)?,
                     ))
                 },
             )
@@ -560,14 +574,15 @@ impl SqliteStore {
             },
             amount: parse_money(&row.4)?,
             method: row.5,
-            business_date: row.6,
-            created_at: row.7,
-            status: if row.8 == "voided" {
+            reference: row.6,
+            business_date: row.7,
+            created_at: row.8,
+            status: if row.9 == "voided" {
                 RecordStatus::Voided
             } else {
                 RecordStatus::Posted
             },
-            revision: row.9,
+            revision: row.10,
         })
     }
 
@@ -691,10 +706,11 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let normalized_name = normalize_party_name(name);
             let normalized_phone = normalize_phone(phone);
-            let _ = address;
+            let normalized_address =
+                normalize_party_name(address.unwrap_or_default());
             let mut stmt = conn
                 .prepare(
-                    "SELECT id,kind,name,phone,address,normalized_name,normalized_phone FROM parties WHERE market_id=?1",
+                    "SELECT id,kind,name,phone,address,normalized_name,normalized_phone,merged_into_id FROM parties WHERE market_id=?1",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -707,6 +723,7 @@ impl Store for SqliteStore {
                         row.get::<_, Option<String>>(4)?,
                         row.get::<_, String>(5)?,
                         row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(7)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -717,8 +734,16 @@ impl Store for SqliteStore {
             drop(stmt);
             let mut exact = Vec::new();
             let mut warnings = Vec::new();
-            for (id, row_kind, row_name, _row_phone, _row_address, row_norm_name, row_norm_phone) in
-                candidates
+            for (
+                id,
+                row_kind,
+                row_name,
+                _row_phone,
+                row_address,
+                row_norm_name,
+                row_norm_phone,
+                merged_into_id,
+            ) in candidates
             {
                 let id = parse_uuid(&id)?;
                 if Some(id) == exclude_id {
@@ -728,8 +753,14 @@ impl Store for SqliteStore {
                 let same_name = !normalized_name.is_empty() && row_norm_name == normalized_name;
                 let same_phone =
                     !normalized_phone.is_empty() && row_norm_phone == normalized_phone;
+                let same_address = !normalized_address.is_empty()
+                    && row_address
+                        .as_deref()
+                        .is_some_and(|value| normalize_party_name(value) == normalized_address);
                 let match_type = if same_kind && same_name && same_phone {
                     Some("exact")
+                } else if same_kind && same_name && same_address {
+                    Some("same_name_address")
                 } else if same_kind && same_name {
                     Some("same_name")
                 } else if same_kind && same_phone {
@@ -745,12 +776,16 @@ impl Store for SqliteStore {
                     let last_activity: Option<String> = conn
                         .query_row(
                             "SELECT MAX(business_date) FROM ledger_entries WHERE party_id=?1",
-                            params![id.to_string()],
+                            params![merged_into_id.clone().unwrap_or_else(|| id.to_string())],
                             |row| row.get(0),
                         )
                         .map_err(storage)?;
+                    let display_id = match &merged_into_id {
+                        Some(primary) => parse_uuid(primary)?,
+                        None => id,
+                    };
                     let candidate = DuplicateCandidate {
-                        party: Self::party_view(conn, id)?,
+                        party: Self::party_view(conn, display_id)?,
                         match_type: match_type.to_string(),
                         last_activity,
                     };
@@ -778,6 +813,17 @@ impl Store for SqliteStore {
                 return Err(AppError::Validation(
                     "only parties of the same kind can be merged".to_string(),
                 ));
+            }
+            if primary.merged_into_id.is_some() || duplicate.merged_into_id.is_some() {
+                return Err(AppError::Conflict(
+                    "a party that was already merged cannot be merged again".to_string(),
+                ));
+            }
+            if !primary.active {
+                return Err(AppError::Validation(format!(
+                    "{} is inactive; reactivate the surviving party before merging",
+                    primary.name
+                )));
             }
             let balance_before = primary.balance + duplicate.balance;
             let tx = conn.transaction().map_err(storage)?;
@@ -818,7 +864,7 @@ impl Store for SqliteStore {
             )
             .map_err(storage)?;
             tx.execute(
-                "UPDATE parties SET active=1,revision=revision+1,updated_at=?1 WHERE id=?2",
+                "UPDATE parties SET revision=revision+1,updated_at=?1 WHERE id=?2",
                 params![now(), primary_s],
             )
             .map_err(storage)?;
@@ -847,15 +893,24 @@ impl Store for SqliteStore {
                 Some(reason),
                 self.device_id(),
             )?;
-            tx.commit().map_err(storage)?;
-            let merged = Self::party_view(conn, primary_id)?;
-            if merged.balance != balance_before {
+            let mut stmt = tx
+                .prepare("SELECT amount FROM ledger_entries WHERE party_id=?1")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![primary_s], |row| row.get::<_, String>(0))
+                .map_err(storage)?;
+            let mut combined = Money::zero();
+            for row in rows {
+                combined = combined + parse_money(&row.map_err(storage)?)?;
+            }
+            drop(stmt);
+            if combined != balance_before {
                 return Err(AppError::Storage(format!(
-                    "merge balance mismatch: expected {balance_before}, got {}",
-                    merged.balance
+                    "merge balance mismatch: expected {balance_before}, got {combined}"
                 )));
             }
-            Ok(merged)
+            tx.commit().map_err(storage)?;
+            Self::party_view(conn, primary_id)
         })
     }
 
@@ -871,11 +926,24 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             let changed = tx
                 .execute(
-                    "UPDATE parties SET name=?1,normalized_name=?2,phone=?3,normalized_phone=?4,address=?5,active=?6,revision=revision+1,updated_at=?7 WHERE id=?8",
+                    "UPDATE parties SET name=?1,normalized_name=?2,phone=?3,normalized_phone=?4,address=?5,active=?6,revision=revision+1,updated_at=?7 WHERE id=?8 AND merged_into_id IS NULL",
                     params![name, normalize_party_name(name), phone, normalize_phone(phone.as_deref()), address, i64::from(active), now(), id.to_string()],
                 )
                 .map_err(storage)?;
             if changed == 0 {
+                let exists: i64 = tx
+                    .query_row(
+                        "SELECT COUNT(*) FROM parties WHERE id=?1",
+                        params![id.to_string()],
+                        |row| row.get(0),
+                    )
+                    .map_err(storage)?;
+                if exists > 0 {
+                    return Err(AppError::Conflict(
+                        "this party was merged into another party and can no longer be edited or reactivated"
+                            .to_string(),
+                    ));
+                }
                 return Err(AppError::NotFound(format!("party {id}")));
             }
             let (kind, revision): (String, i64) = tx
@@ -894,19 +962,63 @@ impl Store for SqliteStore {
         search: &str,
     ) -> Result<Vec<PartyView>, AppError> {
         self.with_conn(|conn| {
-            let pattern = format!("%{}%", search.to_lowercase());
+            let pattern = like_pattern(search);
+            let mut balances: std::collections::HashMap<Uuid, Money> =
+                std::collections::HashMap::new();
+            {
+                let mut stmt = conn
+                    .prepare("SELECT party_id,amount FROM ledger_entries")
+                    .map_err(storage)?;
+                let rows = stmt
+                    .query_map([], |row| {
+                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                    })
+                    .map_err(storage)?;
+                for row in rows {
+                    let row = row.map_err(storage)?;
+                    let party_id = parse_uuid(&row.0)?;
+                    let entry = balances.entry(party_id).or_insert(Money::zero());
+                    *entry = *entry + parse_money(&row.1)?;
+                }
+            }
             let mut stmt = conn
-                .prepare("SELECT id FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 OR lower(COALESCE(code,'')) LIKE ?2 OR COALESCE(phone,'') LIKE ?2) ORDER BY active DESC, name")
+                .prepare("SELECT id,kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name")
                 .map_err(storage)?;
             let rows = stmt
-                .query_map(params![kind.map(|k| k.as_str()), pattern], |row| row.get::<_, String>(0))
+                .query_map(params![kind.map(|k| k.as_str()), pattern], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, i64>(5)?,
+                        row.get::<_, i64>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, Option<String>>(8)?,
+                    ))
+                })
                 .map_err(storage)?;
-            let mut ids = Vec::new();
+            let mut parties = Vec::new();
             for row in rows {
-                ids.push(parse_uuid(&row.map_err(storage)?)?);
+                let row = row.map_err(storage)?;
+                let id = parse_uuid(&row.0)?;
+                parties.push(PartyView {
+                    id,
+                    code: row.7,
+                    kind: PartyKind::parse(&row.1).ok_or_else(|| {
+                        AppError::Storage("invalid party kind".to_string())
+                    })?,
+                    name: row.2,
+                    phone: row.3,
+                    address: row.4,
+                    active: row.5 != 0,
+                    merged_into_id: row.8.as_deref().map(parse_uuid).transpose()?,
+                    balance: balances.get(&id).copied().unwrap_or(Money::zero()),
+                    revision: row.6,
+                });
             }
-            drop(stmt);
-            ids.into_iter().map(|id| Self::party_view(conn, id)).collect()
+            Ok(parties)
         })
     }
 
@@ -916,6 +1028,18 @@ impl Store for SqliteStore {
 
     fn create_item(&self, name: &str) -> Result<ItemView, AppError> {
         self.with_conn(|conn| {
+            let duplicate: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM items WHERE lower(name)=lower(?1)",
+                    params![name],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if duplicate > 0 {
+                return Err(AppError::Conflict(format!(
+                    "item {name} already exists; use the existing item so price rules and history stay together"
+                )));
+            }
             let id = Uuid::new_v4();
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
@@ -937,6 +1061,18 @@ impl Store for SqliteStore {
 
     fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError> {
         self.with_conn(|conn| {
+            let duplicate: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM items WHERE lower(name)=lower(?1) AND id<>?2",
+                    params![name, id.to_string()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if duplicate > 0 {
+                return Err(AppError::Conflict(format!(
+                    "item {name} already exists"
+                )));
+            }
             let tx = conn.transaction().map_err(storage)?;
             let changed = tx
                 .execute(
@@ -959,9 +1095,9 @@ impl Store for SqliteStore {
 
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError> {
         self.with_conn(|conn| {
-            let pattern = format!("%{}%", search.to_lowercase());
+            let pattern = like_pattern(search);
             let mut stmt = conn
-                .prepare("SELECT id,name,active,revision FROM items WHERE lower(name) LIKE ?1 ORDER BY active DESC,name")
+                .prepare("SELECT id,name,active,revision FROM items WHERE lower(name) LIKE ?1 ESCAPE '\\' ORDER BY active DESC,name")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![pattern], |row| {
@@ -979,6 +1115,18 @@ impl Store for SqliteStore {
 
     fn create_unit(&self, name: &str, symbol: &str) -> Result<UnitView, AppError> {
         self.with_conn(|conn| {
+            let duplicate: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM units WHERE lower(name)=lower(?1) OR lower(symbol)=lower(?2)",
+                    params![name, symbol],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if duplicate > 0 {
+                return Err(AppError::Conflict(format!(
+                    "unit {name} already exists; use the existing unit"
+                )));
+            }
             let id = Uuid::new_v4();
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
@@ -1001,6 +1149,18 @@ impl Store for SqliteStore {
         active: bool,
     ) -> Result<UnitView, AppError> {
         self.with_conn(|conn| {
+            let duplicate: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM units WHERE (lower(name)=lower(?1) OR lower(symbol)=lower(?2)) AND id<>?3",
+                    params![name, symbol, id.to_string()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if duplicate > 0 {
+                return Err(AppError::Conflict(format!(
+                    "unit {name} already exists"
+                )));
+            }
             let tx = conn.transaction().map_err(storage)?;
             let changed = tx
                 .execute(
@@ -1117,6 +1277,32 @@ impl Store for SqliteStore {
             .collect())
     }
 
+    fn delete_price_rule(&self, id: Uuid) -> Result<(), AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx
+                .execute(
+                    "DELETE FROM price_rules WHERE id=?1",
+                    params![id.to_string()],
+                )
+                .map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("price rule {id}")));
+            }
+            Self::audit(
+                &tx,
+                "price_rule",
+                id,
+                "deleted",
+                &serde_json::json!({"id": id}),
+                None,
+                self.device_id(),
+            )?;
+            tx.commit().map_err(storage)?;
+            Ok(())
+        })
+    }
+
     fn price_rules(&self) -> Result<Vec<PriceRule>, AppError> {
         self.with_conn(|conn| {
             let mut stmt = conn
@@ -1217,10 +1403,10 @@ impl Store for SqliteStore {
         limit: i64,
     ) -> Result<Vec<SaleView>, AppError> {
         self.with_conn(|conn| {
-            let pattern = format!("%{}%", search.to_lowercase());
+            let pattern = like_pattern(search);
             let mut stmt = conn
                 .prepare(
-                    "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 OR lower(pw.name) LIKE ?2 OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2)) ORDER BY t.created_at DESC LIMIT ?3",
+                    "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 ESCAPE '\\' OR lower(pw.name) LIKE ?2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2 ESCAPE '\\')) ORDER BY t.created_at DESC LIMIT ?3",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -1284,7 +1470,12 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "sale", sale.id)? {
                 let reversal = reverse_entry(&entry, "sale_edit", sale.id);
-                Self::insert_ledger(&tx, self.market_id(), &reversal, business_date)?;
+                Self::insert_ledger(
+                    &tx,
+                    self.market_id(),
+                    &reversal,
+                    &before.business_date,
+                )?;
             }
             tx.execute(
                 "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
@@ -1412,7 +1603,12 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "payment", id)? {
                 let reversal = reverse_entry(&entry, "payment_edit", id);
-                Self::insert_ledger(&tx, self.market_id(), &reversal, business_date)?;
+                Self::insert_ledger(
+                    &tx,
+                    self.market_id(),
+                    &reversal,
+                    &before.business_date,
+                )?;
             }
             tx.execute(
                 "UPDATE payments SET amount=?1,method=?2,reference=?3,business_date=?4,revision=?5,updated_at=?6 WHERE id=?7",
@@ -1549,7 +1745,7 @@ impl Store for SqliteStore {
                     |row| row.get(0),
                 )
                 .map_err(storage)?;
-            let pattern = format!("%{}%", search.to_lowercase());
+            let pattern = like_pattern(search);
             let sum_rows = |sql: &str| -> Result<(Money, i64), AppError> {
                 let mut stmt = conn.prepare(sql).map_err(storage)?;
                 let rows = stmt
@@ -1602,7 +1798,7 @@ impl Store for SqliteStore {
                 Ok(ids)
             };
             let mut sale_ids = fetch_ids(&format!(
-                "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 OR lower(pw.name) LIKE ?4 OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4)) ORDER BY t.created_at DESC LIMIT ?5 OFFSET ?6"
+                "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 ESCAPE '\\' OR lower(pw.name) LIKE ?4 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4 ESCAPE '\\')) ORDER BY t.created_at DESC LIMIT ?5 OFFSET ?6"
             ))?;
             let has_more_sales = sale_ids.len() as i64 > limit;
             sale_ids.truncate(limit as usize);
@@ -1612,7 +1808,7 @@ impl Store for SqliteStore {
                 .collect::<Result<Vec<_>, _>>()?;
 
             let mut payment_ids = fetch_ids(
-                "SELECT id FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 OR lower(direction) LIKE ?4) ORDER BY created_at DESC LIMIT ?5 OFFSET ?6",
+                "SELECT id FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 ESCAPE '\\' OR lower(direction) LIKE ?4 ESCAPE '\\' OR lower(COALESCE(reference,'')) LIKE ?4 ESCAPE '\\') ORDER BY created_at DESC LIMIT ?5 OFFSET ?6",
             )?;
             let has_more_payments = payment_ids.len() as i64 > limit;
             payment_ids.truncate(limit as usize);
@@ -1682,7 +1878,7 @@ impl Store for SqliteStore {
 
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
+                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
                 ))
                 .map_err(storage)?;
             let rows = stmt
@@ -1692,30 +1888,35 @@ impl Store for SqliteStore {
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
                         row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
                     ))
                 })
                 .map_err(storage)?;
-            let mut grouped: std::collections::BTreeMap<(String, String), (Decimal, Money, i64)> =
-                std::collections::BTreeMap::new();
+            let mut grouped: std::collections::BTreeMap<
+                (String, String),
+                (Decimal, Money, std::collections::HashSet<String>),
+            > = std::collections::BTreeMap::new();
             for row in rows {
                 let row = row.map_err(storage)?;
                 let quantity = Decimal::from_str(&row.2).map_err(storage)?;
-                let entry = grouped
-                    .entry((row.0, row.1))
-                    .or_insert((Decimal::ZERO, Money::zero(), 0));
+                let entry = grouped.entry((row.0, row.1)).or_insert((
+                    Decimal::ZERO,
+                    Money::zero(),
+                    std::collections::HashSet::new(),
+                ));
                 entry.0 += quantity;
                 entry.1 = entry.1 + parse_money(&row.3)?;
-                entry.2 += 1;
+                entry.2.insert(row.4);
             }
             drop(stmt);
             let item_summary = grouped
                 .into_iter()
-                .map(|((item_name, unit_name), (quantity, total, sale_count))| ItemActivity {
+                .map(|((item_name, unit_name), (quantity, total, sale_ids))| ItemActivity {
                     item_name,
                     unit_name,
                     quantity: quantity.normalize().to_string(),
                     total,
-                    sale_count,
+                    sale_count: sale_ids.len() as i64,
                 })
                 .collect();
 
@@ -1824,7 +2025,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2",
+                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -1834,27 +2035,34 @@ impl Store for SqliteStore {
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
                         row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
                     ))
                 })
                 .map_err(storage)?;
-            let mut grouped: std::collections::BTreeMap<(String, String), (Decimal, Money, i64)> =
-                std::collections::BTreeMap::new();
+            let mut grouped: std::collections::BTreeMap<
+                (String, String),
+                (Decimal, Money, std::collections::HashSet<String>),
+            > = std::collections::BTreeMap::new();
             for row in rows {
                 let row = row.map_err(storage)?;
                 let quantity = Decimal::from_str(&row.2).map_err(storage)?;
-                let entry = grouped.entry((row.0, row.1)).or_insert((Decimal::ZERO, Money::zero(), 0));
+                let entry = grouped.entry((row.0, row.1)).or_insert((
+                    Decimal::ZERO,
+                    Money::zero(),
+                    std::collections::HashSet::new(),
+                ));
                 entry.0 += quantity;
                 entry.1 = entry.1 + parse_money(&row.3)?;
-                entry.2 += 1;
+                entry.2.insert(row.4);
             }
             Ok(grouped
                 .into_iter()
-                .map(|((item_name, unit_name), (quantity, total, sale_count))| ItemActivity {
+                .map(|((item_name, unit_name), (quantity, total, sale_ids))| ItemActivity {
                     item_name,
                     unit_name,
                     quantity: quantity.normalize().to_string(),
                     total,
-                    sale_count,
+                    sale_count: sale_ids.len() as i64,
                 })
                 .collect())
         })
@@ -1863,7 +2071,7 @@ impl Store for SqliteStore {
     fn diagnostics(&self) -> Result<Diagnostics, AppError> {
         self.with_conn(|conn| {
             let integrity: String = conn
-                .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+                .query_row("PRAGMA quick_check", [], |row| row.get(0))
                 .map_err(storage)?;
             let schema_version: i64 = conn
                 .query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -1893,7 +2101,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.created_at",
+                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.created_at",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -1910,16 +2118,27 @@ impl Store for SqliteStore {
                         row.get::<_, String>(8)?,
                         row.get::<_, String>(9)?,
                         row.get::<_, String>(10)?,
+                        row.get::<_, String>(11)?,
                     ))
                 })
                 .map_err(storage)?;
-            let escape = |value: &str| format!("\"{}\"", value.replace('"', "\"\""));
+            let escape = |value: &str| {
+                let guarded = if value
+                    .trim_start()
+                    .starts_with(['=', '+', '-', '@', '\t', '\r'])
+                {
+                    format!("'{value}")
+                } else {
+                    value.to_string()
+                };
+                format!("\"{}\"", guarded.replace('"', "\"\""))
+            };
             let mut csv = String::from(
-                "business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status\n",
+                "\u{feff}business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status,note\n",
             );
             for row in rows {
                 let row = row.map_err(storage)?;
-                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10];
+                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11];
                 csv.push_str(&fields.iter().map(|field| escape(field)).collect::<Vec<_>>().join(","));
                 csv.push('\n');
             }

@@ -11,6 +11,7 @@ pub struct PartyView {
     pub phone: Option<String>,
     pub address: Option<String>,
     pub active: bool,
+    pub merged_into_id: Option<Uuid>,
     pub balance: Money,
     pub revision: i64,
 }
@@ -117,6 +118,7 @@ pub struct SaleView {
     pub total: Money,
     pub status: RecordStatus,
     pub revision: i64,
+    pub note: Option<String>,
     pub lines: Vec<SaleLineView>,
 }
 
@@ -140,6 +142,7 @@ pub struct PaymentView {
     pub direction: PaymentDirection,
     pub amount: Money,
     pub method: String,
+    pub reference: Option<String>,
     pub business_date: String,
     pub created_at: String,
     pub status: RecordStatus,

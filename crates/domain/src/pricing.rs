@@ -32,6 +32,12 @@ pub fn resolve_price(
     wholesaler_id: Uuid,
     manual: Option<Money>,
 ) -> Option<ResolvedPrice> {
+    if let Some(price) = manual {
+        return Some(ResolvedPrice {
+            price,
+            source: PriceSource::Manual,
+        });
+    }
     if let Some(rule) = rules.iter().find(|rule| {
         rule.item_id == item_id
             && rule.unit_id == unit_id
@@ -50,8 +56,5 @@ pub fn resolve_price(
             source: PriceSource::GeneralDefault,
         });
     }
-    manual.map(|price| ResolvedPrice {
-        price,
-        source: PriceSource::Manual,
-    })
+    None
 }

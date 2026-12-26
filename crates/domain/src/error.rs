@@ -18,4 +18,6 @@ pub enum DomainError {
     DirectionMismatch,
     #[error("invalid decimal value: {0}")]
     InvalidDecimal(String),
+    #[error("value is too large")]
+    ValueTooLarge,
 }

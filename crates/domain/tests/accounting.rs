@@ -100,7 +100,7 @@ fn decimal_money_rounds_half_away_from_zero_without_floats() {
 }
 
 #[test]
-fn price_precedence_wholesaler_then_general_then_manual() {
+fn manual_price_wins_then_wholesaler_rule_then_general_rule() {
     let item = Uuid::new_v4();
     let unit = Uuid::new_v4();
     let wholesaler = Uuid::new_v4();
@@ -121,10 +121,12 @@ fn price_precedence_wholesaler_then_general_then_manual() {
         },
     ];
     let resolved = resolve_price(&rules, item, unit, wholesaler, Some(money("80"))).expect("price");
-    assert_eq!(resolved.source, PriceSource::WholesalerSpecific);
-    assert_eq!(resolved.price, money("90"));
-    let general =
-        resolve_price(&rules[..1], item, unit, wholesaler, Some(money("80"))).expect("price");
+    assert_eq!(resolved.source, PriceSource::Manual);
+    assert_eq!(resolved.price, money("80"));
+    let specific = resolve_price(&rules, item, unit, wholesaler, None).expect("price");
+    assert_eq!(specific.source, PriceSource::WholesalerSpecific);
+    assert_eq!(specific.price, money("90"));
+    let general = resolve_price(&rules[..1], item, unit, wholesaler, None).expect("price");
     assert_eq!(general.source, PriceSource::GeneralDefault);
     let manual = resolve_price(&[], item, unit, wholesaler, Some(money("80"))).expect("price");
     assert_eq!(manual.source, PriceSource::Manual);
@@ -141,4 +143,24 @@ fn payment_direction_must_match_party() {
         "cash"
     )
     .is_err());
+}
+
+#[test]
+fn bangla_digits_and_huge_values_are_handled_safely() {
+    assert_eq!(
+        Money::parse("\u{09e7}\u{09e6}\u{09e6}")
+            .expect("money")
+            .to_string(),
+        "100.00"
+    );
+    assert_eq!(
+        Quantity::parse("\u{09e8}.\u{09eb}")
+            .expect("quantity")
+            .to_string(),
+        "2.5"
+    );
+    assert!(Money::parse("99999999999999999999999999999").is_err());
+    assert!(Quantity::parse("99999999999999999999999999999").is_err());
+    assert!(Money::positive("0.001").is_err());
+    assert!(Quantity::parse("0.0004").is_err());
 }

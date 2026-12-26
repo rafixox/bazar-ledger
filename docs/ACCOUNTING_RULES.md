@@ -113,9 +113,12 @@ The same principles apply to payments.
 ## 10. Price rules
 
 Price selection:
-1. Wholesaler-specific item/unit price, if configured.
-2. General item/unit default price.
-3. Manual entry if no default exists.
+1. The unit price typed or confirmed at the counter. An operator edit is the
+   agreed price and is never silently replaced by a rule.
+2. Wholesaler-specific item/unit price, if configured. This is the suggested
+   price the counter fills in when the price field is left to the rule.
+3. General item/unit default price, used as the suggestion when there is no
+   wholesaler-specific rule.
 
 A transaction stores the actual agreed price. Later changes to default prices do not alter historical transactions.
 
