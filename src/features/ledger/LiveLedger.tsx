@@ -6,7 +6,8 @@ import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
-import { BanIcon, PencilIcon } from "../../shared/ui/icons";
+import { EmptyState } from "../../shared/ui/Section";
+import { BanIcon, BookIcon, PencilIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -87,7 +88,7 @@ export function LiveLedger({
   return (
     <section className="panel ledger">
       <div className="panel-head compact-head">
-        <h2>{t.liveLedger}</h2>
+        <h2 className="with-icon"><BookIcon size={18} />{t.liveLedger}</h2>
         <SearchInput
           label={t.search}
           placeholder={t.search}
@@ -216,7 +217,12 @@ export function LiveLedger({
           </tbody>
         </table>
         {sales.length === 0 && (
-          <p className="empty">{search || itemId ? t.noMatchingSales : t.noSalesYet}</p>
+          <EmptyState
+            icon={<BookIcon size={18} />}
+            text={search || itemId ? t.noMatchingSales : t.noSalesYet}
+            actionLabel={search || itemId ? t.clearSearch : undefined}
+            onAction={search || itemId ? () => { setSearch(""); setItemId(""); setPage(0); } : undefined}
+          />
         )}
       </div>
       <Pagination

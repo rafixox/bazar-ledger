@@ -15,7 +15,7 @@ import {
 } from "../../shared/i18n/messages";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
-import { LeafIcon, PlusIcon, StoreIcon, XIcon } from "../../shared/ui/icons";
+import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
 
 interface LineDraft {
@@ -25,6 +25,7 @@ interface LineDraft {
   quantity: string;
   unitPrice: string;
   manualPrice: boolean;
+  suggestedPrice: boolean;
 }
 
 interface Props {
@@ -50,6 +51,7 @@ function newLine(partial: Partial<LineDraft> = {}): LineDraft {
     quantity: "",
     unitPrice: "",
     manualPrice: false,
+    suggestedPrice: false,
     ...partial,
   };
 }
@@ -90,6 +92,7 @@ export function SaleEntry({
             quantity: line.quantity,
             unitPrice: line.unit_price,
             manualPrice: true,
+            suggestedPrice: false,
           }),
         ),
       );
@@ -144,7 +147,7 @@ export function SaleEntry({
           !entry.manualPrice &&
           entry.itemId === line.itemId &&
           entry.unitId === line.unitId
-            ? { ...entry, unitPrice: suggested?.price ?? "" }
+            ? { ...entry, unitPrice: suggested?.price ?? "", suggestedPrice: Boolean(suggested?.price) }
             : entry,
         ),
       );
@@ -161,7 +164,7 @@ export function SaleEntry({
       (patch.itemId !== undefined && patch.itemId !== current.itemId) ||
       (patch.unitId !== undefined && patch.unitId !== current.unitId)
     ) {
-      if (!changed.manualPrice) changed.unitPrice = "";
+      if (!changed.manualPrice) { changed.unitPrice = ""; changed.suggestedPrice = false; }
     }
     setLines((entries) =>
       entries.map((entry) => (entry.id === id ? changed : entry)),
@@ -180,7 +183,7 @@ export function SaleEntry({
     }
     setLines((entries) =>
       entries.map((entry) =>
-        entry.manualPrice ? entry : { ...entry, unitPrice: "" },
+        entry.manualPrice ? entry : { ...entry, unitPrice: "", suggestedPrice: false },
       ),
     );
   }
@@ -252,7 +255,7 @@ export function SaleEntry({
     <>
       <form className="panel entry" onSubmit={submit}>
         <div className="panel-head">
-          <h2>{editing ? t.editSale : t.newSale}</h2>
+          <h2 className="with-icon"><ScaleIcon size={18} />{editing ? t.editSale : t.newSale}</h2>
           {headerAction}
         </div>
         {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) &&
@@ -296,7 +299,7 @@ export function SaleEntry({
         />
         <button
           type="button"
-          className="ghost quick-enroll"
+          className="text-action quick-enroll"
           onClick={() => setQuickEnroll("farmer")}
         >
           <PlusIcon size={13} /> {t.enrollFarmer}
@@ -319,7 +322,7 @@ export function SaleEntry({
         />
         <button
           type="button"
-          className="ghost quick-enroll"
+          className="text-action quick-enroll"
           onClick={() => setQuickEnroll("wholesaler")}
         >
           <PlusIcon size={13} /> {t.enrollWholesaler}
@@ -377,9 +380,16 @@ export function SaleEntry({
                   updateLine(line.id, {
                     unitPrice: event.target.value,
                     manualPrice: event.target.value.trim().length > 0,
+                    suggestedPrice: false,
                   })
                 }
               />
+              {line.suggestedPrice && line.unitPrice && (
+                <span className="suggested-price"><TagIcon size={13} />{t.suggestedPrice}</span>
+              )}
+              {line.manualPrice && line.unitPrice && (
+                <span className="suggested-price"><TagIcon size={13} />{t.typedPrice}</span>
+              )}
             </label>
             {lines.length > 1 && (
               <button

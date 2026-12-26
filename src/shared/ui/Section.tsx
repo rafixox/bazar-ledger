@@ -35,8 +35,8 @@ export function EmptyState({
 }: {
   icon?: ReactNode;
   text: string;
-  actionLabel?: string;
-  onAction?: () => void;
+  actionLabel?: string | undefined;
+  onAction?: (() => void) | undefined;
 }) {
   return (
     <div className="empty-state">
