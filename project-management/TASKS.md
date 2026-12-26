@@ -69,6 +69,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-408 `DONE` - Live recent-transaction ledger.
 - [x] TASK-409 `DONE` - Keyboard workflow and duplicate-submit prevention (Alt+1..4, picker keyboard, guard; `dbc7daf`).
 - [x] TASK-410 `DONE` - Transaction workflow tests.
+- [x] TASK-411 `DONE` - Maximum 4px corner radius across the UI (DEC-011, radius tokens + guard test).
 
 ## Phase 05 - Accounting and party ledgers
 

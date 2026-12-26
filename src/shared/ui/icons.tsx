@@ -22,7 +22,7 @@ function Icon({ children, size = 16 }: { children: ReactNode; size?: number | un
 export function LogoMark({ size = 30 }: { size?: number | undefined }) {
   return (
     <svg viewBox="0 0 512 512" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect x="8" y="8" width="496" height="496" rx="104" fill="#14532d" />
+      <rect x="8" y="8" width="496" height="496" rx="64" fill="#14532d" />
       <g stroke="#f7f3e3" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path d="M118 158 H394" />
         <path d="M256 128 V384" />

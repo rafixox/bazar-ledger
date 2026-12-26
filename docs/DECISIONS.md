@@ -119,3 +119,13 @@ the app. Copy is plain and concrete, without em dashes in user-facing
 text. The counter and ledger panels resize and maximize, navigation and
 settings live in a collapsible left drawer, and the interface stays
 minimal enough for a first-day operator and fast enough for a pro.
+
+## DEC-011 - Maximum 4px corner radius (2026-12-26)
+
+Owner rule: no component in the interface uses a border radius above
+4px. Radius tokens are `--radius-sm: 2px` and `--radius: 4px` in
+`src/app/styles.css`; every surface uses a token, pills became 4px
+chips, and the status mark is 2px instead of a circle. A guard test
+(`src/app/styles.test.ts`) fails on any larger or percentage radius.
+Sharp corners suit a paper ledger and keep the app from looking like a
+soft rounded template.

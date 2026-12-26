@@ -123,3 +123,11 @@ to a dropdown.
 - Icons are the hand-drawn set in `src/shared/ui/icons.tsx`. No emojis, no
   native controls, no em dashes in user-facing copy. Ledger rows use
   ruled lines, tabular numerals, and stamp-style status labels.
+- Corner radius is at most 4px anywhere in the interface (owner rule,
+  2026-12-26). Tokens: `--radius-sm: 2px` for small elements (chips,
+  calendar days, picker options, checkbox, status mark, stamps) and
+  `--radius: 4px` for inputs, buttons, panels, popovers, and modals.
+  No pill shapes, no percentage radius. Sharp ledger-like corners are
+  deliberate. A test in `src/app/styles.test.ts` fails if a larger or
+  percentage radius returns. The app icon artwork may keep the OS icon
+  mask; in-app surfaces follow the 4px rule.
