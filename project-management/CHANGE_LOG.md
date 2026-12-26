@@ -16,3 +16,20 @@ All commits pushed to `rafixox/bazar-ledger` on `main`, feature by feature (repo
 Verification: rustc/cargo 1.101.0; `cargo test --workspace` 14 passed;
 clippy `-D warnings` passed; frontend build/lint/test (2) passed.
 CI run 51912125785 passed all 4 jobs including tauri-linux and postgres-sync.
+
+## 2026-12-26 - Follow-up in same session
+
+- `dc58305` docs: note public repo and passing CI evidence (repo made public after secret scan)
+- `d3172b4` feat: add audited sale and payment edit workflows (TASK-602/604/606)
+- `86dd13b` feat: add automatic daily backup with retention (TASK-802)
+- `dad13b4` docs: add README screenshots (5 images, fictional sample data only)
+- `bdabe17` fix: label payment direction clearly in payment list
+
+Verification: `cargo test --workspace` 16 passed (7 domain, 7 infrastructure,
+2 server); clippy `-D warnings` passed; frontend build/lint/test passed;
+local `cargo check --manifest-path src-tauri/Cargo.toml` passed after installing
+GUI libraries; CI runs through `86dd13b` all passed (rust, frontend,
+tauri-linux, postgres-sync). A local release binary build
+(`npm run tauri build -- --no-bundle`) was started but stopped after ~7 minutes
+under LTO before completion, so no local release binary is claimed; installer
+verification remains Phase 10 / TASK-108.
