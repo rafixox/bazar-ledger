@@ -109,13 +109,21 @@ jobs:
             src-tauri/target/release/bundle/**/*.msi
             src-tauri/target/release/bundle/**/*-setup.exe
             src-tauri/target/universal-apple-darwin/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.sig
+            src-tauri/target/release/bundle/**/*.app.tar.gz
+            src-tauri/target/universal-apple-darwin/release/bundle/**/*.sig
+            src-tauri/target/universal-apple-darwin/release/bundle/**/*.app.tar.gz
       - name: Build and draft GitHub release (tag push)
         if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Bazar Ledger ${{ github.ref_name }}"
+          releaseBody: "Bazar Ledger update. Your data and backups stay on your computer. Install over the old version, or use Check for updates inside the app."
           releaseDraft: true
+          includeUpdaterJson: true
           args: ${{ matrix.args }}

@@ -101,6 +101,11 @@ as separate events, so partial payments are normal.
   if you prefer.
 - Uses its own dropdowns, calendar, and checkboxes throughout, built for
   keyboard use at a busy counter. No system pickers.
+- Pick your own app color in the drawer settings, or keep the default.
+  The rest of the palette is generated from your color.
+- Checks for app updates if you allow it, and installs a new version
+  from inside the app only when you choose. Never silent. See
+  `docs/UPDATER.md`.
 
 Money is decimal-safe everywhere. The app never uses floating point for
 amounts, and every sale keeps the item, unit, and price as they were on
