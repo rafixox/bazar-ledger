@@ -190,3 +190,9 @@ export const PlusIcon = ({ size }: { size?: number | undefined }) => (
     <path d="M12 5v14M5 12h14" />
   </Icon>
 );
+
+export const MenuIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+);

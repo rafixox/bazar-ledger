@@ -27,6 +27,11 @@ resize them, or maximize either side.
 
 ![Bazar Ledger counter in light theme](docs/screenshots/counter-light.png)
 
+The menu on the left collapses to a slim icon rail when you want the
+counter and ledger as wide as possible.
+
+![Bazar Ledger counter with collapsed menu](docs/screenshots/counter-collapsed.png)
+
 ### Counter, dark theme
 
 ![Bazar Ledger counter in dark theme](docs/screenshots/counter-dark.png)

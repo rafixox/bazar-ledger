@@ -26,7 +26,7 @@ describe("first run", () => {
   it("opens on the counter with English, system theme, and empty states", () => {
     render(<App />);
     expect(screen.getByRole("heading", { name: "Bazar Ledger" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Counter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Counter/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Live ledger" })).toBeTruthy();
     expect(document.documentElement.dataset.themePreference).toBe("system");
     expect(document.documentElement.lang).toBe("en");
@@ -102,5 +102,36 @@ describe("resizable counter and ledger panels", () => {
     expect(screen.getByRole("button", { name: /Counter: Restore/ })).toBeTruthy();
     expect(container.querySelector(".density-compact")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Density: Compact/ })).toBeTruthy();
+  });
+});
+
+describe("left drawer", () => {
+  it("collapses to an icon rail, persists, and expands again", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    await user.click(screen.getAllByRole("button", { name: "Collapse menu" })[0]!);
+    expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
+    expect(localStorage.getItem("bazar-ledger-drawer")).toBe("collapsed");
+    await user.click(screen.getAllByRole("button", { name: "Expand menu" })[0]!);
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    expect(localStorage.getItem("bazar-ledger-drawer")).toBe("expanded");
+  });
+
+  it("restores collapsed state and navigates from the rail", async () => {
+    localStorage.setItem("bazar-ledger-drawer", "collapsed");
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Payments" }));
+    expect(screen.getByRole("heading", { name: "Payments" })).toBeTruthy();
+  });
+
+  it("enroll wholesaler nav opens master data on the wholesaler tab", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getAllByRole("button", { name: "Enroll wholesaler" })[0]!);
+    const tabs = screen.getAllByRole("button", { name: "Enroll wholesaler" });
+    expect(tabs.some((tab) => tab.className.includes("active"))).toBe(true);
   });
 });

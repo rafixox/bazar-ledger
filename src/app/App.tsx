@@ -23,13 +23,20 @@ import { SearchableSelect } from "../shared/ui/SearchableSelect";
 import {
   BookIcon,
   ChartIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  LeafIcon,
   LogoMark,
   MaximizeIcon,
+  MenuIcon,
   RestoreIcon,
   ScaleIcon,
+  StoreIcon,
   WalletIcon,
   XIcon,
 } from "../shared/ui/icons";
+import type { PartyKind } from "../shared/api/client";
 
 type View = "counter" | "master" | "payments" | "reports";
 type PanelMode = "split" | "counter" | "ledger";
@@ -79,12 +86,20 @@ export function App() {
   const [density, setDensity] = useState<Density>(() =>
     localStorage.getItem("bazar-ledger-density") === "compact" ? "compact" : "comfortable",
   );
+  const [drawerOpen, setDrawerOpen] = useState(
+    () => localStorage.getItem("bazar-ledger-drawer") !== "collapsed",
+  );
+  const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const counterLayoutRef = useRef<HTMLDivElement>(null);
   const t = useMemo(() => messages(locale), [locale]);
 
   useEffect(() => {
     localStorage.setItem("bazar-ledger-counter-layout", JSON.stringify(layout));
   }, [layout]);
+
+  useEffect(() => {
+    localStorage.setItem("bazar-ledger-drawer", drawerOpen ? "expanded" : "collapsed");
+  }, [drawerOpen]);
 
   useEffect(() => {
     localStorage.setItem("bazar-ledger-density", density);
@@ -177,6 +192,11 @@ export function App() {
         setLayout((current) => ({ ...current, mode: "split" }));
         return;
       }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setDrawerOpen((open) => !open);
+        return;
+      }
       if (!event.altKey) return;
       const views: View[] = ["counter", "master", "payments", "reports"];
       const index = Number(event.key) - 1;
@@ -189,68 +209,191 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [layout.mode]);
 
-  const nav: Array<[View, string, React.ReactNode]> = [
-    ["counter", t.counter, <ScaleIcon key="counter" />],
-    ["master", t.masterData, <BookIcon key="master" />],
-    ["payments", t.payments, <WalletIcon key="payments" />],
-    ["reports", t.reports, <ChartIcon key="reports" />],
+  const nav: Array<{
+    key: string;
+    label: string;
+    icon: React.ReactNode;
+    active: boolean;
+    shortcut?: string;
+    onClick: () => void;
+  }> = [
+    {
+      key: "counter",
+      label: t.counter,
+      icon: <ScaleIcon />,
+      active: view === "counter",
+      shortcut: "Alt+1",
+      onClick: () => setView("counter"),
+    },
+    {
+      key: "master",
+      label: t.masterData,
+      icon: <BookIcon />,
+      active: view === "master",
+      shortcut: "Alt+2",
+      onClick: () => setView("master"),
+    },
+    {
+      key: "enroll-farmer",
+      label: t.enrollFarmer,
+      icon: <LeafIcon />,
+      active: view === "master" && enrollKind === "farmer",
+      onClick: () => {
+        setEnrollKind("farmer");
+        setView("master");
+      },
+    },
+    {
+      key: "enroll-wholesaler",
+      label: t.enrollWholesaler,
+      icon: <StoreIcon />,
+      active: view === "master" && enrollKind === "wholesaler",
+      onClick: () => {
+        setEnrollKind("wholesaler");
+        setView("master");
+      },
+    },
+    {
+      key: "payments",
+      label: t.payments,
+      icon: <WalletIcon />,
+      active: view === "payments",
+      shortcut: "Alt+3",
+      onClick: () => setView("payments"),
+    },
+    {
+      key: "reports",
+      label: t.reports,
+      icon: <ChartIcon />,
+      active: view === "reports",
+      shortcut: "Alt+4",
+      onClick: () => setView("reports"),
+    },
   ];
+  const viewTitle =
+    view === "counter"
+      ? t.counter
+      : view === "master"
+        ? t.masterData
+        : view === "payments"
+          ? t.payments
+          : t.reports;
 
   return (
     <div className={`shell density-${density}`}>
-      <header>
+      <aside className={drawerOpen ? "drawer" : "drawer collapsed"} aria-label={t.settings}>
         <div className="brand">
-          <LogoMark />
-          <h1>{t.appName}</h1>
-          <span
-            className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
-            title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.1.0"}`}
-            aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
-          />
-          <small>v{diagnostics?.app_version ?? "0.1.0"}</small>
+          <LogoMark size={drawerOpen ? 32 : 30} />
+          {drawerOpen && <h1>{t.appName}</h1>}
+          <button
+            type="button"
+            className="ghost icon-action drawer-toggle"
+            aria-expanded={drawerOpen}
+            aria-label={drawerOpen ? t.collapseMenu : t.expandMenu}
+            title={`${drawerOpen ? t.collapseMenu : t.expandMenu} (Ctrl+B)`}
+            onClick={() => setDrawerOpen(!drawerOpen)}
+          >
+            {drawerOpen ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+          </button>
         </div>
         <nav aria-label="Primary">
-          {nav.map(([key, label, icon]) => (
-            <button key={key} className={view === key ? "nav active" : "nav"} onClick={() => setView(key)}>
-              {icon}
-              {label}
+          {nav.map((item) => (
+            <button
+              key={item.key}
+              className={item.active ? "nav active" : "nav"}
+              aria-current={item.active ? "page" : undefined}
+              aria-label={item.label}
+              title={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
+              onClick={item.onClick}
+            >
+              {item.icon}
+              {drawerOpen && <span className="nav-label">{item.label}</span>}
+              {drawerOpen && item.shortcut && <small className="nav-shortcut">{item.shortcut}</small>}
             </button>
           ))}
         </nav>
-        <div className="header-controls">
-          <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} />
-          <SearchableSelect
-            label="Language"
-            value={locale}
-            searchable={false}
-            options={[
-              { value: "en", label: "English" },
-              { value: "bn", label: "বাংলা" },
-            ]}
-            onChange={(value) => setLocale(value as Locale)}
-          />
-          <SearchableSelect
-            label={t.theme}
-            value={theme}
-            searchable={false}
-            options={[
-              { value: "system", label: t.system },
-              { value: "light", label: t.light },
-              { value: "dark", label: t.dark },
-            ]}
-            onChange={(value) => setTheme(value as ThemePreference)}
-          />
+        {drawerOpen ? (
+          <div className="drawer-settings">
+            <h2>{t.settings}</h2>
+            <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} />
+            <SearchableSelect
+              label="Language"
+              value={locale}
+              searchable={false}
+              options={[
+                { value: "en", label: "English" },
+                { value: "bn", label: "বাংলা" },
+              ]}
+              onChange={(value) => setLocale(value as Locale)}
+            />
+            <SearchableSelect
+              label={t.theme}
+              value={theme}
+              searchable={false}
+              options={[
+                { value: "system", label: t.system },
+                { value: "light", label: t.light },
+                { value: "dark", label: t.dark },
+              ]}
+              onChange={(value) => setTheme(value as ThemePreference)}
+            />
+            <button
+              type="button"
+              className="ghost density-toggle"
+              aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
+              title={t.density}
+              onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+            >
+              {t.density}: {density === "compact" ? t.compact : t.comfortable}
+            </button>
+            <button type="button" className="ghost" onClick={() => setView("reports")}>
+              <DownloadIcon size={14} /> {t.backupToFile}
+            </button>
+            <p className="drawer-status">
+              <span
+                className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
+                title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
+                aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
+              />
+              {t.database} · v{diagnostics?.app_version ?? "0.1.0"}
+            </p>
+          </div>
+        ) : (
+          <div className="drawer-rail-foot">
+            <button
+              type="button"
+              className="nav"
+              title={t.backupToFile}
+              aria-label={t.backupToFile}
+              onClick={() => setView("reports")}
+            >
+              <DownloadIcon />
+            </button>
+            <span
+              className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.1.0"}`}
+              aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
+            />
+          </div>
+        )}
+      </aside>
+      <div className="content">
+        <div className="topbar">
           <button
             type="button"
-            className="ghost density-toggle"
-            aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
-            title={t.density}
-            onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+            className="ghost icon-action"
+            aria-expanded={drawerOpen}
+            aria-label={drawerOpen ? t.collapseMenu : t.expandMenu}
+            title={`${drawerOpen ? t.collapseMenu : t.expandMenu} (Ctrl+B)`}
+            onClick={() => setDrawerOpen(!drawerOpen)}
           >
-            {density === "compact" ? t.compact : t.comfortable}
+            <MenuIcon />
           </button>
+          <strong>{viewTitle}</strong>
+          <span className="topbar-date">
+            {t.date}: {date}
+          </span>
         </div>
-      </header>
 
       {!isDesktop() && <div className="notice error" role="alert">{t.desktopRequired}</div>}
       {notice && (
@@ -359,6 +502,8 @@ export function App() {
             priceRules={priceRules}
             onChanged={refresh}
             notify={notify}
+            partyKind={enrollKind}
+            onPartyKindChange={setEnrollKind}
           />
         )}
         {view === "payments" && (
@@ -392,6 +537,7 @@ export function App() {
         <span>{t.farmerPayable}: <strong>{formatMoney(dashboard?.farmer_payable)}</strong></span>
         <span>{t.wholesalerOutstanding}: <strong>{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
       </footer>
+      </div>
     </div>
   );
 }

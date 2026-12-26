@@ -23,10 +23,11 @@ interface Props {
   priceRules: PriceRule[];
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
+  partyKind: PartyKind;
+  onPartyKindChange: (kind: PartyKind) => void;
 }
 
-export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify }: Props) {
-  const [partyKind, setPartyKind] = useState<PartyKind>("farmer");
+export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind }: Props) {
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);

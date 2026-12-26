@@ -118,6 +118,9 @@ const en = {
   enrolledAs: "Enrolled as",
   exportPdfDaily: "Daily summary PDF",
   exportPdfLedger: "Party ledger PDF",
+  settings: "Settings",
+  expandMenu: "Expand menu",
+  collapseMenu: "Collapse menu",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -240,6 +243,9 @@ const bn: Record<MessageKey, string> = {
   enrolledAs: "নথিভুক্ত হয়েছে",
   exportPdfDaily: "দৈনিক সারসংক্ষেপ PDF",
   exportPdfLedger: "পার্টি লেজার PDF",
+  settings: "সেটিংস",
+  expandMenu: "মেনু বড় করুন",
+  collapseMenu: "মেনু ছোট করুন",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {
