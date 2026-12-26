@@ -1,0 +1,142 @@
+use bazar_domain::{
+    balance, opening_balance_entry, payment_entry, resolve_price, reverse_entry, sale_entries,
+    Money, PartyKind, Payment, PaymentDirection, PriceRule, PriceSource, Quantity, Sale, SaleLine,
+};
+use uuid::Uuid;
+
+fn money(value: &str) -> Money {
+    Money::positive(value).expect("valid money")
+}
+
+fn sale(farmer: Uuid, wholesaler: Uuid) -> Sale {
+    let line = SaleLine::new(
+        Uuid::new_v4(),
+        "Potato",
+        Uuid::new_v4(),
+        "bag",
+        Quantity::parse("10").expect("quantity"),
+        money("400"),
+    )
+    .expect("line");
+    Sale::new(farmer, wholesaler, vec![line]).expect("sale")
+}
+
+#[test]
+fn sale_increases_farmer_payable_and_wholesaler_receivable_equally() {
+    let farmer = Uuid::new_v4();
+    let wholesaler = Uuid::new_v4();
+    let sale = sale(farmer, wholesaler);
+    assert_eq!(sale.total, money("4000"));
+    let entries = sale_entries(&sale);
+    assert_eq!(balance(&entries, PartyKind::Farmer, farmer), money("4000"));
+    assert_eq!(
+        balance(&entries, PartyKind::Wholesaler, wholesaler),
+        money("4000")
+    );
+}
+
+#[test]
+fn partial_payments_are_independent() {
+    let farmer = Uuid::new_v4();
+    let wholesaler = Uuid::new_v4();
+    let sale = sale(farmer, wholesaler);
+    let mut entries = sale_entries(&sale);
+    let receipt = Payment::new(
+        PartyKind::Wholesaler,
+        wholesaler,
+        PaymentDirection::ReceivedFromWholesaler,
+        money("2500"),
+        "cash",
+    )
+    .expect("receipt");
+    let payment = Payment::new(
+        PartyKind::Farmer,
+        farmer,
+        PaymentDirection::PaidToFarmer,
+        money("3000"),
+        "cash",
+    )
+    .expect("payment");
+    entries.push(payment_entry(&receipt));
+    entries.push(payment_entry(&payment));
+    assert_eq!(
+        balance(&entries, PartyKind::Wholesaler, wholesaler),
+        money("1500")
+    );
+    assert_eq!(balance(&entries, PartyKind::Farmer, farmer), money("1000"));
+}
+
+#[test]
+fn opening_balance_and_reversal_reconcile() {
+    let farmer = Uuid::new_v4();
+    let opening = opening_balance_entry(PartyKind::Farmer, farmer, Uuid::new_v4(), money("750"))
+        .expect("opening");
+    let reversal = reverse_entry(&opening, "opening_balance_void", opening.source_id);
+    assert_eq!(reversal.reversal_of, Some(opening.id));
+    assert_eq!(
+        balance(&[opening, reversal], PartyKind::Farmer, farmer),
+        Money::zero()
+    );
+}
+
+#[test]
+fn voiding_twice_is_rejected() {
+    let mut sale = sale(Uuid::new_v4(), Uuid::new_v4());
+    sale.void().expect("first void");
+    assert!(sale.void().is_err());
+}
+
+#[test]
+fn decimal_money_rounds_half_away_from_zero_without_floats() {
+    assert_eq!(Money::parse("10.005").expect("money").to_string(), "10.01");
+    let line_total = Quantity::parse("2.5")
+        .expect("quantity")
+        .total(Money::parse("33.33").expect("price"));
+    assert_eq!(line_total.to_string(), "83.33");
+    assert!(Money::positive("0").is_err());
+    assert!(Quantity::parse("-1").is_err());
+}
+
+#[test]
+fn price_precedence_wholesaler_then_general_then_manual() {
+    let item = Uuid::new_v4();
+    let unit = Uuid::new_v4();
+    let wholesaler = Uuid::new_v4();
+    let rules = vec![
+        PriceRule {
+            id: Uuid::new_v4(),
+            item_id: item,
+            unit_id: unit,
+            wholesaler_id: None,
+            price: money("100"),
+        },
+        PriceRule {
+            id: Uuid::new_v4(),
+            item_id: item,
+            unit_id: unit,
+            wholesaler_id: Some(wholesaler),
+            price: money("90"),
+        },
+    ];
+    let resolved = resolve_price(&rules, item, unit, wholesaler, Some(money("80"))).expect("price");
+    assert_eq!(resolved.source, PriceSource::WholesalerSpecific);
+    assert_eq!(resolved.price, money("90"));
+    let general =
+        resolve_price(&rules[..1], item, unit, wholesaler, Some(money("80"))).expect("price");
+    assert_eq!(general.source, PriceSource::GeneralDefault);
+    let manual = resolve_price(&[], item, unit, wholesaler, Some(money("80"))).expect("price");
+    assert_eq!(manual.source, PriceSource::Manual);
+    assert!(resolve_price(&[], item, unit, wholesaler, None).is_none());
+}
+
+#[test]
+fn payment_direction_must_match_party() {
+    assert!(Payment::new(
+        PartyKind::Farmer,
+        Uuid::new_v4(),
+        PaymentDirection::ReceivedFromWholesaler,
+        money("10"),
+        "cash"
+    )
+    .is_err());
+}
