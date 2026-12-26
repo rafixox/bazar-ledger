@@ -54,7 +54,7 @@ export function PartyProfile({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");

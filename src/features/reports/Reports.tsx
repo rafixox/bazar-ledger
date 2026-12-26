@@ -50,7 +50,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
   const [ledgerPage, setLedgerPage] = useState(0);
   const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const [activityPage, setActivityPage] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [importUnderstood, setImportUnderstood] = useState(false);
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);

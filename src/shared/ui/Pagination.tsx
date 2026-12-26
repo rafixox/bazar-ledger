@@ -1,6 +1,5 @@
 import type { MessageKey } from "../i18n/messages";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
-import { SearchableSelect } from "./SearchableSelect";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -37,15 +36,26 @@ function pageWindow(page: number, pages: number): Array<number | "gap"> {
 }
 
 export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Props) {
+  if (total === 0) return null;
   const pages = pageCount(total, pageSize);
   const current = clampPage(page, total, pageSize);
-  const from = total === 0 ? 0 : current * pageSize + 1;
+  const from = current * pageSize + 1;
   const to = Math.min(total, (current + 1) * pageSize);
+  const range = (
+    <span className="pagination-range" aria-live="polite">
+      {from}–{to} {t.of} {total}
+    </span>
+  );
+  if (total <= 10) {
+    return (
+      <nav className="pagination" aria-label={t.pagination}>
+        {range}
+      </nav>
+    );
+  }
   return (
     <nav className="pagination" aria-label={t.pagination}>
-      <span className="pagination-range" aria-live="polite">
-        {from}–{to} {t.of} {total}
-      </span>
+      {range}
       <button
         type="button"
         className="ghost page-button"
@@ -84,17 +94,20 @@ export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Pro
       >
         <ChevronRightIcon size={14} />
       </button>
-      <div className="pagination-size">
-        <SearchableSelect
-          label={t.perPage}
-          value={String(pageSize)}
-          searchable={false}
-          clearLabel={t.clear}
-          optionsLabel={t.options}
-          options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
-          onChange={(value) => onPageSize(Number(value))}
-        />
-      </div>
+      <span className="pagination-size-label">{t.perPage}</span>
+      <span className="pagination-size" role="group" aria-label={t.perPage}>
+        {PAGE_SIZES.map((size) => (
+          <button
+            key={size}
+            type="button"
+            className={size === pageSize ? "page-size-button current" : "ghost page-size-button"}
+            aria-pressed={size === pageSize}
+            onClick={() => onPageSize(size)}
+          >
+            {size}
+          </button>
+        ))}
+      </span>
     </nav>
   );
 }

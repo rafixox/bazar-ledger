@@ -438,14 +438,10 @@ footer { flex: none; }
 .page-button { min-width: 28px; height: 28px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .page-button.current { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
 .pagination-gap { padding: 0 2px; }
-.pagination-size { width: 76px; flex: none; }
-.pagination-size .field { margin: 0; gap: 0; }
-.pagination-size .field-label {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-.pagination-size .picker-button { min-height: 28px; padding: 3px 7px; font-size: 12.5px; }
-.pagination-size .picker-popover { left: auto; right: 0; width: 76px; min-width: 76px; }
+.pagination-size-label { margin-left: 8px; white-space: nowrap; }
+.pagination-size { display: inline-flex; gap: 2px; flex: none; }
+.page-size-button { min-width: 34px; height: 28px; padding: 0 7px; font-variant-numeric: tabular-nums; }
+.page-size-button.current { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
 .density-compact .ledger-table td { padding: 2px 5px; }
 .density-compact .rows.compact-rows li { padding: 3px 0; }
 
@@ -723,3 +719,4 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
 .text-action:hover { text-decoration: underline; }
 .field-help { font-weight: 400; line-height: 1.45; }
 .duplicate-card .primary { width: auto; margin: 0; }
+

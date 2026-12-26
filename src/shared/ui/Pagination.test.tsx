@@ -29,6 +29,31 @@ describe("Pagination", () => {
     ).toBe(true);
   });
 
+  it("renders nothing when there are no rows", () => {
+    const { container } = render(
+      <Pagination t={messages("en")} total={0} page={0} pageSize={25} onPage={vi.fn()} onPageSize={vi.fn()} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("shows only the count for a short list", () => {
+    const t = messages("en");
+    render(<Pagination t={t} total={3} page={0} pageSize={25} onPage={vi.fn()} onPageSize={vi.fn()} />);
+    expect(screen.getByText("1–3 of 3")).toBeTruthy();
+    expect(screen.queryByText(t.perPage)).toBeNull();
+    expect(screen.queryByLabelText(t.nextPage)).toBeNull();
+  });
+
+  it("shows readable page size buttons and reports changes", () => {
+    const t = messages("en");
+    const onPageSize = vi.fn();
+    render(<Pagination t={t} total={80} page={0} pageSize={25} onPage={vi.fn()} onPageSize={onPageSize} />);
+    expect(screen.getByText(t.perPage)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "25" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "50" }));
+    expect(onPageSize).toHaveBeenCalledWith(50);
+  });
+
   it("clamps pages after items are removed", () => {
     expect(pageCount(132, 25)).toBe(6);
     expect(clampPage(5, 20, 25)).toBe(0);
