@@ -748,3 +748,5 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
   .master-tab { padding: 7px 8px; font-size: 13px; }
   .master-toolbar .primary { width: 100%; }
 }
+
+[hidden] { display: none !important; }

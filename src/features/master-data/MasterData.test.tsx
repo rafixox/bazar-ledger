@@ -18,8 +18,8 @@ function renderMaster() {
       date="2026-12-26"
       farmers={[]}
       wholesalers={[]}
-      items={[{ id: "item-1", name: "Onion", active: true }]}
-      units={[{ id: "unit-1", name: "Kilogram", symbol: "kg", active: true }]}
+      items={[{ id: "item-1", name: "Onion", active: true, revision: 1 }]}
+      units={[{ id: "unit-1", name: "Kilogram", symbol: "kg", active: true, revision: 1 }]}
       priceRules={[]}
       refreshKey={0}
       onChanged={vi.fn(async () => {})}
@@ -46,7 +46,7 @@ describe("MasterData tabs", () => {
 
   it("opens enrollment in a dialog from the primary button", () => {
     renderMaster();
-    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(t.enrollFarmer) })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(t.enrollFarmer) })[0]!);
     expect(screen.getByRole("dialog", { name: t.enrollFarmer })).toBeTruthy();
   });
 
