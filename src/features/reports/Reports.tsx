@@ -98,6 +98,17 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
         >
           {t.exportCsv}
         </button>
+        <button
+          className="ghost"
+          onClick={() =>
+            void run(async () => {
+              const path = await api.exportDailyPdf(to);
+              return path ? `${t.exportPdfDaily}: ${path}` : t.cancel;
+            })
+          }
+        >
+          {t.exportPdfDaily}
+        </button>
       </section>
 
       <section className="panel">
@@ -128,6 +139,18 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
           }
         >
           {t.partyLedger}
+        </button>
+        <button
+          className="ghost"
+          disabled={!ledgerParty}
+          onClick={() =>
+            void run(async () => {
+              const path = await api.exportPartyLedgerPdf(ledgerParty);
+              return path ? `${t.exportPdfLedger}: ${path}` : t.cancel;
+            })
+          }
+        >
+          {t.exportPdfLedger}
         </button>
         <ul className="rows">
           {ledger.map((entry) => (

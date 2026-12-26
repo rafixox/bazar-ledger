@@ -140,6 +140,10 @@ impl LedgerService {
             .update_party(id, name.trim(), phone, address, active)
     }
 
+    pub fn get_party(&self, id: Uuid) -> Result<PartyView, AppError> {
+        self.store.get_party(id)
+    }
+
     pub fn list_parties(
         &self,
         kind: Option<PartyKind>,

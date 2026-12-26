@@ -145,4 +145,8 @@ export const api = {
   restoreAutoBackup: (name: string) => call<string>("restore_auto_backup", { name }),
   exportCsv: (from: string, to: string) =>
     call<string | null>("export_sales_csv", { from, to }),
+  exportDailyPdf: (date: string) =>
+    call<string | null>("export_daily_summary_pdf", { date }),
+  exportPartyLedgerPdf: (partyId: string) =>
+    call<string | null>("export_party_ledger_pdf", { partyId }),
 };

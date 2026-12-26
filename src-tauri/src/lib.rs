@@ -5,6 +5,7 @@ use bazar_application::{
 };
 use bazar_domain::PartyKind;
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
+use bazar_infrastructure::pdf::{daily_summary_pdf, party_ledger_pdf};
 use bazar_infrastructure::SqliteStore;
 use tauri_plugin_dialog::DialogExt;
 use std::path::PathBuf;
@@ -382,6 +383,74 @@ async fn export_sales_csv(
     Ok(Some(path.display().to_string()))
 }
 
+async fn save_pdf(
+    app: &tauri::AppHandle,
+    title: &str,
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title(title)
+        .set_file_name(file_name)
+        .add_filter("PDF", &["pdf"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+async fn export_daily_summary_pdf(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    date: String,
+) -> Result<Option<String>, String> {
+    let dashboard = state.service.dashboard(&date).map_err(map_error)?;
+    let sales = state
+        .service
+        .list_sales(Some(&date), "", 500)
+        .map_err(map_error)?;
+    let payments = state
+        .service
+        .list_payments(Some(&date), 500)
+        .map_err(map_error)?;
+    let activity = state
+        .service
+        .item_activity(&date, &date)
+        .map_err(map_error)?;
+    let bytes = daily_summary_pdf(&dashboard, &sales, &payments, &activity);
+    save_pdf(
+        &app,
+        "Export daily summary PDF",
+        format!("bazar-ledger-daily-{date}.pdf"),
+        bytes,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn export_party_ledger_pdf(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    party_id: Uuid,
+) -> Result<Option<String>, String> {
+    let party = state.service.get_party(party_id).map_err(map_error)?;
+    let entries = state.service.party_ledger(party_id).map_err(map_error)?;
+    let bytes = party_ledger_pdf(&party, &entries);
+    save_pdf(
+        &app,
+        "Export party ledger PDF",
+        format!("bazar-ledger-ledger-{}.pdf", party.code),
+        bytes,
+    )
+    .await
+}
+
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -438,7 +507,9 @@ pub fn run() {
             import_backup_file,
             list_auto_backups,
             restore_auto_backup,
-            export_sales_csv
+            export_sales_csv,
+            export_daily_summary_pdf,
+            export_party_ledger_pdf
         ])
         .run(tauri::generate_context!())
         .expect("error while running Bazar Ledger");

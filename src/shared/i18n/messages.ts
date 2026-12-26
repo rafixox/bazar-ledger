@@ -116,6 +116,8 @@ const en = {
   lastActivity: "Last activity",
   duplicateGroupsInBackup: "Duplicate party groups in this backup",
   enrolledAs: "Enrolled as",
+  exportPdfDaily: "Daily summary PDF",
+  exportPdfLedger: "Party ledger PDF",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -236,6 +238,8 @@ const bn: Record<MessageKey, string> = {
   lastActivity: "শেষ কার্যকলাপ",
   duplicateGroupsInBackup: "এই ব্যাকআপে ডুপ্লিকেট পার্টি গ্রুপ",
   enrolledAs: "নথিভুক্ত হয়েছে",
+  exportPdfDaily: "দৈনিক সারসংক্ষেপ PDF",
+  exportPdfLedger: "পার্টি লেজার PDF",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {
