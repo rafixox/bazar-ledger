@@ -104,3 +104,34 @@ Timezone: Asia/Dhaka
 - DEC-012: frontend package manager is pnpm 10.15.0, pinned in
   package.json with pnpm-lock.yaml. CI, release workflow, Tauri
   commands, README, and docs use pnpm only.
+
+## 2026-12-26 custom theme, ledger names and item filter
+
+- TASK-417 DONE: drawer Settings App color with 8 preset swatches and a
+  custom picker (HSL sliders, hex validation, light and dark preview,
+  apply/cancel/reset). Palette generation in
+  `src/shared/theme/palette.ts`: secondary hue +42, tertiary hue +180,
+  primary-tinted surfaces, WCAG AA contrast guard, semantic colors kept
+  distinct from the primary. Extreme primaries auto-adjust lightness
+  with a plain note. Reset removes all generated variables and returns
+  exactly to the old UI. Custom color is stored on the device only and
+  does not travel in `.bazarledger` backups. Palette tests cover pure
+  red/yellow/black/white/neon and all presets in light and dark.
+- TASK-418 DONE: party names in live ledger, payments, and master data
+  are plain text links with subtle hover underline, no outline box.
+  Farmer F-code and wholesaler W-code show beside names in the live
+  ledger (also payments and master data) without taller rows. Live
+  ledger has a custom searchable item filter (All items default, clear)
+  applied at query level in Rust with search, date, and pagination;
+  changing it resets to page 1. Sale and payment views now carry party
+  codes. Search already matched F/W codes and is regression tested.
+- Verification: cargo fmt/clippy clean, cargo test 50 passed, pnpm
+  lint/typecheck/test 44 passed/build, pnpm tauri build debug pass,
+  grep clean for native select/date/time/checkbox/search/color inputs
+  and native prompts. Screenshots from the real Tauri app at 1366x768
+  with fictional data: counter-light, counter-dark, default-light,
+  custom-indigo-light, custom-burgundy-dark, custom-amber-light.
+  15 full ledger rows plus pagination visible at 1366x768.
+- pnpm migration CI green: run 51947494024 for `ed49619`.
+- TASK-419 IN_PROGRESS: in-app updater requested by owner, user
+  permission only, never silent.

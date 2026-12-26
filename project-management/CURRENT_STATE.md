@@ -1,6 +1,16 @@
 # Current Project State
 
-Last updated: 2026-12-26 (full QA session)
+Last updated: 2026-12-26 (custom theme, ledger item filter, updater started)
+
+## Latest (2026-12-26)
+
+Old UI and font are the default (khata brand rejected and reverted).
+Compact ledger with icon actions, pagination, and responsive layout
+done. Custom theming is a user option in drawer Settings (preset or any
+primary color, generated palette, contrast guard, reset to old UI,
+device-only storage). Live ledger shows plain party names with F/W
+codes and a query-level item filter. Frontend package manager is pnpm
+10.15.0 only. In-app updater (TASK-419) is in progress.
 
 ## QA session (2026-12-26)
 

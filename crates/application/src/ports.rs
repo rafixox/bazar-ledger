@@ -81,6 +81,7 @@ pub trait Store: Send + Sync {
         &self,
         business_date: Option<&str>,
         search: &str,
+        item_id: Option<Uuid>,
         limit: i64,
         offset: i64,
     ) -> Result<Page<SaleView>, AppError>;

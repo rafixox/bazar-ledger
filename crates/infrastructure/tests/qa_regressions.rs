@@ -114,7 +114,7 @@ fn invalid_calendar_dates_and_reversed_ranges_are_rejected() {
         .is_err());
     assert!(seed
         .service
-        .list_sales(Some("not-a-date"), "", 10, 0)
+        .list_sales(Some("not-a-date"), "", None, 10, 0)
         .is_err());
 }
 
@@ -607,18 +607,62 @@ fn paged_queries_report_totals_and_honor_offset_and_search() {
     for quantity in ["1", "2", "3"] {
         sale(&seed, quantity, Some("10"), Some("morning lot"));
     }
-    let first = seed.service.list_sales(None, "", 2, 0).expect("page 1");
+    let first = seed
+        .service
+        .list_sales(None, "", None, 2, 0)
+        .expect("page 1");
     assert_eq!(first.total, 3);
     assert_eq!(first.items.len(), 2);
-    let second = seed.service.list_sales(None, "", 2, 2).expect("page 2");
+    let second = seed
+        .service
+        .list_sales(None, "", None, 2, 2)
+        .expect("page 2");
     assert_eq!(second.total, 3);
     assert_eq!(second.items.len(), 1);
     assert_ne!(first.items[0].id, second.items[0].id);
     let searched = seed
         .service
-        .list_sales(None, "morning", 10, 0)
+        .list_sales(None, "morning", None, 10, 0)
         .expect("note search");
     assert_eq!(searched.total, 3);
+    assert_eq!(first.items[0].farmer_code.as_deref(), Some("F-0001"));
+    assert_eq!(first.items[0].wholesaler_code.as_deref(), Some("W-0001"));
+    let by_code = seed
+        .service
+        .list_sales(None, "f-0001", None, 10, 0)
+        .expect("farmer code search");
+    assert_eq!(by_code.total, 3);
+    let onion = seed.service.create_item("Onion").expect("onion").id;
+    seed.service
+        .record_sale(RecordSale {
+            farmer_id: seed.farmer,
+            wholesaler_id: seed.wholesaler,
+            business_date: "2026-12-26".to_string(),
+            note: None,
+            lines: vec![SaleLineInput {
+                item_id: onion,
+                unit_id: seed.unit,
+                quantity: "5".to_string(),
+                unit_price: Some("20".to_string()),
+            }],
+        })
+        .expect("onion sale");
+    let potato_only = seed
+        .service
+        .list_sales(None, "", Some(seed.item), 10, 0)
+        .expect("item filter");
+    assert_eq!(potato_only.total, 3);
+    let onion_only = seed
+        .service
+        .list_sales(None, "", Some(onion), 10, 0)
+        .expect("onion filter");
+    assert_eq!(onion_only.total, 1);
+    assert_eq!(onion_only.items[0].lines[0].item_name, "Onion");
+    let combined = seed
+        .service
+        .list_sales(None, "morning", Some(onion), 10, 0)
+        .expect("search plus item filter");
+    assert_eq!(combined.total, 0);
     let parties = seed
         .service
         .list_parties_page(None, "", true, 1, 1)
@@ -629,12 +673,12 @@ fn paged_queries_report_totals_and_honor_offset_and_search() {
         .service
         .party_ledger_page(seed.farmer, 2, 0)
         .expect("ledger page");
-    assert_eq!(ledger.total, 3);
+    assert_eq!(ledger.total, 4);
     assert_eq!(ledger.items.len(), 2);
     let profile = seed
         .service
         .party_profile(seed.farmer, None, None, "", 2, 0)
         .expect("profile");
-    assert_eq!(profile.total_sales, 3);
-    assert_eq!(profile.total_ledger, 3);
+    assert_eq!(profile.total_sales, 4);
+    assert_eq!(profile.total_ledger, 4);
 }

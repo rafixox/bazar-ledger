@@ -29,13 +29,13 @@ export interface SaleLine {
   unit_name: string; quantity: string; unit_price: string; line_total: string;
 }
 export interface Sale {
-  id: string; farmer_id: string; farmer_name: string; wholesaler_id: string;
-  wholesaler_name: string; business_date: string; created_at: string;
+  id: string; farmer_id: string; farmer_name: string; farmer_code: string | null;
+  wholesaler_id: string; wholesaler_name: string; wholesaler_code: string | null; business_date: string; created_at: string;
   total: string; status: RecordStatus; revision: number;
   note: string | null; lines: SaleLine[];
 }
 export interface Payment {
-  id: string; party_kind: PartyKind; party_id: string; party_name: string;
+  id: string; party_kind: PartyKind; party_id: string; party_name: string; party_code: string | null;
   direction: PaymentDirection; amount: string; method: string;
   reference: string | null;
   business_date: string; created_at: string; status: RecordStatus; revision: number;
@@ -179,8 +179,13 @@ export const api = {
   suggestedPrice: (itemId: string, unitId: string, wholesalerId: string) =>
     call<PriceRule | null>("suggested_price", { itemId, unitId, wholesalerId }),
   recordSale: (input: RecordSaleInput) => call<Sale>("record_sale", { input }),
-  listSales: (businessDate: string | null, search: string, limit: number, offset: number) =>
-    call<Page<Sale>>("list_sales", { businessDate, search, limit, offset }),
+  listSales: (
+    businessDate: string | null,
+    search: string,
+    itemId: string | null,
+    limit: number,
+    offset: number,
+  ) => call<Page<Sale>>("list_sales", { businessDate, search, itemId, limit, offset }),
   voidSale: (id: string, reason: string) => call<Sale>("void_sale", { id, reason }),
   editSale: (id: string, input: RecordSaleInput, reason: string) => call<Sale>("edit_sale", { id, input, reason }),
   recordPayment: (input: RecordPaymentInput) => call<Payment>("record_payment", { input }),

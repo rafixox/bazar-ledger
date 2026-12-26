@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, isDesktop, type Sale } from "../../shared/api/client";
+import { api, isDesktop, type Item, type Sale } from "../../shared/api/client";
 import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
 import { BanIcon, PencilIcon } from "../../shared/ui/icons";
 
@@ -27,6 +28,8 @@ export function LiveLedger({
   headerAction,
 }: Props) {
   const [search, setSearch] = useState("");
+  const [itemId, setItemId] = useState("");
+  const [items, setItems] = useState<Item[]>([]);
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -37,6 +40,14 @@ export function LiveLedger({
   const seq = useRef(0);
 
   useEffect(() => {
+    if (!isDesktop()) return;
+    api
+      .listItems("")
+      .then((result) => setItems(result.filter((item) => item.active)))
+      .catch(() => undefined);
+  }, [refreshKey]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
@@ -45,7 +56,7 @@ export function LiveLedger({
     if (!isDesktop()) return;
     const current = ++seq.current;
     api
-      .listSales(null, debounced, pageSize, page * pageSize)
+      .listSales(null, debounced, itemId || null, pageSize, page * pageSize)
       .then((result) => {
         if (seq.current !== current) return;
         if (result.items.length === 0 && result.total > 0 && page > 0) {
@@ -58,7 +69,7 @@ export function LiveLedger({
       .catch((error: unknown) => {
         if (seq.current === current) notify(errorText(error, t), true);
       });
-  }, [debounced, page, pageSize, refreshKey, notify, t]);
+  }, [debounced, itemId, page, pageSize, refreshKey, notify, t]);
 
   async function voidSale(sale: Sale, reason: string) {
     await run(async () => {
@@ -87,6 +98,22 @@ export function LiveLedger({
             setPage(0);
           }}
         />
+        <div className="ledger-item-filter">
+          <SearchableSelect
+            label={t.filterByItem}
+            value={itemId}
+            options={items.map((item) => ({ value: item.id, label: item.name }))}
+            placeholder={t.allItems}
+            emptyText={t.noMatchingSales}
+            clearable
+            clearLabel={t.clear}
+            optionsLabel={t.options}
+            onChange={(value) => {
+              setItemId(value);
+              setPage(0);
+            }}
+          />
+        </div>
         {headerAction}
       </div>
       <div className="table-wrap ledger-wrap">
@@ -120,21 +147,25 @@ export function LiveLedger({
                   <td className="cell-name">
                     <button
                       type="button"
-                      className="ghost party-link"
-                      title={`${sale.farmer_name} · ${t.viewProfile}`}
+                      className="party-link"
+                      title={`${sale.farmer_name}${sale.farmer_code ? ` ${sale.farmer_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.farmer_id)}
                     >
-                      {sale.farmer_name}
+                      <span className="party-name">{sale.farmer_name}</span>
+                      {sale.farmer_code && <small className="party-code">{sale.farmer_code}</small>}
                     </button>
                   </td>
                   <td className="cell-name">
                     <button
                       type="button"
-                      className="ghost party-link"
-                      title={`${sale.wholesaler_name} · ${t.viewProfile}`}
+                      className="party-link"
+                      title={`${sale.wholesaler_name}${sale.wholesaler_code ? ` ${sale.wholesaler_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.wholesaler_id)}
                     >
-                      {sale.wholesaler_name}
+                      <span className="party-name">{sale.wholesaler_name}</span>
+                      {sale.wholesaler_code && (
+                        <small className="party-code">{sale.wholesaler_code}</small>
+                      )}
                     </button>
                   </td>
                   <td className="cell-item" title={sale.note ? `${items} · ${sale.note}` : items}>
@@ -184,7 +215,9 @@ export function LiveLedger({
             })}
           </tbody>
         </table>
-        {sales.length === 0 && <p className="empty">{t.noSalesYet}</p>}
+        {sales.length === 0 && (
+          <p className="empty">{search || itemId ? t.noMatchingSales : t.noSalesYet}</p>
+        )}
       </div>
       <Pagination
         t={t}

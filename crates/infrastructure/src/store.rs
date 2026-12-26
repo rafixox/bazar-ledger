@@ -495,7 +495,7 @@ impl SqliteStore {
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
         let row = conn
             .query_row(
-                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -509,6 +509,8 @@ impl SqliteStore {
                         row.get::<_, String>(7)?,
                         row.get::<_, i64>(8)?,
                         row.get::<_, Option<String>>(9)?,
+                        row.get::<_, Option<String>>(10)?,
+                        row.get::<_, Option<String>>(11)?,
                     ))
                 },
             )
@@ -550,8 +552,10 @@ impl SqliteStore {
             id,
             farmer_id: parse_uuid(&row.0)?,
             farmer_name: row.1,
+            farmer_code: row.10,
             wholesaler_id: parse_uuid(&row.2)?,
             wholesaler_name: row.3,
+            wholesaler_code: row.11,
             business_date: row.4,
             created_at: row.5,
             total: parse_money(&row.6)?,
@@ -569,21 +573,22 @@ impl SqliteStore {
     fn payment_view(conn: &Connection, id: Uuid) -> Result<PaymentView, AppError> {
         let row = conn
             .query_row(
-                "SELECT p.party_kind,p.party_id,pt.name,p.direction,p.amount,p.method,p.reference,p.business_date,p.created_at,p.status,p.revision FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
+                "SELECT p.party_kind,p.party_id,pt.name,pt.code,p.direction,p.amount,p.method,p.reference,p.business_date,p.created_at,p.status,p.revision FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
                         row.get::<_, String>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
-                        row.get::<_, String>(3)?,
+                        row.get::<_, Option<String>>(3)?,
                         row.get::<_, String>(4)?,
                         row.get::<_, String>(5)?,
-                        row.get::<_, Option<String>>(6)?,
-                        row.get::<_, String>(7)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(7)?,
                         row.get::<_, String>(8)?,
                         row.get::<_, String>(9)?,
-                        row.get::<_, i64>(10)?,
+                        row.get::<_, String>(10)?,
+                        row.get::<_, i64>(11)?,
                     ))
                 },
             )
@@ -596,22 +601,23 @@ impl SqliteStore {
                 .ok_or_else(|| AppError::Storage("invalid party kind".to_string()))?,
             party_id: parse_uuid(&row.1)?,
             party_name: row.2,
-            direction: if row.3 == "paid_to_farmer" {
+            party_code: row.3,
+            direction: if row.4 == "paid_to_farmer" {
                 PaymentDirection::PaidToFarmer
             } else {
                 PaymentDirection::ReceivedFromWholesaler
             },
-            amount: parse_money(&row.4)?,
-            method: row.5,
-            reference: row.6,
-            business_date: row.7,
-            created_at: row.8,
-            status: if row.9 == "voided" {
+            amount: parse_money(&row.5)?,
+            method: row.6,
+            reference: row.7,
+            business_date: row.8,
+            created_at: row.9,
+            status: if row.10 == "voided" {
                 RecordStatus::Voided
             } else {
                 RecordStatus::Posted
             },
-            revision: row.10,
+            revision: row.11,
         })
     }
 
@@ -1468,26 +1474,28 @@ impl Store for SqliteStore {
         &self,
         business_date: Option<&str>,
         search: &str,
+        item_id: Option<Uuid>,
         limit: i64,
         offset: i64,
     ) -> Result<Page<SaleView>, AppError> {
         self.with_conn(|conn| {
             let pattern = like_pattern(search);
-            let where_clause = "FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 ESCAPE '\\' OR lower(pw.name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pf.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pw.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(t.note,'')) LIKE ?2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2 ESCAPE '\\'))";
+            let item_filter = item_id.map(|id| id.to_string());
+            let where_clause = "FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 ESCAPE '\\' OR lower(pw.name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pf.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pw.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(t.note,'')) LIKE ?2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2 ESCAPE '\\')) AND (?3 IS NULL OR EXISTS (SELECT 1 FROM transaction_lines li WHERE li.transaction_id=t.id AND li.item_id=?3))";
             let total: i64 = conn
                 .query_row(
                     &format!("SELECT COUNT(*) {where_clause}"),
-                    params![business_date, pattern],
+                    params![business_date, pattern, item_filter],
                     |row| row.get(0),
                 )
                 .map_err(storage)?;
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT t.id {where_clause} ORDER BY t.created_at DESC, t.id DESC LIMIT ?3 OFFSET ?4"
+                    "SELECT t.id {where_clause} ORDER BY t.created_at DESC, t.id DESC LIMIT ?4 OFFSET ?5"
                 ))
                 .map_err(storage)?;
             let rows = stmt
-                .query_map(params![business_date, pattern, limit, offset], |row| {
+                .query_map(params![business_date, pattern, item_filter, limit, offset], |row| {
                     row.get::<_, String>(0)
                 })
                 .map_err(storage)?;

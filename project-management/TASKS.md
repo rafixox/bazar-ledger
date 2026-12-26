@@ -203,6 +203,15 @@ For each substantial task, add or link a detail section:
   long lists, query-level in Rust where data grows.
 - [x] TASK-416 `DONE` - Responsive layout at small, 1366x768,
   1920x1080, and large window sizes.
-- [ ] TASK-417 `IN_PROGRESS` - Custom theming: user picks any primary
+- [x] TASK-417 `DONE` - Custom theming: user picks any primary
   color, system generates secondary, tertiary, surfaces, and semantic
-  palette with contrast guard, on top of the old default UI.
+  palette with contrast guard, on top of the old default UI. Preset
+  swatches plus custom HSL sliders and hex field (no native color
+  input), light and dark preview, reset returns exactly to the old UI.
+  Stored on device only, not in backup files (docs/CUSTOM_THEME.md).
+- [x] TASK-418 `DONE` - Live ledger plain party names (no outline box),
+  farmer F-code and wholesaler W-code beside names, and filter by item
+  with a custom searchable picker at query level in Rust.
+- [ ] TASK-419 `IN_PROGRESS` - In-app updater with user permission:
+  Tauri updater plugin, GitHub Releases latest.json, signed updater
+  bundles, never silent.

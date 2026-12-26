@@ -245,11 +245,12 @@ export function Payments({
               <span>
                 <button
                   type="button"
-                  className="ghost party-link"
+                  className="party-link"
                   title={t.viewProfile}
                   onClick={() => onOpenProfile(payment.party_id)}
                 >
-                  {payment.party_name}
+                  <span className="party-name">{payment.party_name}</span>
+                  {payment.party_code && <small className="party-code">{payment.party_code}</small>}
                 </button>{" "}
                 <small>
                   {payment.business_date} ·{" "}

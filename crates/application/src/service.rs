@@ -418,6 +418,7 @@ impl LedgerService {
         &self,
         business_date: Option<&str>,
         search: &str,
+        item_id: Option<Uuid>,
         limit: i64,
         offset: i64,
     ) -> Result<Page<SaleView>, AppError> {
@@ -427,6 +428,7 @@ impl LedgerService {
         self.store.list_sales(
             business_date,
             search.trim(),
+            item_id,
             limit.clamp(1, 100_000),
             offset.max(0),
         )

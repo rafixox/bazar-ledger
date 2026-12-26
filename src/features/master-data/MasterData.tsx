@@ -146,7 +146,7 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
           {parties.map((party) => (
             <li key={party.id}>
               <span>
-                <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(party.id)}>{party.code} {party.name}</button>{" "}
+                <button type="button" className="party-link" title={t.viewProfile} onClick={() => onOpenProfile(party.id)}><span className="party-name">{party.name}</span>{party.code && <small className="party-code">{party.code}</small>}</button>{" "}
                 <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</small>
                 {" "}<small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>
               </span>

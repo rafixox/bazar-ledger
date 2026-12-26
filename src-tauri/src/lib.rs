@@ -192,12 +192,13 @@ fn list_sales(
     state: State<'_, AppState>,
     business_date: Option<String>,
     search: String,
+    item_id: Option<Uuid>,
     limit: i64,
     offset: i64,
 ) -> Result<Page<SaleView>, String> {
     state
         .service
-        .list_sales(business_date.as_deref(), &search, limit, offset)
+        .list_sales(business_date.as_deref(), &search, item_id, limit, offset)
         .map_err(map_error)
 }
 
@@ -512,7 +513,7 @@ async fn export_daily_summary_pdf(
     let dashboard = state.service.dashboard(&date).map_err(map_error)?;
     let sales = state
         .service
-        .list_sales(Some(&date), "", 100_000, 0)
+        .list_sales(Some(&date), "", None, 100_000, 0)
         .map_err(map_error)?;
     let payments = state
         .service
