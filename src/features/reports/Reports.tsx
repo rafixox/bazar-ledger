@@ -150,7 +150,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
       {tab === "daily" && (
       <div aria-label={t.dailyReport}>
         {dashboard && (
-          <dl className="stats">
+          <dl className="stats daily-stats">
             <div><dt>{t.turnover}</dt><dd>{formatMoney(dashboard.turnover)}</dd></div>
             <div><dt>{t.received}</dt><dd>{formatMoney(dashboard.received)}</dd></div>
             <div><dt>{t.paid}</dt><dd>{formatMoney(dashboard.paid)}</dd></div>
@@ -158,8 +158,10 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dashboard.wholesaler_outstanding)}</dd></div>
           </dl>
         )}
+        <div className="date-range">
         <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        </div>
         <button
           className="primary"
           onClick={() =>

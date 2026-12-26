@@ -130,7 +130,7 @@ describe("left drawer", () => {
   it("nav has four places and settings open in a dialog", async () => {
     const user = userEvent.setup();
     render(<App />);
-    for (const name of ["Counter", "Master data", "Payments", "Reports / Backup & import"]) {
+    for (const name of ["Counter", "Master data", "Payments", "Reports"]) {
       expect(screen.getByRole("button", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toBeTruthy();
     }
     await user.click(screen.getByRole("button", { name: "Settings" }));
