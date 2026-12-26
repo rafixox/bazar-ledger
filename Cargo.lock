@@ -40,7 +40,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "bazar-application"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "bazar-domain",
  "chrono",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "bazar-domain"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "rust_decimal",
  "serde",
@@ -61,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "bazar-infrastructure"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "bazar-application",
  "bazar-domain",

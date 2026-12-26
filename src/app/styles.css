@@ -1330,3 +1330,141 @@ button.primary:disabled:not(.danger-solid) { opacity: 0.55; }
 }
 .profile-table th { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .profile-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Square icon buttons: width always equals height, never stretched.
+   Root cause of tall narrow pills was the global button min-height
+   overriding the small fixed width of icon-only buttons. */
+:root {
+  --icon-btn: var(--control-h);
+  --icon-btn-compact: 32px;
+  --icon-btn-inline: 30px;
+}
+.icon-action,
+.icon-button {
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  min-width: var(--icon-btn);
+  min-height: var(--icon-btn);
+  max-width: var(--icon-btn);
+  max-height: var(--icon-btn);
+  aspect-ratio: 1;
+  flex: none;
+  align-self: center;
+  justify-self: end;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+.icon-only {
+  width: var(--icon-btn-compact);
+  height: var(--icon-btn-compact);
+  min-width: var(--icon-btn-compact);
+  min-height: var(--icon-btn-compact);
+  max-width: var(--icon-btn-compact);
+  max-height: var(--icon-btn-compact);
+  aspect-ratio: 1;
+  flex: none;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+.picker-chevron,
+.picker-clear {
+  width: var(--icon-btn-inline);
+  height: var(--icon-btn-inline);
+  min-width: var(--icon-btn-inline);
+  min-height: var(--icon-btn-inline);
+  aspect-ratio: 1;
+  flex: none;
+  padding: 0;
+}
+.picker-chevron { right: 4px; }
+.picker-clear { right: 36px; }
+.page-button,
+.page-size-button {
+  min-width: var(--icon-btn-compact);
+  height: var(--icon-btn-compact);
+  min-height: var(--icon-btn-compact);
+  padding: 0 var(--space-1);
+  display: inline-grid;
+  place-items: center;
+}
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.icon-action svg,
+.icon-button svg,
+.icon-only svg,
+.picker-chevron svg,
+.picker-clear svg {
+  display: block;
+  flex: none;
+}
+
+/* Design system compliance: shared tokens, no container stretch.
+   Tabs, buttons, icon buttons, cards, toolbars, and headers take their
+   size from tokens, never from a stretched grid or flex cell. */
+.profile {
+  display: grid;
+  gap: var(--gap-section);
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+}
+.profile-head { gap: var(--gap-form); }
+.profile-title {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-toolbar);
+  flex-wrap: wrap;
+}
+.profile-balance {
+  margin-left: 0;
+  text-align: left;
+  padding: var(--space-2) var(--pad-card);
+}
+.profile-actions { gap: var(--gap-button); }
+.profile-filters { gap: var(--gap-toolbar); padding-top: var(--gap-form); }
+.master-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--gap-tab);
+  flex-wrap: wrap;
+}
+.master-tab {
+  flex: none;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 var(--pad-control-x);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.profile-tabs { margin-bottom: 0; }
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap-section);
+  align-items: start;
+  columns: auto;
+}
+.profile-grid > section {
+  margin-bottom: 0;
+  height: auto;
+  align-self: start;
+  break-inside: auto;
+}
+@media (max-width: 900px) {
+  .profile-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.profile-grid .stats { gap: var(--gap-form); margin-bottom: var(--gap-section); }
+form > button { justify-self: start; }
+.sale-footer .primary,
+.dialog-actions button { justify-self: auto; }
+.panel-head { align-items: center; }

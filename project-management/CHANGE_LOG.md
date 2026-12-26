@@ -121,3 +121,10 @@ Spacing system, redesigned backup import/restore preview, date format
 setting (12 Dec 26 default), picker ID beside name with due/advance
 labels and right-side Add, counter form fixes, button hierarchy and
 selected states, profile sub tabs with filter tables.
+
+
+## v0.2.5 (2026-12-26)
+
+Square icon buttons (width equals height, never stretched), design
+system compliance pass: tabs, profile header, and overview sections on
+shared tokens with no container stretch or voids.

@@ -130,3 +130,25 @@ describe("form rhythm", () => {
     expect(styles).toContain("position: sticky;");
   });
 });
+
+
+describe("square icon buttons", () => {
+  it("keeps icon button width equal to height with no stretch", () => {
+    expect(styles).toContain("--icon-btn: var(--control-h);");
+    expect(styles).toContain("--icon-btn-compact: 32px;");
+    expect(styles).toContain("width: var(--icon-btn);\n  height: var(--icon-btn);");
+    expect(styles).toContain("width: var(--icon-btn-compact);\n  height: var(--icon-btn-compact);");
+    expect(styles).toContain("aspect-ratio: 1;");
+    expect(styles).toContain("align-self: center;");
+  });
+});
+
+
+describe("design system compliance", () => {
+  it("keeps tabs and profile sections on tokens without stretch", () => {
+    expect(styles).toContain(".profile-tabs { margin-bottom: 0; }");
+    expect(styles).toContain("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");
+    expect(styles).toContain("height: var(--control-h);\n  min-height: var(--control-h);");
+    expect(styles).toContain(".profile-balance {\n  margin-left: 0;");
+  });
+});

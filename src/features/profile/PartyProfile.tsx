@@ -448,25 +448,6 @@ export function PartyProfile({
               <dd>{totals.last_activity ? formatDisplayDate(totals.last_activity, locale, dateFormat) : "-"}</dd>
             </div>
           </dl>
-          <h3>{t.details}</h3>
-          <dl className="stats">
-            <div>
-              <dt>{t.name}</dt>
-              <dd>{party.name}</dd>
-            </div>
-            <div>
-              <dt>{t.phone}</dt>
-              <dd>{party.phone ?? "-"}</dd>
-            </div>
-            <div>
-              <dt>{t.villageAddress}</dt>
-              <dd>{party.address ?? "-"}</dd>
-            </div>
-            <div>
-              <dt>{t.enrolledOn}</dt>
-              <dd>{formatDisplayDate(profile.enrolled_at, locale, dateFormat)}</dd>
-            </div>
-          </dl>
         </section>
 
         <section className="panel" aria-label={t.recentActivity}>
