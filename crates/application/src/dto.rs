@@ -1,0 +1,177 @@
+use bazar_domain::{Money, PartyKind, PaymentDirection, Quantity, RecordStatus};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartyView {
+    pub id: Uuid,
+    pub kind: PartyKind,
+    pub name: String,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+    pub active: bool,
+    pub balance: Money,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateParty {
+    pub kind: PartyKind,
+    pub name: String,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ItemView {
+    pub id: Uuid,
+    pub name: String,
+    pub active: bool,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnitView {
+    pub id: Uuid,
+    pub name: String,
+    pub symbol: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriceRuleView {
+    pub id: Uuid,
+    pub item_id: Uuid,
+    pub unit_id: Uuid,
+    pub wholesaler_id: Option<Uuid>,
+    pub price: Money,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetPriceRule {
+    pub item_id: Uuid,
+    pub unit_id: Uuid,
+    pub wholesaler_id: Option<Uuid>,
+    pub price: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleLineInput {
+    pub item_id: Uuid,
+    pub unit_id: Uuid,
+    pub quantity: String,
+    pub unit_price: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordSale {
+    pub farmer_id: Uuid,
+    pub wholesaler_id: Uuid,
+    pub business_date: String,
+    pub note: Option<String>,
+    pub lines: Vec<SaleLineInput>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleLineView {
+    pub id: Uuid,
+    pub item_id: Uuid,
+    pub item_name: String,
+    pub unit_id: Uuid,
+    pub unit_name: String,
+    pub quantity: Quantity,
+    pub unit_price: Money,
+    pub line_total: Money,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleView {
+    pub id: Uuid,
+    pub farmer_id: Uuid,
+    pub farmer_name: String,
+    pub wholesaler_id: Uuid,
+    pub wholesaler_name: String,
+    pub business_date: String,
+    pub created_at: String,
+    pub total: Money,
+    pub status: RecordStatus,
+    pub revision: i64,
+    pub lines: Vec<SaleLineView>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordPayment {
+    pub party_kind: PartyKind,
+    pub party_id: Uuid,
+    pub direction: PaymentDirection,
+    pub amount: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub business_date: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaymentView {
+    pub id: Uuid,
+    pub party_kind: PartyKind,
+    pub party_id: Uuid,
+    pub party_name: String,
+    pub direction: PaymentDirection,
+    pub amount: Money,
+    pub method: String,
+    pub business_date: String,
+    pub created_at: String,
+    pub status: RecordStatus,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerEntryView {
+    pub id: Uuid,
+    pub party_kind: PartyKind,
+    pub party_id: Uuid,
+    pub source_type: String,
+    pub source_id: Uuid,
+    pub movement_type: String,
+    pub amount: Money,
+    pub business_date: String,
+    pub created_at: String,
+    pub reversal_of: Option<Uuid>,
+    pub running_balance: Money,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Dashboard {
+    pub business_date: String,
+    pub turnover: Money,
+    pub received: Money,
+    pub paid: Money,
+    pub farmer_payable: Money,
+    pub wholesaler_outstanding: Money,
+    pub sale_count: i64,
+    pub pending_sync: i64,
+    pub failed_sync: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Diagnostics {
+    pub database_healthy: bool,
+    pub schema_version: i64,
+    pub pending_sync: i64,
+    pub failed_sync: i64,
+    pub conflict_count: i64,
+    pub last_backup_at: Option<String>,
+    pub last_sync_at: Option<String>,
+    pub app_version: String,
+    pub market_id: Uuid,
+    pub device_id: Uuid,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ItemActivity {
+    pub item_name: String,
+    pub unit_name: String,
+    pub quantity: String,
+    pub total: Money,
+    pub sale_count: i64,
+}

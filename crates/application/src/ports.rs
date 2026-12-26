@@ -1,0 +1,72 @@
+use crate::{
+    AppError, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView, PartyView,
+    PaymentView, PriceRuleView, SaleView, UnitView,
+};
+use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
+use uuid::Uuid;
+
+pub trait Store: Send + Sync {
+    fn create_party(&self, party: Party) -> Result<PartyView, AppError>;
+    fn update_party(
+        &self,
+        id: Uuid,
+        name: &str,
+        phone: Option<String>,
+        address: Option<String>,
+        active: bool,
+    ) -> Result<PartyView, AppError>;
+    fn list_parties(
+        &self,
+        kind: Option<PartyKind>,
+        search: &str,
+    ) -> Result<Vec<PartyView>, AppError>;
+    fn get_party(&self, id: Uuid) -> Result<PartyView, AppError>;
+    fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
+    fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError>;
+    fn create_unit(&self, name: &str, symbol: &str) -> Result<UnitView, AppError>;
+    fn list_units(&self) -> Result<Vec<UnitView>, AppError>;
+    fn set_price_rule(
+        &self,
+        item_id: Uuid,
+        unit_id: Uuid,
+        wholesaler_id: Option<Uuid>,
+        price: Money,
+    ) -> Result<PriceRuleView, AppError>;
+    fn list_price_rules(&self) -> Result<Vec<PriceRuleView>, AppError>;
+    fn price_rules(&self) -> Result<Vec<PriceRule>, AppError>;
+    fn item_name(&self, id: Uuid) -> Result<String, AppError>;
+    fn unit_name(&self, id: Uuid) -> Result<String, AppError>;
+    fn post_sale(
+        &self,
+        sale: Sale,
+        business_date: &str,
+        note: Option<String>,
+    ) -> Result<SaleView, AppError>;
+    fn list_sales(
+        &self,
+        business_date: Option<&str>,
+        search: &str,
+        limit: i64,
+    ) -> Result<Vec<SaleView>, AppError>;
+    fn void_sale(&self, id: Uuid, reason: &str) -> Result<SaleView, AppError>;
+    fn post_payment(&self, payment: Payment, business_date: &str) -> Result<PaymentView, AppError>;
+    fn list_payments(
+        &self,
+        business_date: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<PaymentView>, AppError>;
+    fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError>;
+    fn opening_balance(
+        &self,
+        party_kind: PartyKind,
+        party_id: Uuid,
+        amount: Money,
+        business_date: &str,
+        reference: &str,
+    ) -> Result<LedgerEntryView, AppError>;
+    fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError>;
+    fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError>;
+    fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
+    fn diagnostics(&self) -> Result<Diagnostics, AppError>;
+    fn export_sales_csv(&self, from: &str, to: &str) -> Result<String, AppError>;
+}
