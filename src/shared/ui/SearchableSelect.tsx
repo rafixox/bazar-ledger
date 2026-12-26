@@ -47,6 +47,7 @@ export function SearchableSelect({
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const suppressInitialOpen = useRef(autoFocus);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -174,6 +175,10 @@ export function SearchableSelect({
           placeholder={placeholder ?? label}
           value={open && searchable ? query : (selected?.label ?? "")}
           onFocus={() => {
+            if (suppressInitialOpen.current) {
+              suppressInitialOpen.current = false;
+              return;
+            }
             if (!open) openList();
           }}
           onClick={() => {

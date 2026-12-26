@@ -320,3 +320,13 @@ thead th { border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--
 }
 .stamp.voided { color: var(--danger); }
 .panel { box-shadow: none; }
+main { display: flex; flex-direction: column; }
+.counter-layout { flex: 1; }
+.panel-slot { min-height: 0; }
+.panel-slot > .panel { max-height: none; }
+.sale-footer {
+  position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 0 12px 4px;
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.sale-footer .total-row { border-top: none; padding: 7px 0 2px; }
+.header-controls .field { min-width: 118px; }

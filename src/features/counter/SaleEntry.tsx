@@ -216,19 +216,21 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         className="ghost"
         onClick={() => setLines([...lines, { itemId: "", unitId: lines[0]?.unitId ?? "", quantity: "", unitPrice: "" }])}
       >
-        + {t.addLine}
+        <PlusIcon size={13} /> {t.addLine}
       </button>
       <label>
         {t.note}
         <input value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
-      <div className="total-row">
-        <span>{t.total}</span>
-        <strong>{formatMoney(total.toFixed(2))}</strong>
+      <div className="sale-footer">
+        <div className="total-row">
+          <span>{t.total}</span>
+          <strong>{formatMoney(total.toFixed(2))}</strong>
+        </div>
+        <button className="primary" disabled={saving} type="submit">
+          {editing ? t.edit : t.saveSale}
+        </button>
       </div>
-      <button className="primary" disabled={saving} type="submit">
-        {editing ? t.edit : t.saveSale}
-      </button>
       {quickEnroll && (
         <div className="modal-backdrop" role="presentation" onClick={() => setQuickEnroll(null)}>
           <div
