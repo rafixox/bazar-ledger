@@ -1,0 +1,100 @@
+import type { MessageKey } from "../i18n/messages";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
+import { SearchableSelect } from "./SearchableSelect";
+
+interface Props {
+  t: Record<MessageKey, string>;
+  total: number;
+  page: number;
+  pageSize: number;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+}
+
+export const PAGE_SIZES = [10, 25, 50, 100];
+
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+export function clampPage(page: number, total: number, pageSize: number): number {
+  return Math.min(Math.max(0, page), pageCount(total, pageSize) - 1);
+}
+
+function pageWindow(page: number, pages: number): Array<number | "gap"> {
+  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index);
+  const wanted = [0, page - 1, page, page + 1, pages - 1].filter(
+    (value, index, all) => value >= 0 && value < pages && all.indexOf(value) === index,
+  );
+  wanted.sort((a, b) => a - b);
+  const result: Array<number | "gap"> = [];
+  for (const value of wanted) {
+    const last = result[result.length - 1];
+    if (typeof last === "number" && value - last > 1) result.push("gap");
+    result.push(value);
+  }
+  return result;
+}
+
+export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Props) {
+  const pages = pageCount(total, pageSize);
+  const current = clampPage(page, total, pageSize);
+  const from = total === 0 ? 0 : current * pageSize + 1;
+  const to = Math.min(total, (current + 1) * pageSize);
+  return (
+    <nav className="pagination" aria-label={t.pagination}>
+      <span className="pagination-range" aria-live="polite">
+        {from}–{to} {t.of} {total}
+      </span>
+      <button
+        type="button"
+        className="ghost page-button"
+        aria-label={t.previousPage}
+        title={t.previousPage}
+        disabled={current === 0}
+        onClick={() => onPage(current - 1)}
+      >
+        <ChevronLeftIcon size={14} />
+      </button>
+      {pageWindow(current, pages).map((value, index) =>
+        value === "gap" ? (
+          <span key={`gap-${index}`} className="pagination-gap" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <button
+            key={value}
+            type="button"
+            className={value === current ? "page-button current" : "ghost page-button"}
+            aria-label={`${t.page} ${value + 1}`}
+            aria-current={value === current ? "page" : undefined}
+            onClick={() => onPage(value)}
+          >
+            {value + 1}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        className="ghost page-button"
+        aria-label={t.nextPage}
+        title={t.nextPage}
+        disabled={current >= pages - 1}
+        onClick={() => onPage(current + 1)}
+      >
+        <ChevronRightIcon size={14} />
+      </button>
+      <div className="pagination-size">
+        <SearchableSelect
+          label={t.perPage}
+          value={String(pageSize)}
+          searchable={false}
+          clearLabel={t.clear}
+          optionsLabel={t.options}
+          options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
+          onChange={(value) => onPageSize(Number(value))}
+        />
+      </div>
+    </nav>
+  );
+}

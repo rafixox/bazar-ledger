@@ -1,7 +1,7 @@
 use crate::ports::Store;
 use crate::{
     AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment,
+    LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment,
     RecordSale, SaleView, SetPriceRule, UnitView,
 };
 use bazar_domain::{resolve_price, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine};
@@ -177,6 +177,23 @@ impl LedgerService {
         search: &str,
     ) -> Result<Vec<PartyView>, AppError> {
         self.store.list_parties(kind, search.trim())
+    }
+
+    pub fn list_parties_page(
+        &self,
+        kind: Option<PartyKind>,
+        search: &str,
+        include_inactive: bool,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<PartyView>, AppError> {
+        self.store.list_parties_page(
+            kind,
+            search.trim(),
+            include_inactive,
+            limit.clamp(1, 500),
+            offset.max(0),
+        )
     }
 
     pub fn create_item(&self, name: &str) -> Result<ItemView, AppError> {
@@ -402,12 +419,17 @@ impl LedgerService {
         business_date: Option<&str>,
         search: &str,
         limit: i64,
-    ) -> Result<Vec<SaleView>, AppError> {
+        offset: i64,
+    ) -> Result<Page<SaleView>, AppError> {
         if let Some(date) = business_date {
             validate_date(date)?;
         }
-        self.store
-            .list_sales(business_date, search.trim(), limit.clamp(1, 100_000))
+        self.store.list_sales(
+            business_date,
+            search.trim(),
+            limit.clamp(1, 100_000),
+            offset.max(0),
+        )
     }
 
     pub fn void_sale(&self, id: Uuid, reason: &str) -> Result<SaleView, AppError> {
@@ -441,13 +463,19 @@ impl LedgerService {
     pub fn list_payments(
         &self,
         business_date: Option<&str>,
+        search: &str,
         limit: i64,
-    ) -> Result<Vec<PaymentView>, AppError> {
+        offset: i64,
+    ) -> Result<Page<PaymentView>, AppError> {
         if let Some(date) = business_date {
             validate_date(date)?;
         }
-        self.store
-            .list_payments(business_date, limit.clamp(1, 100_000))
+        self.store.list_payments(
+            business_date,
+            search.trim(),
+            limit.clamp(1, 100_000),
+            offset.max(0),
+        )
     }
 
     pub fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError> {
@@ -508,6 +536,16 @@ impl LedgerService {
 
     pub fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError> {
         self.store.party_ledger(party_id)
+    }
+
+    pub fn party_ledger_page(
+        &self,
+        party_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<LedgerEntryView>, AppError> {
+        self.store
+            .party_ledger_page(party_id, limit.clamp(1, 500), offset.max(0))
     }
 
     pub fn party_profile(

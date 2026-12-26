@@ -1,7 +1,7 @@
 use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, SCHEMA_VERSION};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule,
+    LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule,
     ProfileTotals, SaleLineView, SaleView, Store, UnitView,
 };
 use bazar_domain::{
@@ -1051,6 +1051,45 @@ impl Store for SqliteStore {
         })
     }
 
+    fn list_parties_page(
+        &self,
+        kind: Option<PartyKind>,
+        search: &str,
+        include_inactive: bool,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<PartyView>, AppError> {
+        self.with_conn(|conn| {
+            let pattern = like_pattern(search);
+            let kind_str = kind.map(|k| k.as_str());
+            let total: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM parties WHERE (?1 IS NULL OR kind=?1) AND (?3 OR active=1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\')",
+                    params![kind_str, pattern, include_inactive],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            let mut stmt = conn
+                .prepare("SELECT id FROM parties WHERE (?1 IS NULL OR kind=?1) AND (?3 OR active=1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name LIMIT ?4 OFFSET ?5")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![kind_str, pattern, include_inactive, limit, offset], |row| {
+                    row.get::<_, String>(0)
+                })
+                .map_err(storage)?;
+            let mut ids = Vec::new();
+            for row in rows {
+                ids.push(parse_uuid(&row.map_err(storage)?)?);
+            }
+            drop(stmt);
+            let items = ids
+                .into_iter()
+                .map(|id| Self::party_view(conn, id))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Page { items, total, limit, offset })
+        })
+    }
+
     fn get_party(&self, id: Uuid) -> Result<PartyView, AppError> {
         self.with_conn(|conn| Self::party_view(conn, id))
     }
@@ -1430,23 +1469,38 @@ impl Store for SqliteStore {
         business_date: Option<&str>,
         search: &str,
         limit: i64,
-    ) -> Result<Vec<SaleView>, AppError> {
+        offset: i64,
+    ) -> Result<Page<SaleView>, AppError> {
         self.with_conn(|conn| {
             let pattern = like_pattern(search);
-            let mut stmt = conn
-                .prepare(
-                    "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 ESCAPE '\\' OR lower(pw.name) LIKE ?2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2 ESCAPE '\\')) ORDER BY t.created_at DESC LIMIT ?3",
+            let where_clause = "FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE (?1 IS NULL OR t.business_date=?1) AND (lower(pf.name) LIKE ?2 ESCAPE '\\' OR lower(pw.name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pf.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pw.code,'')) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(t.note,'')) LIKE ?2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?2 ESCAPE '\\'))";
+            let total: i64 = conn
+                .query_row(
+                    &format!("SELECT COUNT(*) {where_clause}"),
+                    params![business_date, pattern],
+                    |row| row.get(0),
                 )
                 .map_err(storage)?;
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT t.id {where_clause} ORDER BY t.created_at DESC, t.id DESC LIMIT ?3 OFFSET ?4"
+                ))
+                .map_err(storage)?;
             let rows = stmt
-                .query_map(params![business_date, pattern, limit], |row| row.get::<_, String>(0))
+                .query_map(params![business_date, pattern, limit, offset], |row| {
+                    row.get::<_, String>(0)
+                })
                 .map_err(storage)?;
             let mut ids = Vec::new();
             for row in rows {
                 ids.push(parse_uuid(&row.map_err(storage)?)?);
             }
             drop(stmt);
-            ids.into_iter().map(|id| Self::sale_view(conn, id)).collect()
+            let items = ids
+                .into_iter()
+                .map(|id| Self::sale_view(conn, id))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Page { items, total, limit, offset })
         })
     }
 
@@ -1563,21 +1617,40 @@ impl Store for SqliteStore {
     fn list_payments(
         &self,
         business_date: Option<&str>,
+        search: &str,
         limit: i64,
-    ) -> Result<Vec<PaymentView>, AppError> {
+        offset: i64,
+    ) -> Result<Page<PaymentView>, AppError> {
         self.with_conn(|conn| {
+            let pattern = like_pattern(search);
+            let where_clause = "FROM payments p JOIN parties pa ON pa.id=p.party_id WHERE (?1 IS NULL OR p.business_date=?1) AND (lower(pa.name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(pa.code,'')) LIKE ?2 ESCAPE '\\' OR lower(p.method) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(p.reference,'')) LIKE ?2 ESCAPE '\\')";
+            let total: i64 = conn
+                .query_row(
+                    &format!("SELECT COUNT(*) {where_clause}"),
+                    params![business_date, pattern],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
             let mut stmt = conn
-                .prepare("SELECT id FROM payments WHERE (?1 IS NULL OR business_date=?1) ORDER BY created_at DESC LIMIT ?2")
+                .prepare(&format!(
+                    "SELECT p.id {where_clause} ORDER BY p.created_at DESC, p.id DESC LIMIT ?3 OFFSET ?4"
+                ))
                 .map_err(storage)?;
             let rows = stmt
-                .query_map(params![business_date, limit], |row| row.get::<_, String>(0))
+                .query_map(params![business_date, pattern, limit, offset], |row| {
+                    row.get::<_, String>(0)
+                })
                 .map_err(storage)?;
             let mut ids = Vec::new();
             for row in rows {
                 ids.push(parse_uuid(&row.map_err(storage)?)?);
             }
             drop(stmt);
-            ids.into_iter().map(|id| Self::payment_view(conn, id)).collect()
+            let items = ids
+                .into_iter()
+                .map(|id| Self::payment_view(conn, id))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Page { items, total, limit, offset })
         })
     }
 
@@ -1756,6 +1829,28 @@ impl Store for SqliteStore {
         })
     }
 
+    fn party_ledger_page(
+        &self,
+        party_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<LedgerEntryView>, AppError> {
+        let mut all = self.party_ledger(party_id)?;
+        let total = all.len() as i64;
+        all.reverse();
+        let items = all
+            .into_iter()
+            .skip(offset.max(0) as usize)
+            .take(limit.max(1) as usize)
+            .collect();
+        Ok(Page {
+            items,
+            total,
+            limit,
+            offset,
+        })
+    }
+
     fn party_profile(
         &self,
         party_id: Uuid,
@@ -1846,6 +1941,21 @@ impl Store for SqliteStore {
                 .map(|id| Self::payment_view(conn, id))
                 .collect::<Result<Vec<_>, _>>()?;
 
+            let count_rows = |sql: &str| -> Result<i64, AppError> {
+                conn.query_row(
+                    sql,
+                    params![party_id.to_string(), from, to, pattern],
+                    |row| row.get(0),
+                )
+                .map_err(storage)
+            };
+            let total_sales = count_rows(&format!(
+                "SELECT COUNT(*) FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 ESCAPE '\\' OR lower(pw.name) LIKE ?4 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4 ESCAPE '\\'))"
+            ))?;
+            let total_payments = count_rows(
+                "SELECT COUNT(*) FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 ESCAPE '\\' OR lower(direction) LIKE ?4 ESCAPE '\\' OR lower(COALESCE(reference,'')) LIKE ?4 ESCAPE '\\')",
+            )?;
+
             let mut stmt = conn
                 .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY created_at,id")
                 .map_err(storage)?;
@@ -1898,6 +2008,7 @@ impl Store for SqliteStore {
                 })
                 .collect();
             ledger.reverse();
+            let total_ledger = ledger.len() as i64;
             let has_more_ledger = ledger.len() as i64 > offset + limit;
             let ledger: Vec<LedgerEntryView> = ledger
                 .into_iter()
@@ -1998,6 +2109,9 @@ impl Store for SqliteStore {
                 has_more_sales,
                 has_more_payments,
                 has_more_ledger,
+                total_sales,
+                total_payments,
+                total_ledger,
             })
         })
     }

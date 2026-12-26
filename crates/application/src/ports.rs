@@ -1,6 +1,6 @@
 use crate::{
     AppError, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView,
-    PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
+    Page, PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -38,6 +38,14 @@ pub trait Store: Send + Sync {
         kind: Option<PartyKind>,
         search: &str,
     ) -> Result<Vec<PartyView>, AppError>;
+    fn list_parties_page(
+        &self,
+        kind: Option<PartyKind>,
+        search: &str,
+        include_inactive: bool,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<PartyView>, AppError>;
     fn get_party(&self, id: Uuid) -> Result<PartyView, AppError>;
     fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
     fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError>;
@@ -74,7 +82,8 @@ pub trait Store: Send + Sync {
         business_date: Option<&str>,
         search: &str,
         limit: i64,
-    ) -> Result<Vec<SaleView>, AppError>;
+        offset: i64,
+    ) -> Result<Page<SaleView>, AppError>;
     fn void_sale(&self, id: Uuid, reason: &str) -> Result<SaleView, AppError>;
     fn edit_sale(
         &self,
@@ -87,8 +96,10 @@ pub trait Store: Send + Sync {
     fn list_payments(
         &self,
         business_date: Option<&str>,
+        search: &str,
         limit: i64,
-    ) -> Result<Vec<PaymentView>, AppError>;
+        offset: i64,
+    ) -> Result<Page<PaymentView>, AppError>;
     fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError>;
     fn edit_payment(
         &self,
@@ -108,6 +119,12 @@ pub trait Store: Send + Sync {
         reference: &str,
     ) -> Result<LedgerEntryView, AppError>;
     fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError>;
+    fn party_ledger_page(
+        &self,
+        party_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Page<LedgerEntryView>, AppError>;
     fn party_profile(
         &self,
         party_id: Uuid,

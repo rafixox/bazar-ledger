@@ -3,6 +3,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub total: i64,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PartyView {
     pub id: Uuid,
     pub code: String,
@@ -227,4 +235,7 @@ pub struct PartyProfile {
     pub has_more_sales: bool,
     pub has_more_payments: bool,
     pub has_more_ledger: bool,
+    pub total_sales: i64,
+    pub total_payments: i64,
+    pub total_ledger: i64,
 }

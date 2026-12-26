@@ -1,6 +1,6 @@
 use bazar_application::{
     AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, LedgerService, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    LedgerEntryView, LedgerService, Page, PartyProfile, PartyView, PaymentView, PriceRuleView,
     RecordPayment,
     RecordSale, SaleView, SetPriceRule, UnitView,
 };
@@ -39,6 +39,21 @@ fn list_parties(
     search: String,
 ) -> Result<Vec<PartyView>, String> {
     state.service.list_parties(kind, &search).map_err(map_error)
+}
+
+#[tauri::command]
+fn list_parties_page(
+    state: State<'_, AppState>,
+    kind: Option<PartyKind>,
+    search: String,
+    include_inactive: bool,
+    limit: i64,
+    offset: i64,
+) -> Result<Page<PartyView>, String> {
+    state
+        .service
+        .list_parties_page(kind, &search, include_inactive, limit, offset)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -178,10 +193,11 @@ fn list_sales(
     business_date: Option<String>,
     search: String,
     limit: i64,
-) -> Result<Vec<SaleView>, String> {
+    offset: i64,
+) -> Result<Page<SaleView>, String> {
     state
         .service
-        .list_sales(business_date.as_deref(), &search, limit)
+        .list_sales(business_date.as_deref(), &search, limit, offset)
         .map_err(map_error)
 }
 
@@ -212,11 +228,13 @@ fn record_payment(
 fn list_payments(
     state: State<'_, AppState>,
     business_date: Option<String>,
+    search: String,
     limit: i64,
-) -> Result<Vec<PaymentView>, String> {
+    offset: i64,
+) -> Result<Page<PaymentView>, String> {
     state
         .service
-        .list_payments(business_date.as_deref(), limit)
+        .list_payments(business_date.as_deref(), &search, limit, offset)
         .map_err(map_error)
 }
 
@@ -265,6 +283,19 @@ fn party_ledger(
     party_id: Uuid,
 ) -> Result<Vec<LedgerEntryView>, String> {
     state.service.party_ledger(party_id).map_err(map_error)
+}
+
+#[tauri::command]
+fn party_ledger_page(
+    state: State<'_, AppState>,
+    party_id: Uuid,
+    limit: i64,
+    offset: i64,
+) -> Result<Page<LedgerEntryView>, String> {
+    state
+        .service
+        .party_ledger_page(party_id, limit, offset)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -481,17 +512,17 @@ async fn export_daily_summary_pdf(
     let dashboard = state.service.dashboard(&date).map_err(map_error)?;
     let sales = state
         .service
-        .list_sales(Some(&date), "", 100_000)
+        .list_sales(Some(&date), "", 100_000, 0)
         .map_err(map_error)?;
     let payments = state
         .service
-        .list_payments(Some(&date), 100_000)
+        .list_payments(Some(&date), "", 100_000, 0)
         .map_err(map_error)?;
     let activity = state
         .service
         .item_activity(&date, &date)
         .map_err(map_error)?;
-    let bytes = daily_summary_pdf(&dashboard, &sales, &payments, &activity);
+    let bytes = daily_summary_pdf(&dashboard, &sales.items, &payments.items, &activity);
     save_pdf(
         &app,
         &dialog_title(
@@ -553,6 +584,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_parties,
+            list_parties_page,
             create_party,
             check_party_duplicates,
             merge_parties,
@@ -577,6 +609,7 @@ pub fn run() {
             edit_payment,
             opening_balance,
             party_ledger,
+            party_ledger_page,
             party_profile,
             dashboard,
             item_activity,

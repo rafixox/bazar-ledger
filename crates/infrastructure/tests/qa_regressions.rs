@@ -112,7 +112,10 @@ fn invalid_calendar_dates_and_reversed_ranges_are_rejected() {
         .service
         .export_sales_csv("2026-12-26", "2026-12-01")
         .is_err());
-    assert!(seed.service.list_sales(Some("not-a-date"), "", 10).is_err());
+    assert!(seed
+        .service
+        .list_sales(Some("not-a-date"), "", 10, 0)
+        .is_err());
 }
 
 #[test]
@@ -202,9 +205,9 @@ fn sale_note_and_payment_reference_survive_and_are_visible() {
     assert_eq!(payment.reference.as_deref(), Some("txn 99"));
     let listed = seed
         .service
-        .list_payments(Some("2026-12-26"), 10)
+        .list_payments(Some("2026-12-26"), "", 10, 0)
         .expect("payments");
-    assert_eq!(listed[0].reference.as_deref(), Some("txn 99"));
+    assert_eq!(listed.items[0].reference.as_deref(), Some("txn 99"));
 }
 
 #[test]
@@ -596,4 +599,42 @@ fn import_checksum_mismatch_aborts() {
         .import_backup_file(&backup, Some(&preview.file_sha256))
         .expect("import with matching checksum");
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn paged_queries_report_totals_and_honor_offset_and_search() {
+    let seed = seeded();
+    for quantity in ["1", "2", "3"] {
+        sale(&seed, quantity, Some("10"), Some("morning lot"));
+    }
+    let first = seed.service.list_sales(None, "", 2, 0).expect("page 1");
+    assert_eq!(first.total, 3);
+    assert_eq!(first.items.len(), 2);
+    let second = seed.service.list_sales(None, "", 2, 2).expect("page 2");
+    assert_eq!(second.total, 3);
+    assert_eq!(second.items.len(), 1);
+    assert_ne!(first.items[0].id, second.items[0].id);
+    let searched = seed
+        .service
+        .list_sales(None, "morning", 10, 0)
+        .expect("note search");
+    assert_eq!(searched.total, 3);
+    let parties = seed
+        .service
+        .list_parties_page(None, "", true, 1, 1)
+        .expect("parties page");
+    assert_eq!(parties.total, 2);
+    assert_eq!(parties.items.len(), 1);
+    let ledger = seed
+        .service
+        .party_ledger_page(seed.farmer, 2, 0)
+        .expect("ledger page");
+    assert_eq!(ledger.total, 3);
+    assert_eq!(ledger.items.len(), 2);
+    let profile = seed
+        .service
+        .party_profile(seed.farmer, None, None, "", 2, 0)
+        .expect("profile");
+    assert_eq!(profile.total_sales, 3);
+    assert_eq!(profile.total_ledger, 3);
 }

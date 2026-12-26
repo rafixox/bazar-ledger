@@ -90,10 +90,12 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
 
     let dashboard = service.dashboard("2026-12-26").expect("dashboard");
     let sales = service
-        .list_sales(Some("2026-12-26"), "", 100)
+        .list_sales(Some("2026-12-26"), "", 100, 0)
+        .map(|page| page.items)
         .expect("sales");
     let payments = service
-        .list_payments(Some("2026-12-26"), 100)
+        .list_payments(Some("2026-12-26"), "", 100, 0)
+        .map(|page| page.items)
         .expect("payments");
     let activity = service
         .item_activity("2026-12-26", "2026-12-26")

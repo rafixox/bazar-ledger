@@ -4,6 +4,9 @@ export type PartyKind = "farmer" | "wholesaler";
 export type PaymentDirection = "paid_to_farmer" | "received_from_wholesaler";
 export type RecordStatus = "posted" | "voided";
 
+export interface Page<T> {
+  items: T[]; total: number; limit: number; offset: number;
+}
 export interface Party {
   id: string; code: string; kind: PartyKind; name: string; phone: string | null;
   address: string | null; active: boolean; merged_into_id: string | null;
@@ -85,6 +88,7 @@ export interface PartyProfile {
   sales: Sale[]; payments: Payment[]; ledger: LedgerEntry[];
   item_summary: ItemActivity[]; price_rules: ProfilePriceRule[];
   has_more_sales: boolean; has_more_payments: boolean; has_more_ledger: boolean;
+  total_sales: number; total_payments: number; total_ledger: number;
 }
 
 export interface RecordSaleInput {
@@ -128,6 +132,13 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   listParties: (kind: PartyKind | null, search: string) =>
     call<Party[]>("list_parties", { kind, search }),
+  listPartiesPage: (
+    kind: PartyKind | null,
+    search: string,
+    includeInactive: boolean,
+    limit: number,
+    offset: number,
+  ) => call<Page<Party>>("list_parties_page", { kind, search, includeInactive, limit, offset }),
   createParty: (
     kind: PartyKind,
     name: string,
@@ -168,13 +179,13 @@ export const api = {
   suggestedPrice: (itemId: string, unitId: string, wholesalerId: string) =>
     call<PriceRule | null>("suggested_price", { itemId, unitId, wholesalerId }),
   recordSale: (input: RecordSaleInput) => call<Sale>("record_sale", { input }),
-  listSales: (businessDate: string | null, search: string, limit: number) =>
-    call<Sale[]>("list_sales", { businessDate, search, limit }),
+  listSales: (businessDate: string | null, search: string, limit: number, offset: number) =>
+    call<Page<Sale>>("list_sales", { businessDate, search, limit, offset }),
   voidSale: (id: string, reason: string) => call<Sale>("void_sale", { id, reason }),
   editSale: (id: string, input: RecordSaleInput, reason: string) => call<Sale>("edit_sale", { id, input, reason }),
   recordPayment: (input: RecordPaymentInput) => call<Payment>("record_payment", { input }),
-  listPayments: (businessDate: string | null, limit: number) =>
-    call<Payment[]>("list_payments", { businessDate, limit }),
+  listPayments: (businessDate: string | null, search: string, limit: number, offset: number) =>
+    call<Page<Payment>>("list_payments", { businessDate, search, limit, offset }),
   voidPayment: (id: string, reason: string) => call<Payment>("void_payment", { id, reason }),
   editPayment: (
     id: string,
@@ -187,6 +198,8 @@ export const api = {
   openingBalance: (partyId: string, amount: string, businessDate: string, reference: string) =>
     call<LedgerEntry>("opening_balance", { partyId, amount, businessDate, reference }),
   partyLedger: (partyId: string) => call<LedgerEntry[]>("party_ledger", { partyId }),
+  partyLedgerPage: (partyId: string, limit: number, offset: number) =>
+    call<Page<LedgerEntry>>("party_ledger_page", { partyId, limit, offset }),
   partyProfile: (
     partyId: string,
     from: string | null,
