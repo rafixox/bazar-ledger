@@ -24,6 +24,13 @@ dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 - [ ] `cargo test --workspace` and `pnpm build`
 - [ ] Check CI status on `rafixox/bazar-ledger`
 
+## Backlog awaiting go-ahead
+
+15 smart features (TASK-422 to TASK-436) are recorded in
+`project-management/BACKLOG.md` by owner decision on 2026-12-26.
+All are NOT_STARTED. Do not implement any of them until the owner
+gives the go-ahead for a specific item.
+
 ## Next task
 
 **BLK-009 reconciliation when the owner shares PRD.md**: compare interim
