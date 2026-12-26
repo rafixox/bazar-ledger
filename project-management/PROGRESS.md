@@ -79,3 +79,29 @@ Timezone: Asia/Dhaka
 1. BLK-009: reconcile when owner shares PRD.md.
 2. BLK-012: owner adds signing secrets, then verify signed installers.
 3. TASK-1005/1006 manual smoke on real macOS/Windows machines.
+
+## 2026-12-26 khata brand identity
+
+- TASK-413 / DEC-012 DONE: professional color system and typography as
+  a brand trait. Khata paper light theme, ink at night dark theme,
+  bottle green drawer with marigold active item, farmer payable paddy
+  green, wholesaler receivable brick, money in bottle green, money out
+  brick, due turmeric, paid stamp green, voided muted with label,
+  fountain pen ink focus in light and marigold focus in dark.
+- Fonts bundled locally under SIL OFL 1.1 with license files: Hind
+  Siliguri interface (Bangla and English), Fraunces and Noto Serif
+  Bengali display, IBM Plex Mono tabular figures. No web fonts.
+- Logo mark kept, recolored; all platform icons, favicon, in-app mark
+  regenerated. PDF reports get a bottle green header band and marigold
+  rule. docs/BRAND.md records palette, roles, typography, measured
+  WCAG AA contrast, and do and do not rules. Guard test bans the old
+  generic palette.
+- All screenshots refreshed (counter light, dark, Bangla dark,
+  collapsed, ledger maximized, enrollment, payments, reports, farmer
+  and wholesaler profiles, empty profile) from the real Tauri app
+  under Xvfb with fictional data. Temporary screenshot view patch
+  reverted and grep verified absent; seed data stayed in a temp home.
+- Verification: cargo fmt and clippy clean, cargo test 49 passed,
+  src-tauri cargo check passed, npm lint, typecheck, test 39 passed,
+  build passed. Grep: no native controls, no em dashes in UI copy,
+  radius at most 4px.

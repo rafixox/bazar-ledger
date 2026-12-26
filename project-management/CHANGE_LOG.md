@@ -113,3 +113,15 @@ Xvfb with fictional data: counter-light (4px radius), farmer-profile,
 wholesaler-profile, farmer-profile-empty. Temporary screenshot seed and
 initial-state patch reverted and verified absent; original app data
 restored.
+
+## 2026-12-26 khata brand identity (TASK-413, DEC-012)
+
+- New color system rooted in a Bangladeshi market khata: khata paper,
+  bottle green, turmeric, marigold, brick, jute. Semantic tokens for
+  farmer payable, wholesaler receivable, money in and out, due, paid,
+  voided, warning, success, danger, focus, selected, and disabled in
+  light and dark themes, with measured WCAG AA contrast in
+  `docs/BRAND.md`.
+- Bundled typography: Hind Siliguri, Fraunces, Noto Serif Bengali, IBM
+  Plex Mono figures, with OFL license files. Logo and icons recolored,
+  PDF header band added, screenshots refreshed, guard test added.
