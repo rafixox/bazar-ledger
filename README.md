@@ -5,6 +5,30 @@ wholesalers through an operator, and daily transaction entry, party
 management, payments/receipts, ledgers, reports, and backup/restore must
 work without internet, a browser, online registration, or technical setup.
 
+## Screenshots
+
+Sample data shown for illustration; no real customer data.
+
+### Counter — light theme
+
+![Bazar Ledger counter in light theme](docs/screenshots/counter-light.png)
+
+### Counter — dark theme
+
+![Bazar Ledger counter in dark theme](docs/screenshots/counter-dark.png)
+
+### Payments and receipts
+
+![Bazar Ledger payments and receipts](docs/screenshots/payments-light.png)
+
+### Reports and settings
+
+![Bazar Ledger reports and settings](docs/screenshots/reports-light.png)
+
+### Counter — Bangla, dark theme
+
+![Bazar Ledger counter in Bangla with dark theme](docs/screenshots/counter-bangla-dark.png)
+
 ## Stack
 
 - Tauri 2 desktop shell (macOS, Windows, Linux)
