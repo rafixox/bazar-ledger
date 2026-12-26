@@ -82,6 +82,11 @@ impl SqliteStore {
         let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(storage)?;
+        if current > SCHEMA_VERSION {
+            return Err(AppError::Validation(format!(
+                "database schema version {current} is newer than this app supports ({SCHEMA_VERSION}); update Bazar Ledger before opening this data file"
+            )));
+        }
         if current < SCHEMA_VERSION {
             if current > 0 {
                 if let Some(path) = path {
