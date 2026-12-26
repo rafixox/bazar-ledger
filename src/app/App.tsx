@@ -6,7 +6,6 @@ import {
   type Diagnostics,
   type Item,
   type Party,
-  type Payment,
   type PriceRule,
   type Sale,
   type Unit,
@@ -84,8 +83,7 @@ export function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [priceRules, setPriceRules] = useState<PriceRule[]>([]);
-  const [sales, setSales] = useState<Sale[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
@@ -182,23 +180,20 @@ export function App() {
       api.listItems(""),
       api.listUnits(),
       api.listPriceRules(),
-      api.listSales(null, "", 500),
-      api.listPayments(null, 500),
       api.dashboard(date),
       api.diagnostics(),
     ]);
     if (refreshSeq.current !== seq) return;
-    const [farmersR, wholesalersR, itemsR, unitsR, rulesR, salesR, paymentsR, dashboardR, diagnosticsR] =
+    const [farmersR, wholesalersR, itemsR, unitsR, rulesR, dashboardR, diagnosticsR] =
       results;
     if (farmersR.status === "fulfilled") setFarmers(farmersR.value);
     if (wholesalersR.status === "fulfilled") setWholesalers(wholesalersR.value);
     if (itemsR.status === "fulfilled") setItems(itemsR.value);
     if (unitsR.status === "fulfilled") setUnits(unitsR.value);
     if (rulesR.status === "fulfilled") setPriceRules(rulesR.value);
-    if (salesR.status === "fulfilled") setSales(salesR.value);
-    if (paymentsR.status === "fulfilled") setPayments(paymentsR.value);
     if (dashboardR.status === "fulfilled") setDashboard(dashboardR.value);
     if (diagnosticsR.status === "fulfilled") setDiagnostics(diagnosticsR.value);
+    setRefreshKey((key) => key + 1);
     const failed = results.find((result) => result.status === "rejected");
     if (failed && failed.status === "rejected") {
       notify(errorText(failed.reason, messages(locale)), true);
@@ -560,7 +555,7 @@ export function App() {
             <div className="panel-slot ledger-slot">
               <LiveLedger
                 t={t}
-                sales={sales}
+                refreshKey={refreshKey}
                 onChanged={refresh}
                 notify={notify}
                 onEdit={(sale) => {
@@ -582,6 +577,7 @@ export function App() {
             items={items}
             units={units}
             priceRules={priceRules}
+            refreshKey={refreshKey}
             onChanged={refresh}
             notify={notify}
             partyKind={enrollKind}
@@ -595,7 +591,7 @@ export function App() {
             date={date}
             farmers={farmers}
             wholesalers={wholesalers}
-            payments={payments}
+            refreshKey={refreshKey}
             onOpenProfile={openProfile}
             onChanged={refresh}
             notify={notify}
@@ -609,6 +605,7 @@ export function App() {
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
+            refreshKey={refreshKey}
             onOpenProfile={openProfile}
             onChanged={refresh}
             onImported={() => {

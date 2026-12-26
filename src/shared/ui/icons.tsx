@@ -196,3 +196,15 @@ export const MenuIcon = ({ size }: { size?: number | undefined }) => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 );
+
+export const TrashIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+  </Icon>
+);
+
+export const PowerIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <path d="M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0" />
+  </Icon>
+);

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, type Party, type Payment } from "../../shared/api/client";
+import { useEffect, useRef, useState } from "react";
+import { api, isDesktop, type Party, type Payment } from "../../shared/api/client";
 import {
   errorText,
   formatMoney,
@@ -8,14 +8,17 @@ import {
 } from "../../shared/i18n/messages";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
+import { BanIcon, PencilIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
-  payments: Payment[];
+  refreshKey: number;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
@@ -26,7 +29,7 @@ export function Payments({
   date,
   farmers,
   wholesalers,
-  payments,
+  refreshKey,
   onOpenProfile,
   onChanged,
   notify,
@@ -40,7 +43,38 @@ export function Payments({
   const [openingReference, setOpeningReference] = useState("");
   const [editing, setEditing] = useState<Payment | null>(null);
   const [voiding, setVoiding] = useState<Payment | null>(null);
+  const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [total, setTotal] = useState(0);
+  const seq = useRef(0);
   const { busy, run } = useBusy();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    const current = ++seq.current;
+    api
+      .listPayments(null, debounced, pageSize, page * pageSize)
+      .then((result) => {
+        if (seq.current !== current) return;
+        if (result.items.length === 0 && result.total > 0 && page > 0) {
+          setPage(clampPage(page - 1, result.total, pageSize));
+          return;
+        }
+        setPayments(result.items);
+        setTotal(result.total);
+      })
+      .catch((error: unknown) => {
+        if (seq.current === current) notify(errorText(error, t), true);
+      });
+  }, [debounced, page, pageSize, refreshKey, notify, t]);
   const parties = [...farmers, ...wholesalers];
   const selected = parties.find((party) => party.id === partyId);
 
@@ -192,8 +226,20 @@ export function Payments({
       </section>
 
       <section className="panel">
-        <h2>{t.payments}</h2>
-        <ul className="rows">
+        <div className="panel-head compact-head">
+          <h2>{t.payments}</h2>
+          <SearchInput
+            label={t.search}
+            placeholder={t.search}
+            clearLabel={t.clear}
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(0);
+            }}
+          />
+        </div>
+        <ul className="rows compact-rows">
           {payments.map((payment) => (
             <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
               <span>
@@ -204,8 +250,7 @@ export function Payments({
                   onClick={() => onOpenProfile(payment.party_id)}
                 >
                   {payment.party_name}
-                </button>
-                <br />
+                </button>{" "}
                 <small>
                   {payment.business_date} ·{" "}
                   {payment.direction === "paid_to_farmer"
@@ -216,30 +261,48 @@ export function Payments({
                   {payment.reference ? ` · ${payment.reference}` : ""}
                 </small>
               </span>
-              <span>
+              <span className="row-end">
                 <strong>{formatMoney(payment.amount)}</strong>
                 {payment.status === "posted" && (
-                  <>
+                  <span className="row-actions">
                     <button
-                      className="ghost"
+                      type="button"
+                      className="ghost icon-only"
+                      aria-label={t.edit}
+                      title={t.edit}
                       disabled={busy}
                       onClick={() => setEditing(payment)}
                     >
-                      {t.edit}
+                      <PencilIcon size={14} />
                     </button>
                     <button
-                      className="ghost danger"
+                      type="button"
+                      className="ghost danger icon-only"
+                      aria-label={t.void}
+                      title={t.void}
                       disabled={busy}
                       onClick={() => setVoiding(payment)}
                     >
-                      {t.void}
+                      <BanIcon size={14} />
                     </button>
-                  </>
+                  </span>
                 )}
               </span>
             </li>
           ))}
         </ul>
+        {payments.length === 0 && <p className="empty">{t.noPaymentsYet}</p>}
+        <Pagination
+          t={t}
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(0);
+          }}
+        />
       </section>
       {editing && (
         <ReasonDialog

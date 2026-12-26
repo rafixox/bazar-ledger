@@ -18,6 +18,7 @@ import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { ChevronLeftIcon, FileTextIcon, LeafIcon, StoreIcon } from "../../shared/ui/icons";
 
@@ -33,7 +34,6 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
 }
 
-const PAGE = 20;
 
 export function PartyProfile({
   t,
@@ -52,7 +52,8 @@ export function PartyProfile({
   const [to, setTo] = useState(todayIso());
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [limit, setLimit] = useState(PAGE);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -78,14 +79,30 @@ export function PartyProfile({
         allDates ? null : from,
         allDates ? null : to,
         debouncedSearch,
-        limit,
-        0,
+        pageSize,
+        page * pageSize,
       );
-      if (loadSeq.current === seq) setProfile(next);
+      if (loadSeq.current !== seq) return;
+      const maxTotal = Math.max(next.total_sales, next.total_payments, next.total_ledger);
+      if (
+        maxTotal > 0 &&
+        page > 0 &&
+        next.sales.length === 0 &&
+        next.payments.length === 0 &&
+        next.ledger.length === 0
+      ) {
+        setPage(clampPage(page - 1, maxTotal, pageSize));
+        return;
+      }
+      setProfile(next);
     } catch (error) {
       if (loadSeq.current === seq) notify(errorText(error, t), true);
     }
-  }, [partyId, allDates, from, to, debouncedSearch, limit, notify, t]);
+  }, [partyId, allDates, from, to, debouncedSearch, page, pageSize, notify, t]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [partyId, allDates, from, to, debouncedSearch]);
 
   useEffect(() => {
     void load();
@@ -418,7 +435,7 @@ export function PartyProfile({
           {profile.sales.length === 0 ? (
             <p className="empty">{farmer ? t.noSellingYet : t.noBuyingYet}</p>
           ) : (
-            <ul className="rows">
+            <ul className="rows compact-rows">
               {profile.sales.map((sale) => (
                 <li key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <span>
@@ -428,20 +445,14 @@ export function PartyProfile({
                       onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}
                     >
                       {farmer ? sale.wholesaler_name : sale.farmer_name}
-                    </button>
-                    <br />
+                    </button>{" "}
                     <small>
                       {sale.business_date} ·{" "}
                       {sale.lines
                         .map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`)
                         .join(", ")}
                     </small>
-                    {sale.note && (
-                      <>
-                        <br />
-                        <small>{sale.note}</small>
-                      </>
-                    )}{" "}
+                    {sale.note && <small> · {sale.note}</small>}{" "}
                     <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
                       {sale.status === "voided" ? t.voided : t.posted}
                     </small>
@@ -451,11 +462,7 @@ export function PartyProfile({
               ))}
             </ul>
           )}
-          {profile.has_more_sales && (
-            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
-              {t.loadMore}
-            </button>
-          )}
+          <Pagination t={t} total={profile.total_sales} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
         </section>
 
         <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
@@ -463,12 +470,11 @@ export function PartyProfile({
           {profile.payments.length === 0 ? (
             <p className="empty">{farmer ? t.noPaymentsYet : t.noReceiptsYet}</p>
           ) : (
-            <ul className="rows">
+            <ul className="rows compact-rows">
               {profile.payments.map((payment) => (
                 <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
                   <span>
-                    {payment.business_date}
-                    <br />
+                    {payment.business_date}{" "}
                     <small>
                       {methodLabel(t, payment.method)} · {payment.status === "voided" ? t.voided : t.posted}{payment.reference ? ` · ${payment.reference}` : ""}
                     </small>
@@ -478,11 +484,7 @@ export function PartyProfile({
               ))}
             </ul>
           )}
-          {profile.has_more_payments && (
-            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
-              {t.loadMore}
-            </button>
-          )}
+          <Pagination t={t} total={profile.total_payments} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
         </section>
 
         <section className="panel" aria-label={t.ledger}>
@@ -490,19 +492,17 @@ export function PartyProfile({
           {profile.ledger.length === 0 ? (
             <p className="empty">{t.noLedgerYet}</p>
           ) : (
-            <ul className="rows">
+            <ul className="rows compact-rows">
               {profile.ledger.map((entry) => (
                 <li key={entry.id}>
                   <span>
-                    {entry.business_date}
-                    <br />
+                    {entry.business_date}{" "}
                     <small>
                       {movementLabel(t, entry.movement_type)}
                     </small>
                   </span>
-                  <span>
-                    <strong>{formatMoney(entry.amount)}</strong>
-                    <br />
+                  <span className="row-end">
+                    <strong>{formatMoney(entry.amount)}</strong>{" "}
                     <small>
                       {t.balance}: {formatMoney(entry.running_balance)}
                     </small>
@@ -511,11 +511,7 @@ export function PartyProfile({
               ))}
             </ul>
           )}
-          {profile.has_more_ledger && (
-            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
-              {t.loadMore}
-            </button>
-          )}
+          <Pagination t={t} total={profile.total_ledger} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
         </section>
 
         <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
@@ -523,12 +519,11 @@ export function PartyProfile({
           {profile.item_summary.length === 0 ? (
             <p className="empty">{t.noItemsYet}</p>
           ) : (
-            <ul className="rows">
+            <ul className="rows compact-rows">
               {profile.item_summary.map((row) => (
                 <li key={`${row.item_name}-${row.unit_name}`}>
                   <span>
-                    {row.item_name}
-                    <br />
+                    {row.item_name}{" "}
                     <small>
                       {row.quantity} {row.unit_name} · {row.sale_count}
                     </small>
@@ -546,12 +541,11 @@ export function PartyProfile({
             {profile.price_rules.length === 0 ? (
               <p className="empty">{t.noPriceRulesYet}</p>
             ) : (
-              <ul className="rows">
+              <ul className="rows compact-rows">
                 {profile.price_rules.map((rule) => (
                   <li key={`${rule.item_name}-${rule.unit_name}-${rule.wholesaler_specific}`}>
                     <span>
-                      {rule.item_name} / {rule.unit_name}
-                      <br />
+                      {rule.item_name} / {rule.unit_name}{" "}
                       <small>{rule.wholesaler_specific ? t.forThisWholesaler : t.generalDefault}</small>
                     </span>
                     <strong>{formatMoney(rule.price)}</strong>

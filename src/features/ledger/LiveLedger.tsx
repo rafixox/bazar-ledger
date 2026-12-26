@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
-import { api, type Sale } from "../../shared/api/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, isDesktop, type Sale } from "../../shared/api/client";
 import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
@@ -8,7 +9,7 @@ import { BanIcon, PencilIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
-  sales: Sale[];
+  refreshKey: number;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
   onEdit: (sale: Sale) => void;
@@ -18,7 +19,7 @@ interface Props {
 
 export function LiveLedger({
   t,
-  sales,
+  refreshKey,
   onChanged,
   notify,
   onEdit,
@@ -26,13 +27,38 @@ export function LiveLedger({
   headerAction,
 }: Props) {
   const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [total, setTotal] = useState(0);
   const [voiding, setVoiding] = useState<Sale | null>(null);
   const { busy, run } = useBusy();
-  const filtered = sales.filter((sale) => {
-    const haystack =
-      `${sale.farmer_name} ${sale.wholesaler_name} ${sale.note ?? ""} ${sale.lines.map((line) => line.item_name).join(" ")}`.toLowerCase();
-    return haystack.includes(search.toLowerCase());
-  });
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    const current = ++seq.current;
+    api
+      .listSales(null, debounced, pageSize, page * pageSize)
+      .then((result) => {
+        if (seq.current !== current) return;
+        if (result.items.length === 0 && result.total > 0 && page > 0) {
+          setPage(clampPage(page - 1, result.total, pageSize));
+          return;
+        }
+        setSales(result.items);
+        setTotal(result.total);
+      })
+      .catch((error: unknown) => {
+        if (seq.current === current) notify(errorText(error, t), true);
+      });
+  }, [debounced, page, pageSize, refreshKey, notify, t]);
 
   async function voidSale(sale: Sale, reason: string) {
     await run(async () => {
@@ -49,111 +75,134 @@ export function LiveLedger({
 
   return (
     <section className="panel ledger">
-      <div className="panel-head">
+      <div className="panel-head compact-head">
         <h2>{t.liveLedger}</h2>
         <SearchInput
           label={t.search}
           placeholder={t.search}
           clearLabel={t.clear}
           value={search}
-          onChange={setSearch}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
         />
         {headerAction}
       </div>
-      <div className="table-wrap">
-        <table>
+      <div className="table-wrap ledger-wrap">
+        <table className="ledger-table">
           <thead>
             <tr>
               <th>{t.date}</th>
               <th>{t.farmer}</th>
               <th>{t.wholesaler}</th>
               <th>{t.item}</th>
-              <th>{t.quantity}</th>
-              <th>{t.unitPrice}</th>
-              <th>{t.total}</th>
-              <th></th>
+              <th className="num">{t.quantity}</th>
+              <th className="num">{t.unitPrice}</th>
+              <th className="num">{t.total}</th>
+              <th aria-label={t.options}></th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((sale) => (
-              <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
-                <td>
-                  {sale.business_date}
-                  <br />
-                  <small>{new Date(sale.created_at).toLocaleTimeString()}</small>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="ghost party-link"
-                    title={t.viewProfile}
-                    onClick={() => onOpenProfile(sale.farmer_id)}
-                  >
-                    {sale.farmer_name}
-                  </button>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="ghost party-link"
-                    title={t.viewProfile}
-                    onClick={() => onOpenProfile(sale.wholesaler_id)}
-                  >
-                    {sale.wholesaler_name}
-                  </button>
-                </td>
-                <td>
-                  {sale.lines.map((line) => line.item_name).join(", ")}
-                  {sale.note && (
-                    <>
-                      <br />
-                      <small>{sale.note}</small>
-                    </>
-                  )}
-                </td>
-                <td>
-                  {sale.lines
-                    .map((line) => `${line.quantity} ${line.unit_name}`)
-                    .join(", ")}
-                </td>
-                <td>
-                  {sale.lines.map((line) => formatMoney(line.unit_price)).join(", ")}
-                </td>
-                <td>
-                  <strong>{formatMoney(sale.total)}</strong>
-                  <br />
-                  <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
-                    {sale.status === "voided" ? t.voided : t.posted}
-                  </small>
-                </td>
-                <td>
-                  {sale.status === "posted" && (
-                    <>
-                      <button
-                        className="ghost compact-action"
-                        disabled={busy}
-                        onClick={() => onEdit(sale)}
-                      >
-                        <PencilIcon size={13} />
-                        {t.edit}
-                      </button>
-                      <button
-                        className="ghost danger compact-action"
-                        disabled={busy}
-                        onClick={() => setVoiding(sale)}
-                      >
-                        <BanIcon size={13} />
-                        {t.void}
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {sales.map((sale) => {
+              const items = sale.lines.map((line) => line.item_name).join(", ");
+              const quantities = sale.lines
+                .map((line) => `${line.quantity} ${line.unit_name}`)
+                .join(", ");
+              const prices = sale.lines
+                .map((line) => formatMoney(line.unit_price))
+                .join(", ");
+              return (
+                <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
+                  <td className="cell-date" title={new Date(sale.created_at).toLocaleString()}>
+                    {sale.business_date.slice(5)}{" "}
+                    <small>
+                      {new Date(sale.created_at).toLocaleTimeString([], {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </small>
+                  </td>
+                  <td className="cell-name">
+                    <button
+                      type="button"
+                      className="ghost party-link"
+                      title={`${sale.farmer_name} · ${t.viewProfile}`}
+                      onClick={() => onOpenProfile(sale.farmer_id)}
+                    >
+                      {sale.farmer_name}
+                    </button>
+                  </td>
+                  <td className="cell-name">
+                    <button
+                      type="button"
+                      className="ghost party-link"
+                      title={`${sale.wholesaler_name} · ${t.viewProfile}`}
+                      onClick={() => onOpenProfile(sale.wholesaler_id)}
+                    >
+                      {sale.wholesaler_name}
+                    </button>
+                  </td>
+                  <td className="cell-item" title={sale.note ? `${items} · ${sale.note}` : items}>
+                    {items}
+                    {sale.note && <small> · {sale.note}</small>}
+                  </td>
+                  <td className="num cell-qty" title={quantities}>
+                    {quantities}
+                  </td>
+                  <td className="num" title={prices}>
+                    {prices}
+                  </td>
+                  <td className="num cell-total">
+                    <strong>{formatMoney(sale.total)}</strong>{" "}
+                    <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
+                      {sale.status === "voided" ? t.voided : t.posted}
+                    </small>
+                  </td>
+                  <td className="cell-actions">
+                    {sale.status === "posted" && (
+                      <span className="row-actions">
+                        <button
+                          type="button"
+                          className="ghost icon-only"
+                          aria-label={t.edit}
+                          title={t.edit}
+                          disabled={busy}
+                          onClick={() => onEdit(sale)}
+                        >
+                          <PencilIcon size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost danger icon-only"
+                          aria-label={t.void}
+                          title={t.void}
+                          disabled={busy}
+                          onClick={() => setVoiding(sale)}
+                        >
+                          <BanIcon size={14} />
+                        </button>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-        {filtered.length === 0 && <p className="empty">{t.noSalesYet}</p>}
+        {sales.length === 0 && <p className="empty">{t.noSalesYet}</p>}
       </div>
+      <Pagination
+        t={t}
+        total={total}
+        page={page}
+        pageSize={pageSize}
+        onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(0);
+        }}
+      />
       {voiding && (
         <ReasonDialog
           t={t}

@@ -22,6 +22,7 @@ import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
 import { DownloadIcon, FileTextIcon, UploadIcon } from "../../shared/ui/icons";
+import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 
 interface Props {
@@ -31,24 +32,52 @@ interface Props {
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
+  refreshKey: number;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
   onImported: () => void;
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOpenProfile, onChanged, onImported, notify }: Props) {
+export function Reports({ t, locale, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
   const [ledgerParty, setLedgerParty] = useState("");
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [ledgerTotal, setLedgerTotal] = useState(0);
+  const [ledgerPage, setLedgerPage] = useState(0);
+  const [ledgerLoaded, setLedgerLoaded] = useState(false);
+  const [activityPage, setActivityPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [importUnderstood, setImportUnderstood] = useState(false);
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
   const [autoPreview, setAutoPreview] = useState<BackupPreview | null>(null);
   const [autoUnderstood, setAutoUnderstood] = useState(false);
   const { busy, run: runBusy } = useBusy();
+
+  useEffect(() => {
+    if (!ledgerLoaded || !ledgerParty || !isDesktop()) return;
+    let cancelled = false;
+    api
+      .partyLedgerPage(ledgerParty, pageSize, ledgerPage * pageSize)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.items.length === 0 && result.total > 0 && ledgerPage > 0) {
+          setLedgerPage(clampPage(ledgerPage - 1, result.total, pageSize));
+          return;
+        }
+        setLedger(result.items);
+        setLedgerTotal(result.total);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) notify(errorText(error, t), true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ledgerLoaded, ledgerParty, ledgerPage, pageSize, refreshKey, notify, t]);
 
   useEffect(() => {
     if (isDesktop()) {
@@ -69,6 +98,8 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
   function clearLocalState() {
     setActivity([]);
     setLedger([]);
+    setLedgerTotal(0);
+    setLedgerLoaded(false);
     setLedgerParty("");
     setPreview(null);
     setImportUnderstood(false);
@@ -111,7 +142,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
           onClick={() =>
             void (async () => {
               try {
-                setActivity(await api.itemActivity(from, to));
+                setActivity(await api.itemActivity(from, to)); setActivityPage(0);
               } catch (error) {
                 notify(errorText(error, t), true);
               }
@@ -120,14 +151,15 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
         >
           {t.itemActivity}
         </button>
-        <ul className="rows">
-          {activity.map((row) => (
+        <ul className="rows compact-rows">
+          {activity.slice(activityPage * pageSize, (activityPage + 1) * pageSize).map((row) => (
             <li key={`${row.item_name}-${row.unit_name}`}>
-              <span>{row.item_name}<br /><small>{row.quantity} {row.unit_name} · {row.sale_count}</small></span>
+              <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {row.sale_count}</small></span>
               <strong>{formatMoney(row.total)}</strong>
             </li>
           ))}
         </ul>
+        <Pagination t={t} total={activity.length} page={activityPage} pageSize={pageSize} onPage={setActivityPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
         <button
           className="ghost"
           onClick={() =>
@@ -164,7 +196,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
             label: party.name,
             subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
           }))}
-          onChange={setLedgerParty}
+          onChange={(value) => { setLedgerParty(value); setLedgerPage(0); setLedgerLoaded(false); setLedger([]); setLedgerTotal(0); }}
         />
         <button
           className="primary"
@@ -172,7 +204,11 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
           onClick={() =>
             void (async () => {
               try {
-                setLedger(await api.partyLedger(ledgerParty));
+                const result = await api.partyLedgerPage(ledgerParty, pageSize, 0);
+                setLedger(result.items);
+                setLedgerTotal(result.total);
+                setLedgerPage(0);
+                setLedgerLoaded(true);
               } catch (error) {
                 notify(errorText(error, t), true);
               }
@@ -200,14 +236,17 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
         >
           <FileTextIcon size={14} /> {t.exportPdfLedger}
         </button>
-        <ul className="rows">
+        <ul className="rows compact-rows">
           {ledger.map((entry) => (
             <li key={entry.id}>
-              <span>{entry.business_date}<br /><small>{movementLabel(t, entry.movement_type)}</small></span>
-              <span><strong>{formatMoney(entry.amount)}</strong><br /><small>{t.balance}: {formatMoney(entry.running_balance)}</small></span>
+              <span>{entry.business_date} <small>{movementLabel(t, entry.movement_type)}</small></span>
+              <span className="row-end"><strong>{formatMoney(entry.amount)}</strong> <small>{t.balance}: {formatMoney(entry.running_balance)}</small></span>
             </li>
           ))}
         </ul>
+        {ledgerLoaded && (
+          <Pagination t={t} total={ledgerTotal} page={ledgerPage} pageSize={pageSize} onPage={setLedgerPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
+        )}
       </section>
 
       <section className="panel">
@@ -284,7 +323,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOp
           </div>
         )}
         <h3>{t.autoBackups}</h3>
-        <ul className="rows">
+        <ul className="rows compact-rows">
           {autoBackups.map((backup) => (
             <li key={backup.name}>
               <span>{backup.name}</span>

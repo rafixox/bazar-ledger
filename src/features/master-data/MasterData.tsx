@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
+  isDesktop,
   type Item,
   type Party,
   type PartyKind,
@@ -12,7 +13,8 @@ import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
-import { LeafIcon, StoreIcon } from "../../shared/ui/icons";
+import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { LeafIcon, PencilIcon, PowerIcon, StoreIcon, TrashIcon } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   items: Item[];
   units: Unit[];
   priceRules: PriceRule[];
+  refreshKey: number;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
   partyKind: PartyKind;
@@ -30,7 +33,7 @@ interface Props {
   onOpenProfile: (partyId: string) => void;
 }
 
-export function MasterData({ t, date, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
+export function MasterData({ t, date, farmers, wholesalers, items, units, priceRules, refreshKey, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
@@ -46,7 +49,41 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
   const [priceWholesaler, setPriceWholesaler] = useState("");
   const [price, setPrice] = useState("");
   const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
   const [showInactive, setShowInactive] = useState(false);
+  const [partyPage, setPartyPage] = useState(0);
+  const [partyPageSize, setPartyPageSize] = useState(10);
+  const [parties, setParties] = useState<Party[]>([]);
+  const [partyTotal, setPartyTotal] = useState(0);
+  const [itemPage, setItemPage] = useState(0);
+  const [unitPage, setUnitPage] = useState(0);
+  const [rulePage, setRulePage] = useState(0);
+  const [listPageSize, setListPageSize] = useState(10);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    const current = ++seq.current;
+    api
+      .listPartiesPage(null, debounced, showInactive, partyPageSize, partyPage * partyPageSize)
+      .then((result) => {
+        if (seq.current !== current) return;
+        if (result.items.length === 0 && result.total > 0 && partyPage > 0) {
+          setPartyPage(clampPage(partyPage - 1, result.total, partyPageSize));
+          return;
+        }
+        setParties(result.items);
+        setPartyTotal(result.total);
+      })
+      .catch((error: unknown) => {
+        if (seq.current === current) notify(errorText(error, t), true);
+      });
+  }, [debounced, showInactive, partyPage, partyPageSize, refreshKey, notify, t]);
 
   const { busy, run: runBusy } = useBusy();
   async function run(action: () => Promise<unknown>, message: string) {
@@ -61,15 +98,11 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
     });
   }
 
-  const parties = [...farmers, ...wholesalers].filter(
-    (party) =>
-      (showInactive || party.active) &&
-      `${party.name} ${party.code} ${party.phone ?? ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
-  const visibleItems = items.filter((item) => showInactive || item.active);
-  const visibleUnits = units.filter((unit) => showInactive || unit.active);
+  const allItems = items.filter((item) => showInactive || item.active);
+  const allUnits = units.filter((unit) => showInactive || unit.active);
+  const visibleItems = allItems.slice(itemPage * listPageSize, (itemPage + 1) * listPageSize);
+  const visibleUnits = allUnits.slice(unitPage * listPageSize, (unitPage + 1) * listPageSize);
+  const visibleRules = priceRules.slice(rulePage * listPageSize, (rulePage + 1) * listPageSize);
   const itemNameById = new Map(items.map((item) => [item.id, item.name]));
   const unitNameById = new Map(units.map((unit) => [unit.id, unit.name]));
   const wholesalerNameById = new Map(wholesalers.map((party) => [party.id, party.name]));
@@ -107,25 +140,32 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             await onChanged();
           }}
         />
-        <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
-        <Checkbox label={t.showInactive} checked={showInactive} onChange={setShowInactive} />
-        <ul className="rows">
+        <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={(value) => { setSearch(value); setPartyPage(0); }} />
+        <Checkbox label={t.showInactive} checked={showInactive} onChange={(value) => { setShowInactive(value); setPartyPage(0); setItemPage(0); setUnitPage(0); }} />
+        <ul className="rows compact-rows">
           {parties.map((party) => (
             <li key={party.id}>
               <span>
                 <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(party.id)}>{party.code} {party.name}</button>{" "}
                 <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</small>
-                <br />
-                <small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>
+                {" "}<small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>
               </span>
               {!party.merged_into_id && (
-                <button className="ghost" disabled={busy} onClick={() => void run(() => api.updateParty(party, !party.active), party.name)}>
-                  {party.active ? t.deactivate : t.activate}
+                <button
+                  type="button"
+                  className={party.active ? "ghost danger icon-only" : "ghost icon-only"}
+                  aria-label={party.active ? t.deactivate : t.activate}
+                  title={party.active ? t.deactivate : t.activate}
+                  disabled={busy}
+                  onClick={() => void run(() => api.updateParty(party, !party.active), party.name)}
+                >
+                  <PowerIcon size={14} />
                 </button>
               )}
             </li>
           ))}
         </ul>
+        <Pagination t={t} total={partyTotal} page={partyPage} pageSize={partyPageSize} onPage={setPartyPage} onPageSize={(size) => { setPartyPageSize(size); setPartyPage(0); }} />
         <h3>{t.mergeParties}</h3>
         <SearchableSelect
           label={t.mergeInto}
@@ -232,23 +272,27 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </button>
           )}
         </form>
-        <ul className="rows">
+        <ul className="rows compact-rows">
           {visibleItems.map((item) => (
             <li key={item.id}>
               <span>{item.name} <small>{item.active ? t.active : t.inactive}</small></span>
               <button
-                className="ghost"
+                type="button"
+                className="ghost icon-only"
+                aria-label={t.edit}
+                title={t.edit}
                 onClick={() => {
                   setEditingItem(item);
                   setItemName(item.name);
                   setItemActive(item.active);
                 }}
               >
-                {t.edit}
+                <PencilIcon size={14} />
               </button>
             </li>
           ))}
         </ul>
+        <Pagination t={t} total={allItems.length} page={itemPage} pageSize={listPageSize} onPage={setItemPage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -285,12 +329,15 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
             </button>
           )}
         </form>
-        <ul className="rows">
+        <ul className="rows compact-rows">
           {visibleUnits.map((unit) => (
             <li key={unit.id}>
               <span>{unit.name} <small>{unit.symbol} · {unit.active ? t.active : t.inactive}</small></span>
               <button
-                className="ghost"
+                type="button"
+                className="ghost icon-only"
+                aria-label={t.edit}
+                title={t.edit}
                 onClick={() => {
                   setEditingUnit(unit);
                   setUnitName(unit.name);
@@ -298,11 +345,12 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
                   setUnitActive(unit.active);
                 }}
               >
-                {t.edit}
+                <PencilIcon size={14} />
               </button>
             </li>
           ))}
         </ul>
+        <Pagination t={t} total={allUnits.length} page={unitPage} pageSize={listPageSize} onPage={setUnitPage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
       </section>
 
       <section className="panel">
@@ -354,28 +402,30 @@ export function MasterData({ t, date, farmers, wholesalers, items, units, priceR
           <label>{t.unitPrice}<input required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
           <button className="primary" type="submit">{t.setPrice}</button>
         </form>
-        <ul className="rows">
-          {priceRules.map((rule) => (
+        <ul className="rows compact-rows">
+          {visibleRules.map((rule) => (
             <li key={rule.id}>
               <span>
                 {itemNameById.get(rule.item_id) ?? rule.item_id} / {unitNameById.get(rule.unit_id) ?? rule.unit_id}
-                <br />
-                <small>{rule.wholesaler_id ? wholesalerNameById.get(rule.wholesaler_id) ?? rule.wholesaler_id : t.generalPrice}</small>
+                {" "}<small>{rule.wholesaler_id ? wholesalerNameById.get(rule.wholesaler_id) ?? rule.wholesaler_id : t.generalPrice}</small>
               </span>
               <span>
                 <strong>{formatMoney(rule.price)}</strong>{" "}
                 <button
                   type="button"
-                  className="ghost danger compact-action"
+                  className="ghost danger icon-only"
+                  aria-label={t.delete}
+                  title={t.delete}
                   disabled={busy}
                   onClick={() => void run(() => api.deletePriceRule(rule.id), t.delete)}
                 >
-                  {t.delete}
+                  <TrashIcon size={14} />
                 </button>
               </span>
             </li>
           ))}
         </ul>
+        <Pagination t={t} total={priceRules.length} page={rulePage} pageSize={listPageSize} onPage={setRulePage} onPageSize={(size) => { setListPageSize(size); setItemPage(0); setUnitPage(0); setRulePage(0); }} />
       </section>
     </div>
   );
