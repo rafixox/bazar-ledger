@@ -266,12 +266,23 @@ const en = {
   backupRestore: "Backup and restore",
   backupRestoreHelp: "Backup keeps your data in a file you own. Import replaces current data after preview and a safety copy.",
   diagnosticsHelp: "Data file health on this computer. Nothing here leaves the app.",
-  noPartiesYet: "No people yet. Enroll the first farmer or wholesaler above.",
+  noPartiesYet: "No people yet. Enroll the first farmer or wholesaler with the button.",
   noItemsMasterYet: "No items yet. Add the first item you sell.",
   noUnitsYet: "No units yet. Add a unit like Kilogram or Bag.",
   noPriceRulesMasterYet: "No price rules yet. Add one and the counter will suggest that price.",
   clearSearch: "Clear search",
   updateWaiting: "Update waiting in Settings",
+  farmers: "Farmers",
+  wholesalers: "Wholesalers",
+  items: "Items",
+  units: "Units",
+  masterHelp: "One list at a time. Pick a tab, search the list, then add or enroll with the button.",
+  noFarmersYet: "No farmers yet. Enroll the first farmer and they will appear at the counter.",
+  noWholesalersYet: "No wholesalers yet. Enroll the first wholesaler and they will appear at the counter.",
+  editItem: "Edit item",
+  editUnit: "Edit unit",
+  addPriceRule: "Add price rule",
+  noMatchingPeople: "No one matches this search.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -547,7 +558,17 @@ const bn: Record<MessageKey, string> = {
   noUnitsYet: "এখনো একক নেই। কিলোগ্রাম বা বস্তার মতো একক যোগ করুন।",
   noPriceRulesMasterYet: "এখনো মূল্যের নিয়ম নেই। যোগ করলে কাউন্টার সেই মূল্য সাজাবে।",
   clearSearch: "খোঁজ মুছুন",
-  updateWaiting: "সেটিংসে আপডেট অপেক্ষা করছে",
+  updateWaiting: "সেটিংসে আপডেট অপেক্ষা করছে",  farmers: "কৃষকগণ",
+  wholesalers: "পাইকারগণ",
+  items: "পণ্যসমূহ",
+  units: "এককসমূহ",
+  masterHelp: "একবারে একটি তালিকা। ট্যাব বেছে নিন, তালিকায় খুঁজুন, তারপর বোতাম দিয়ে যোগ বা নথিভুক্ত করুন।",
+  noFarmersYet: "এখনো কোনো কৃষক নেই। প্রথম কৃষক নথিভুক্ত করলে তিনি কাউন্টারে দেখা যাবেন।",
+  noWholesalersYet: "এখনো কোনো পাইকার নেই। প্রথম পাইকার নথিভুক্ত করলে তিনি কাউন্টারে দেখা যাবেন।",
+  editItem: "পণ্য সম্পাদনা",
+  editUnit: "একক সম্পাদনা",
+  addPriceRule: "মূল্যের নিয়ম যোগ করুন",
+  noMatchingPeople: "এই খোঁজে কেউ মিলল না।",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {

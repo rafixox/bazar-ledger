@@ -720,3 +720,31 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
 .field-help { font-weight: 400; line-height: 1.45; }
 .duplicate-card .primary { width: auto; margin: 0; }
 
+/* Master data: one task at a time */
+.master-panel { max-width: 980px; width: 100%; margin: 0 auto; }
+.master-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.master-tab {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px;
+  border: 1px solid transparent; border-bottom: none; background: transparent;
+  color: var(--muted); font-weight: 600; border-radius: var(--radius) var(--radius) 0 0;
+}
+.master-tab:hover { color: var(--text); background: var(--surface-muted); }
+.master-tab.active { color: var(--text); background: var(--surface-muted); border-color: var(--border); box-shadow: inset 0 -2px 0 var(--accent); }
+.master-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.master-toolbar .search-input { flex: 1 1 220px; margin: 0; }
+.master-toolbar .primary { width: auto; margin: 0; padding: 8px 16px; min-height: 38px; flex: none; }
+.master-list li { padding: 7px 0; }
+.master-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.master-row-icon { color: var(--muted); display: grid; place-items: center; flex: none; }
+.master-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.master-row-meta { color: var(--muted); font-size: 12.5px; }
+.master-row-balance { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.master-footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.dialog-actions .primary { width: auto; margin: 0; padding: 8px 18px; }
+.dialog-actions .danger-solid { padding: 8px 18px; }
+.merge-warning { border: 1px solid var(--danger); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
+@media (max-width: 720px) {
+  .master-tab { padding: 7px 8px; font-size: 13px; }
+  .master-toolbar .primary { width: 100%; }
+}
