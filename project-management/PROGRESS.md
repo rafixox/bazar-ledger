@@ -79,3 +79,10 @@ Timezone: Asia/Dhaka
 1. BLK-009: reconcile when owner shares PRD.md.
 2. BLK-012: owner adds signing secrets, then verify signed installers.
 3. TASK-1005/1006 manual smoke on real macOS/Windows machines.
+
+## 2026-12-26 brand revert and compact ledger
+
+- Owner rejected the new khata UI: keep old UI and font. Reverts
+  `1386af3` and `3976954` restore `2923d70` exactly (empty diff proof).
+- TASK-414/415/416 IN_PROGRESS: compact vertical space, icon-only row
+  actions, proper pagination, responsive any window size.

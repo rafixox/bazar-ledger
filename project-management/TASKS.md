@@ -193,3 +193,13 @@ For each substantial task, add or link a detail section:
 ## QA session (2026-12-26)
 
 - [x] TASK-1201 `DONE` - Full module-by-module QA: domain, application, SQLite/backup, PDF/CSV, Tauri commands, shell, counter/live ledger, master data/enrollment/profiles, payments/reports, custom controls, state/races, end-to-end interlinks. Baseline at `d949060`: cargo 32 tests passed, npm 28 tests passed, tree clean, CI green. Findings so far include manual price override ignored when a price rule exists, sale note/payment reference erased on edit, merged party reactivation, native window.prompt in edit/void flows, double-submit gaps on payments, and restore failure leaving the database closed. Fixes land in feature commits with regression tests; full report in `project-management/phase-reports/2026-12-26-qa-session.md`. Done: commits `e5ccd74`, `3ea07d0`, `b7b2dbf`; cargo 49 tests, npm 36 tests, CI green.
+
+## Compact ledger and responsive (2026-12-26)
+
+- [ ] TASK-414 `IN_PROGRESS` - Compact live ledger vertical space and
+  icon-only row actions on the old UI (brand identity rejected by
+  owner, reverted `1386af3`/`3976954`, old UI at `2923d70` kept).
+- [ ] TASK-415 `IN_PROGRESS` - Proper pagination for live ledger and
+  long lists, query-level in Rust where data grows.
+- [ ] TASK-416 `IN_PROGRESS` - Responsive layout at small, 1366x768,
+  1920x1080, and large window sizes.

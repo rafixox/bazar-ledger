@@ -136,3 +136,13 @@ secrets and the manual per-OS smoke checklist are the open items.
   stored in the schema, so profiles show a Details section only.
 - Open blockers unchanged: BLK-009 (PRD.md missing), BLK-012 (signing
   certificates from the owner), TASK-1005/1006 manual OS smoke.
+
+## Brand identity rejected, compact ledger work (2026-12-26)
+
+Owner rejected the khata brand identity UI and asked to keep the old UI
+and font exactly as at `2923d70`. Brand commits `677b7d5` and `910e07e`
+reverted in `1386af3` and `3976954`; tree verified identical to
+`2923d70` before compactness work. Do not reintroduce khata colors or
+bundled brand fonts. In progress: TASK-414 compact live ledger with
+icon-only row actions, TASK-415 proper pagination, TASK-416 responsive
+layout for any window size, all on the old UI.
