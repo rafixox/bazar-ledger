@@ -38,6 +38,7 @@ export function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const t = useMemo(() => messages(locale), [locale]);
 
   const notify = useCallback((text: string, error = false) => {
@@ -161,8 +162,10 @@ export function App() {
               units={units}
               onSaved={refresh}
               notify={notify}
+              editing={editingSale}
+              onCancelEdit={() => setEditingSale(null)}
             />
-            <LiveLedger t={t} sales={sales} onChanged={refresh} notify={notify} />
+            <LiveLedger t={t} sales={sales} onChanged={refresh} notify={notify} onEdit={setEditingSale} />
           </div>
         )}
         {view === "master" && (

@@ -71,6 +71,9 @@ const en = {
   note: "Note (optional)",
   addLine: "Add line",
   removeLine: "Remove",
+  edit: "Edit",
+  editReason: "Reason for edit",
+  cancelEdit: "Cancel edit",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -146,6 +149,9 @@ const bn: Record<MessageKey, string> = {
   note: "নোট (ঐচ্ছিক)",
   addLine: "লাইন যোগ করুন",
   removeLine: "সরান",
+  edit: "সম্পাদনা",
+  editReason: "সম্পাদনার কারণ",
+  cancelEdit: "সম্পাদনা বাতিল",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {

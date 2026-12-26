@@ -115,6 +115,21 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
               <span>
                 <strong>{formatMoney(payment.amount)}</strong>
                 {payment.status === "posted" && (
+                  <>
+                  <button
+                    className="ghost"
+                    onClick={() => {
+                      const amount = window.prompt(t.amount, payment.amount);
+                      if (amount === null) return;
+                      const reason = window.prompt(t.editReason) ?? "";
+                      void run(
+                        () => api.editPayment(payment.id, amount, payment.method, payment.business_date, reason),
+                        t.edit,
+                      );
+                    }}
+                  >
+                    {t.edit}
+                  </button>
                   <button
                     className="ghost danger"
                     onClick={() => {
@@ -124,6 +139,7 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
                   >
                     {t.void}
                   </button>
+                  </>
                 )}
               </span>
             </li>

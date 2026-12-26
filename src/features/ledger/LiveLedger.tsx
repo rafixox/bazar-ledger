@@ -7,9 +7,10 @@ interface Props {
   sales: Sale[];
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
+  onEdit: (sale: Sale) => void;
 }
 
-export function LiveLedger({ t, sales, onChanged, notify }: Props) {
+export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
   const [search, setSearch] = useState("");
   const filtered = sales.filter((sale) => {
     const haystack = `${sale.farmer_name} ${sale.wholesaler_name} ${sale.lines.map((line) => line.item_name).join(" ")}`.toLowerCase();
@@ -54,7 +55,10 @@ export function LiveLedger({ t, sales, onChanged, notify }: Props) {
                 <td><strong>{formatMoney(sale.total)}</strong><br /><small>{sale.status === "voided" ? t.voided : t.posted}</small></td>
                 <td>
                   {sale.status === "posted" && (
-                    <button className="ghost danger" onClick={() => void voidSale(sale)}>{t.void}</button>
+                    <>
+                      <button className="ghost" onClick={() => onEdit(sale)}>{t.edit}</button>
+                      <button className="ghost danger" onClick={() => void voidSale(sale)}>{t.void}</button>
+                    </>
                   )}
                 </td>
               </tr>

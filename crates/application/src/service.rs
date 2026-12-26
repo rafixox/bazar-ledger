@@ -105,6 +105,27 @@ impl LedgerService {
     }
 
     pub fn record_sale(&self, input: RecordSale) -> Result<SaleView, AppError> {
+        let business_date = input.business_date.clone();
+        let note = input.note.clone();
+        let sale = self.build_sale(&input)?;
+        self.store.post_sale(sale, &business_date, note)
+    }
+
+    pub fn edit_sale(
+        &self,
+        id: Uuid,
+        input: RecordSale,
+        reason: &str,
+    ) -> Result<SaleView, AppError> {
+        let business_date = input.business_date.clone();
+        let note = input.note.clone();
+        let mut sale = self.build_sale(&input)?;
+        sale.id = id;
+        self.store
+            .edit_sale(sale, &business_date, note, reason.trim())
+    }
+
+    fn build_sale(&self, input: &RecordSale) -> Result<Sale, AppError> {
         validate_date(&input.business_date)?;
         let farmer = self.store.get_party(input.farmer_id)?;
         let wholesaler = self.store.get_party(input.wholesaler_id)?;
@@ -137,8 +158,7 @@ impl LedgerService {
                 resolved.price,
             )?);
         }
-        let sale = Sale::new(input.farmer_id, input.wholesaler_id, lines)?;
-        self.store.post_sale(sale, &input.business_date, input.note)
+        Ok(Sale::new(input.farmer_id, input.wholesaler_id, lines)?)
     }
 
     pub fn list_sales(
@@ -182,6 +202,26 @@ impl LedgerService {
 
     pub fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError> {
         self.store.void_payment(id, reason.trim())
+    }
+
+    pub fn edit_payment(
+        &self,
+        id: Uuid,
+        amount: &str,
+        method: &str,
+        reference: Option<String>,
+        business_date: &str,
+        reason: &str,
+    ) -> Result<PaymentView, AppError> {
+        validate_date(business_date)?;
+        self.store.edit_payment(
+            id,
+            Money::positive(amount)?,
+            method.trim(),
+            reference,
+            business_date,
+            reason.trim(),
+        )
     }
 
     pub fn opening_balance(

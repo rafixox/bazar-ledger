@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Item, type Party, type Unit } from "../../shared/api/client";
+import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 
 interface LineDraft {
@@ -18,9 +18,11 @@ interface Props {
   units: Unit[];
   onSaved: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
+  editing: Sale | null;
+  onCancelEdit: () => void;
 }
 
-export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify }: Props) {
+export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify, editing, onCancelEdit }: Props) {
   const [farmerId, setFarmerId] = useState("");
   const [wholesalerId, setWholesalerId] = useState("");
   const [farmerSearch, setFarmerSearch] = useState("");
@@ -30,6 +32,21 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
   const [lines, setLines] = useState<LineDraft[]>([
     { itemId: "", unitId: "", quantity: "", unitPrice: "" },
   ]);
+
+  useEffect(() => {
+    if (editing) {
+      setFarmerId(editing.farmer_id);
+      setWholesalerId(editing.wholesaler_id);
+      setLines(
+        editing.lines.map((line) => ({
+          itemId: line.item_id,
+          unitId: line.unit_id,
+          quantity: line.quantity,
+          unitPrice: line.unit_price,
+        })),
+      );
+    }
+  }, [editing]);
 
   useEffect(() => {
     if (!farmerId && farmers[0]) setFarmerId(farmers[0].id);
@@ -74,10 +91,10 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
     if (saving) return;
     setSaving(true);
     try {
-      const sale = await api.recordSale({
+      const input = {
         farmer_id: farmerId,
         wholesaler_id: wholesalerId,
-        business_date: date,
+        business_date: editing?.business_date ?? date,
         note: note || null,
         lines: lines.map((line) => ({
           item_id: line.itemId,
@@ -85,10 +102,14 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
           quantity: line.quantity,
           unit_price: line.unitPrice || null,
         })),
-      });
+      };
+      const sale = editing
+        ? await api.editSale(editing.id, input, window.prompt(t.editReason) ?? "")
+        : await api.recordSale(input);
       notify(`${t.saveSale}: ${formatMoney(sale.total)} (${sale.id.slice(0, 8)})`);
       setLines([{ itemId: lines[0]?.itemId ?? "", unitId: lines[0]?.unitId ?? "", quantity: "", unitPrice: "" }]);
       setNote("");
+      onCancelEdit();
       await onSaved();
     } catch (error) {
       notify(String(error), true);
@@ -106,7 +127,12 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
 
   return (
     <form className="panel entry" onSubmit={submit}>
-      <h2>{t.counter}</h2>
+      <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
+      {editing && (
+        <button type="button" className="ghost" onClick={onCancelEdit}>
+          {t.cancelEdit}
+        </button>
+      )}
       <label>
         {t.farmer}
         <input value={farmerSearch} onChange={(event) => setFarmerSearch(event.target.value)} placeholder={t.search} />
@@ -185,7 +211,7 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         <strong>{formatMoney(total.toFixed(2))}</strong>
       </div>
       <button className="primary" disabled={saving} type="submit">
-        {t.saveSale}
+        {editing ? t.edit : t.saveSale}
       </button>
     </form>
   );

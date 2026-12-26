@@ -122,6 +122,16 @@ fn void_sale(state: State<'_, AppState>, id: Uuid, reason: String) -> Result<Sal
 }
 
 #[tauri::command]
+fn edit_sale(
+    state: State<'_, AppState>,
+    id: Uuid,
+    input: RecordSale,
+    reason: String,
+) -> Result<SaleView, String> {
+    state.service.edit_sale(id, input, &reason).map_err(map_error)
+}
+
+#[tauri::command]
 fn record_payment(
     state: State<'_, AppState>,
     input: RecordPayment,
@@ -148,6 +158,22 @@ fn void_payment(
     reason: String,
 ) -> Result<PaymentView, String> {
     state.service.void_payment(id, &reason).map_err(map_error)
+}
+
+#[tauri::command]
+fn edit_payment(
+    state: State<'_, AppState>,
+    id: Uuid,
+    amount: String,
+    method: String,
+    reference: Option<String>,
+    business_date: String,
+    reason: String,
+) -> Result<PaymentView, String> {
+    state
+        .service
+        .edit_payment(id, &amount, &method, reference, &business_date, &reason)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -276,9 +302,11 @@ pub fn run() {
             record_sale,
             list_sales,
             void_sale,
+            edit_sale,
             record_payment,
             list_payments,
             void_payment,
+            edit_payment,
             opening_balance,
             party_ledger,
             dashboard,

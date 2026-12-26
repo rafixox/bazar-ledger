@@ -246,3 +246,63 @@ fn foreign_keys_and_remote_event_idempotency() {
         ApplyOutcome::Conflict(_)
     ));
 }
+
+#[test]
+fn edit_sale_and_payment_reverse_and_repost_atomically() {
+    let (_store, service, farmer, wholesaler, item, unit) = seeded();
+    let sale = record_sale(&service, farmer, wholesaler, item, unit);
+    let edited = service
+        .edit_sale(
+            sale.id,
+            RecordSale {
+                farmer_id: farmer,
+                wholesaler_id: wholesaler,
+                business_date: "2026-12-26".to_string(),
+                note: None,
+                lines: vec![SaleLineInput {
+                    item_id: item,
+                    unit_id: unit,
+                    quantity: "10".to_string(),
+                    unit_price: Some("450".to_string()),
+                }],
+            },
+            "rate correction",
+        )
+        .expect("edit sale");
+    assert_eq!(edited.total.to_string(), "4500.00");
+    assert_eq!(edited.revision, 2);
+    let payment = service
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: "3000".to_string(),
+            method: "cash".to_string(),
+            reference: None,
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("payment");
+    let edited_payment = service
+        .edit_payment(
+            payment.id,
+            "3500",
+            "bank",
+            None,
+            "2026-12-26",
+            "amount correction",
+        )
+        .expect("edit payment");
+    assert_eq!(edited_payment.amount.to_string(), "3500.00");
+    let dashboard = service.dashboard("2026-12-26").expect("dashboard");
+    assert_eq!(dashboard.turnover.to_string(), "4500.00");
+    assert_eq!(dashboard.farmer_payable.to_string(), "1000.00");
+    assert_eq!(dashboard.wholesaler_outstanding.to_string(), "4500.00");
+    service
+        .void_sale(sale.id, "cancelled")
+        .expect("void edited sale");
+    let dashboard = service
+        .dashboard("2026-12-26")
+        .expect("dashboard after void");
+    assert_eq!(dashboard.wholesaler_outstanding.to_string(), "0.00");
+    assert_eq!(dashboard.farmer_payable.to_string(), "-3500.00");
+}

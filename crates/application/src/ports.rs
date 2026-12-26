@@ -49,6 +49,13 @@ pub trait Store: Send + Sync {
         limit: i64,
     ) -> Result<Vec<SaleView>, AppError>;
     fn void_sale(&self, id: Uuid, reason: &str) -> Result<SaleView, AppError>;
+    fn edit_sale(
+        &self,
+        sale: Sale,
+        business_date: &str,
+        note: Option<String>,
+        reason: &str,
+    ) -> Result<SaleView, AppError>;
     fn post_payment(&self, payment: Payment, business_date: &str) -> Result<PaymentView, AppError>;
     fn list_payments(
         &self,
@@ -56,6 +63,15 @@ pub trait Store: Send + Sync {
         limit: i64,
     ) -> Result<Vec<PaymentView>, AppError>;
     fn void_payment(&self, id: Uuid, reason: &str) -> Result<PaymentView, AppError>;
+    fn edit_payment(
+        &self,
+        id: Uuid,
+        amount: Money,
+        method: &str,
+        reference: Option<String>,
+        business_date: &str,
+        reason: &str,
+    ) -> Result<PaymentView, AppError>;
     fn opening_balance(
         &self,
         party_kind: PartyKind,

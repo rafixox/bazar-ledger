@@ -82,10 +82,13 @@ export const api = {
   listSales: (businessDate: string | null, search: string, limit: number) =>
     call<Sale[]>("list_sales", { businessDate, search, limit }),
   voidSale: (id: string, reason: string) => call<Sale>("void_sale", { id, reason }),
+  editSale: (id: string, input: unknown, reason: string) => call<Sale>("edit_sale", { id, input, reason }),
   recordPayment: (input: unknown) => call<Payment>("record_payment", { input }),
   listPayments: (businessDate: string | null, limit: number) =>
     call<Payment[]>("list_payments", { businessDate, limit }),
   voidPayment: (id: string, reason: string) => call<Payment>("void_payment", { id, reason }),
+  editPayment: (id: string, amount: string, method: string, businessDate: string, reason: string) =>
+    call<Payment>("edit_payment", { id, amount, method, reference: null, businessDate, reason }),
   openingBalance: (partyId: string, amount: string, businessDate: string, reference: string) =>
     call<LedgerEntry>("opening_balance", { partyId, amount, businessDate, reference }),
   partyLedger: (partyId: string) => call<LedgerEntry[]>("party_ledger", { partyId }),

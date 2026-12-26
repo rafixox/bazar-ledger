@@ -52,7 +52,6 @@ Last updated: 2026-12-26
 
 ## Known gaps
 
-- Sale/payment edit workflows (TASK-602/604) not implemented; void/reversal is.
 - Pulled remote events are inbox-recorded and conflict-checked but not yet
   materialized into local business tables (BLK-011). Single-device MVP is the
   supported mode until then. Repository is public: never commit secrets or real data.
@@ -60,4 +59,4 @@ Last updated: 2026-12-26
 
 ## Handoff
 
-Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: TASK-108, then TASK-602.
+Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: TASK-108, then BLK-011.

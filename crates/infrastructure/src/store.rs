@@ -432,10 +432,10 @@ impl SqliteStore {
         source_id: Uuid,
     ) -> Result<Vec<LedgerEntry>, AppError> {
         let mut stmt = tx
-            .prepare("SELECT id,party_kind,party_id,movement_type,amount FROM ledger_entries WHERE source_type=?1 AND source_id=?2 AND reversal_of IS NULL")
+            .prepare("SELECT id,party_kind,party_id,movement_type,amount FROM ledger_entries WHERE source_id=?1 AND reversal_of IS NULL AND id NOT IN (SELECT reversal_of FROM ledger_entries WHERE reversal_of IS NOT NULL)")
             .map_err(storage)?;
         let rows = stmt
-            .query_map(params![source_type, source_id.to_string()], |row| {
+            .query_map(params![source_id.to_string()], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -852,6 +852,69 @@ impl Store for SqliteStore {
         })
     }
 
+    fn edit_sale(
+        &self,
+        sale: Sale,
+        business_date: &str,
+        note: Option<String>,
+        reason: &str,
+    ) -> Result<SaleView, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::sale_view(conn, sale.id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("voided sale cannot be edited".to_string()));
+            }
+            let revision = before.revision + 1;
+            let tx = conn.transaction().map_err(storage)?;
+            for entry in Self::ledger_entries_for_source(&tx, "sale", sale.id)? {
+                let reversal = reverse_entry(&entry, "sale_edit", sale.id);
+                Self::insert_ledger(&tx, self.market_id, &reversal, business_date)?;
+            }
+            tx.execute(
+                "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
+                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.id.to_string()],
+            )
+            .map_err(storage)?;
+            tx.execute(
+                "DELETE FROM transaction_lines WHERE transaction_id=?1",
+                params![sale.id.to_string()],
+            )
+            .map_err(storage)?;
+            for line in &sale.lines {
+                tx.execute(
+                    "INSERT INTO transaction_lines(id,transaction_id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                    params![line.id.to_string(), sale.id.to_string(), line.item_id.to_string(), line.item_name_snapshot, line.unit_id.to_string(), line.unit_name_snapshot, line.quantity.to_string(), line.unit_price.to_string(), line.line_total.to_string()],
+                )
+                .map_err(storage)?;
+            }
+            for entry in sale_entries(&sale) {
+                Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
+            }
+            let payload = serde_json::json!({
+                "before": serde_json::to_value(&before).map_err(storage)?,
+                "after": serde_json::to_value(&sale).map_err(storage)?,
+                "reason": reason,
+                "revision": revision
+            });
+            tx.execute(
+                "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'sale',?2,'edited',?3,?4,?5,?6,?7)",
+                params![
+                    Uuid::new_v4().to_string(),
+                    sale.id.to_string(),
+                    serde_json::to_string(&before).map_err(storage)?,
+                    serde_json::to_string(&sale).map_err(storage)?,
+                    reason,
+                    self.device_id.to_string(),
+                    now()
+                ],
+            )
+            .map_err(storage)?;
+            Self::enqueue(&tx, self.market_id, self.device_id, "sale", sale.id, "sale_edited", revision, payload)?;
+            tx.commit().map_err(storage)?;
+            Self::sale_view(conn, sale.id)
+        })
+    }
+
     fn post_payment(&self, payment: Payment, business_date: &str) -> Result<PaymentView, AppError> {
         self.with_conn(|conn| {
             let tx = conn.transaction().map_err(storage)?;
@@ -919,6 +982,68 @@ impl Store for SqliteStore {
             let payload = serde_json::json!({"id": id, "status": "voided", "reason": reason, "revision": revision});
             Self::audit(&tx, "payment", id, "voided", &payload, Some(reason), self.device_id)?;
             Self::enqueue(&tx, self.market_id, self.device_id, "payment", id, "payment_voided", revision, payload)?;
+            tx.commit().map_err(storage)?;
+            Self::payment_view(conn, id)
+        })
+    }
+
+    fn edit_payment(
+        &self,
+        id: Uuid,
+        amount: Money,
+        method: &str,
+        reference: Option<String>,
+        business_date: &str,
+        reason: &str,
+    ) -> Result<PaymentView, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::payment_view(conn, id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("voided payment cannot be edited".to_string()));
+            }
+            let revision = before.revision + 1;
+            let tx = conn.transaction().map_err(storage)?;
+            for entry in Self::ledger_entries_for_source(&tx, "payment", id)? {
+                let reversal = reverse_entry(&entry, "payment_edit", id);
+                Self::insert_ledger(&tx, self.market_id, &reversal, business_date)?;
+            }
+            tx.execute(
+                "UPDATE payments SET amount=?1,method=?2,reference=?3,business_date=?4,revision=?5,updated_at=?6 WHERE id=?7",
+                params![amount.to_string(), if method.is_empty() { "cash" } else { method }, reference, business_date, revision, now(), id.to_string()],
+            )
+            .map_err(storage)?;
+            let corrected = Payment {
+                id,
+                party_kind: before.party_kind,
+                party_id: before.party_id,
+                direction: before.direction,
+                amount,
+                method: if method.is_empty() { "cash".to_string() } else { method.to_string() },
+                reference: None,
+                status: RecordStatus::Posted,
+                revision,
+            };
+            Self::insert_ledger(&tx, self.market_id, &payment_entry(&corrected), business_date)?;
+            let payload = serde_json::json!({
+                "before": serde_json::to_value(&before).map_err(storage)?,
+                "after": serde_json::to_value(&corrected).map_err(storage)?,
+                "reason": reason,
+                "revision": revision
+            });
+            tx.execute(
+                "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'payment',?2,'edited',?3,?4,?5,?6,?7)",
+                params![
+                    Uuid::new_v4().to_string(),
+                    id.to_string(),
+                    serde_json::to_string(&before).map_err(storage)?,
+                    serde_json::to_string(&corrected).map_err(storage)?,
+                    reason,
+                    self.device_id.to_string(),
+                    now()
+                ],
+            )
+            .map_err(storage)?;
+            Self::enqueue(&tx, self.market_id, self.device_id, "payment", id, "payment_edited", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, id)
         })

@@ -85,9 +85,9 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 ## Phase 06 - Editing, reversals, and audit
 
 - [x] TASK-601 `DONE` - Audit log model and service.
-- [ ] TASK-602 `NOT_STARTED` - Transaction edit workflow.
+- [x] TASK-602 `DONE` - Transaction edit workflow.
 - [x] TASK-603 `DONE` - Transaction void/reversal workflow.
-- [ ] TASK-604 `NOT_STARTED` - Payment edit workflow.
+- [x] TASK-604 `DONE` - Payment edit workflow.
 - [x] TASK-605 `DONE` - Payment void/reversal workflow.
 - [ ] TASK-606 `IN_PROGRESS` - Atomic recalculation and rollback tests.
 - [x] TASK-607 `DONE` - Revision metadata and conflict groundwork.
@@ -163,4 +163,4 @@ For each substantial task, add or link a detail section:
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
 - `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
 - CI run 51912125785: rust, frontend, tauri-linux, and postgres-sync (live PostgreSQL) jobs all passed.
-- Remaining known gaps: PRD.md missing (BLK-009), sale/payment edit workflows (TASK-602/604), automatic backup (TASK-802), remote sync events are recorded/conflict-checked locally but not yet materialized into local business tables (BLK-011), PostgreSQL live check only in CI, macOS/Windows installers unverified.
+- Remaining known gaps: PRD.md missing (BLK-009), automatic backup (TASK-802), remote sync events are recorded/conflict-checked locally but not yet materialized into local business tables (BLK-011), PostgreSQL live check only in CI, macOS/Windows installers unverified.

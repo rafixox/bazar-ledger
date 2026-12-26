@@ -6,7 +6,7 @@ Timezone: Asia/Dhaka
 ## Overall status
 
 - Current phase: Phase 01-09 first full implementation; Phase 10 release readiness next
-- Current task: TASK-108 (verify desktop build) and TASK-602/604 (edit workflows)
+- Current task: TASK-108 (desktop build) and BLK-011 (sync materialization)
 - Overall status: `IN_PROGRESS`
 - Repository: public `rafixox/bazar-ledger` (made public 2026-12-26 after secret scan), branch `main`
 - CI run 51912125785 passed all jobs: rust, frontend, tauri-linux, postgres-sync
@@ -21,7 +21,7 @@ Timezone: Asia/Dhaka
 | 03 | Master data | IN_PROGRESS | Parties/items/units/price rules wired; item/unit edit UI pending |
 | 04 | Transaction entry and live ledger | IN_PROGRESS | Two-panel counter, multi-line sale, searchable selectors, live ledger, void; keyboard polish pending |
 | 05 | Accounting and party ledgers | DONE | Domain + DB tests reconcile sale/payment/partial/opening/void |
-| 06 | Editing, reversals, and audit | IN_PROGRESS | Void/reversal + audit + revision done; edit workflows pending |
+| 06 | Editing, reversals, and audit | DONE | Edit = preserve prior version in audit, reverse active ledger effects, repost, revision++; void/reversal tested |
 | 07 | Dashboard and reports | DONE | Dashboard, item activity by unit, party ledger, CSV export; PDF deferred |
 | 08 | Backup, restore, and portability | IN_PROGRESS | Manual verified backup + safe restore with safety copy; automatic backup pending |
 | 09 | Server and PostgreSQL synchronization | IN_PROGRESS | Axum push/pull, idempotency, conflicts, outbox, diagnostics; remote materialization + live PG verification pending (BLK-011) |
