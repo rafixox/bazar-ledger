@@ -11,7 +11,14 @@ import {
   type Sale,
   type Unit,
 } from "../shared/api/client";
-import { formatMoney, messages, todayIso, type Locale } from "../shared/i18n/messages";
+import {
+  errorText,
+  formatMoney,
+  messages,
+  setMoneyLocale,
+  todayIso,
+  type Locale,
+} from "../shared/i18n/messages";
 import { applyTheme, storedTheme, type ThemePreference } from "../shared/theme/theme";
 import { SaleEntry } from "../features/counter/SaleEntry";
 import { LiveLedger } from "../features/ledger/LiveLedger";
@@ -144,34 +151,59 @@ export function App() {
     setNotice({ text, error });
   }, []);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(
+      () => setNotice(null),
+      notice.error ? 12000 : 5000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const autoDateRef = useRef(todayIso());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const today = todayIso();
+      if (today !== autoDateRef.current) {
+        setDate((current) => (current === autoDateRef.current ? today : current));
+        autoDateRef.current = today;
+      }
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const refreshSeq = useRef(0);
   const refresh = useCallback(async () => {
     if (!isDesktop()) return;
-    try {
-      const [nextFarmers, nextWholesalers, nextItems, nextUnits, nextRules, nextSales, nextPayments, nextDashboard, nextDiagnostics] =
-        await Promise.all([
-          api.listParties("farmer", ""),
-          api.listParties("wholesaler", ""),
-          api.listItems(""),
-          api.listUnits(),
-          api.listPriceRules(),
-          api.listSales(null, "", 100),
-          api.listPayments(null, 100),
-          api.dashboard(date),
-          api.diagnostics(),
-        ]);
-      setFarmers(nextFarmers);
-      setWholesalers(nextWholesalers);
-      setItems(nextItems);
-      setUnits(nextUnits);
-      setPriceRules(nextRules);
-      setSales(nextSales);
-      setPayments(nextPayments);
-      setDashboard(nextDashboard);
-      setDiagnostics(nextDiagnostics);
-    } catch (error) {
-      notify(String(error), true);
+    const seq = ++refreshSeq.current;
+    const results = await Promise.allSettled([
+      api.listParties("farmer", ""),
+      api.listParties("wholesaler", ""),
+      api.listItems(""),
+      api.listUnits(),
+      api.listPriceRules(),
+      api.listSales(null, "", 500),
+      api.listPayments(null, 500),
+      api.dashboard(date),
+      api.diagnostics(),
+    ]);
+    if (refreshSeq.current !== seq) return;
+    const [farmersR, wholesalersR, itemsR, unitsR, rulesR, salesR, paymentsR, dashboardR, diagnosticsR] =
+      results;
+    if (farmersR.status === "fulfilled") setFarmers(farmersR.value);
+    if (wholesalersR.status === "fulfilled") setWholesalers(wholesalersR.value);
+    if (itemsR.status === "fulfilled") setItems(itemsR.value);
+    if (unitsR.status === "fulfilled") setUnits(unitsR.value);
+    if (rulesR.status === "fulfilled") setPriceRules(rulesR.value);
+    if (salesR.status === "fulfilled") setSales(salesR.value);
+    if (paymentsR.status === "fulfilled") setPayments(paymentsR.value);
+    if (dashboardR.status === "fulfilled") setDashboard(dashboardR.value);
+    if (diagnosticsR.status === "fulfilled") setDiagnostics(diagnosticsR.value);
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed && failed.status === "rejected") {
+      notify(errorText(failed.reason, messages(locale)), true);
     }
-  }, [date, notify]);
+  }, [date, locale, notify]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -186,6 +218,7 @@ export function App() {
   useEffect(() => {
     localStorage.setItem("bazar-ledger-locale", locale);
     document.documentElement.lang = locale;
+    setMoneyLocale(locale);
   }, [locale]);
 
   useEffect(() => {
@@ -210,6 +243,7 @@ export function App() {
         return;
       }
       if (!event.altKey) return;
+      if (document.querySelector(".modal-backdrop")) return;
       const views: View[] = ["counter", "master", "payments", "reports"];
       const index = Number(event.key) - 1;
       if (views[index]) {
@@ -227,6 +261,7 @@ export function App() {
     label: string;
     icon: React.ReactNode;
     active: boolean;
+    current?: boolean;
     shortcut?: string;
     onClick: () => void;
   }> = [
@@ -235,6 +270,7 @@ export function App() {
       label: t.counter,
       icon: <ScaleIcon />,
       active: view === "counter",
+      current: view === "counter" && !profileId,
       shortcut: "Alt+1",
       onClick: () => { setProfileId(null); setView("counter"); },
     },
@@ -243,6 +279,7 @@ export function App() {
       label: t.masterData,
       icon: <BookIcon />,
       active: view === "master",
+      current: view === "master" && !profileId,
       shortcut: "Alt+2",
       onClick: () => { setProfileId(null); setView("master"); },
     },
@@ -273,6 +310,7 @@ export function App() {
       label: t.payments,
       icon: <WalletIcon />,
       active: view === "payments",
+      current: view === "payments" && !profileId,
       shortcut: "Alt+3",
       onClick: () => { setProfileId(null); setView("payments"); },
     },
@@ -281,6 +319,7 @@ export function App() {
       label: t.reports,
       icon: <ChartIcon />,
       active: view === "reports",
+      current: view === "reports" && !profileId,
       shortcut: "Alt+4",
       onClick: () => { setProfileId(null); setView("reports"); },
     },
@@ -322,7 +361,7 @@ export function App() {
             <button
               key={item.key}
               className={item.active ? "nav active" : "nav"}
-              aria-current={item.active ? "page" : undefined}
+              aria-current={item.current ? "page" : undefined}
               aria-label={item.label}
               title={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
               onClick={item.onClick}
@@ -336,9 +375,9 @@ export function App() {
         {drawerOpen ? (
           <div className="drawer-settings">
             <h2>{t.settings}</h2>
-            <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} />
+            <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             <SearchableSelect
-              label="Language"
+              label={t.language}
               value={locale}
               searchable={false}
               options={[
@@ -368,11 +407,11 @@ export function App() {
               {t.density}: {density === "compact" ? t.compact : t.comfortable}
             </button>
             <button type="button" className="ghost" onClick={() => { setProfileId(null); setView("reports"); }}>
-              <DownloadIcon size={14} /> {t.backupToFile}
+              <DownloadIcon size={14} /> {t.reportsAndBackup}
             </button>
             <p className="drawer-status">
               <span
-                className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
+                className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
                 title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
                 aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
               />
@@ -384,14 +423,14 @@ export function App() {
             <button
               type="button"
               className="nav"
-              title={t.backupToFile}
-              aria-label={t.backupToFile}
+              title={t.reportsAndBackup}
+              aria-label={t.reportsAndBackup}
               onClick={() => { setProfileId(null); setView("reports"); }}
             >
               <DownloadIcon />
             </button>
             <span
-              className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
+              className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
               title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.1.0"}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
@@ -420,14 +459,14 @@ export function App() {
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
           {notice.text}
-          <button className="ghost icon-action" aria-label="Dismiss" onClick={() => setNotice(null)}>
+          <button className="ghost icon-action" aria-label={t.dismiss} onClick={() => setNotice(null)}>
             <XIcon />
           </button>
         </div>
       )}
 
       <main>
-        {profileId ? (
+        {profileId && (
           <PartyProfile
             key={profileId}
             t={t}
@@ -443,7 +482,8 @@ export function App() {
             onChanged={refresh}
             notify={notify}
           />
-        ) : view === "counter" ? (
+        )}
+        <div hidden={Boolean(profileId) || view !== "counter"}>
           <div className={`counter-layout mode-${layout.mode}`} ref={counterLayoutRef}>
             <div
               className="panel-slot counter-slot"
@@ -523,15 +563,20 @@ export function App() {
                 sales={sales}
                 onChanged={refresh}
                 notify={notify}
-                onEdit={setEditingSale}
+                onEdit={(sale) => {
+                  setEditingSale(sale);
+                  setDate(sale.business_date);
+                }}
                 onOpenProfile={openProfile}
                 headerAction={panelButton("ledger")}
               />
             </div>
           </div>
-        ) : view === "master" ? (
+        </div>
+        <div hidden={Boolean(profileId) || view !== "master"}>
           <MasterData
             t={t}
+            date={date}
             farmers={farmers}
             wholesalers={wholesalers}
             items={items}
@@ -543,7 +588,8 @@ export function App() {
             onPartyKindChange={setEnrollKind}
             onOpenProfile={openProfile}
           />
-        ) : view === "payments" ? (
+        </div>
+        <div hidden={Boolean(profileId) || view !== "payments"}>
           <Payments
             t={t}
             date={date}
@@ -554,18 +600,24 @@ export function App() {
             onChanged={refresh}
             notify={notify}
           />
-        ) : view === "reports" ? (
+        </div>
+        <div hidden={Boolean(profileId) || view !== "reports"}>
           <Reports
             t={t}
             locale={locale}
+            date={date}
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
             onOpenProfile={openProfile}
             onChanged={refresh}
+            onImported={() => {
+              setEditingSale(null);
+              setProfileId(null);
+            }}
             notify={notify}
           />
-        ) : null}
+        </div>
       </main>
 
       <footer>

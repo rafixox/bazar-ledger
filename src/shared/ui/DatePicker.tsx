@@ -6,7 +6,15 @@ export function parseIso(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== Number(match[1]) ||
+    date.getMonth() !== Number(match[2]) - 1 ||
+    date.getDate() !== Number(match[3])
+  ) {
+    return null;
+  }
+  return date;
 }
 
 export function toIso(date: Date): string {
@@ -49,9 +57,26 @@ interface Props {
   min?: string;
   max?: string;
   disabled?: boolean;
+  previousMonthLabel?: string;
+  nextMonthLabel?: string;
+  previousYearLabel?: string;
+  nextYearLabel?: string;
 }
 
-export function DatePicker({ label, value, onChange, locale, todayLabel, min, max, disabled }: Props) {
+export function DatePicker({
+  label,
+  value,
+  onChange,
+  locale,
+  todayLabel,
+  min,
+  max,
+  disabled,
+  previousMonthLabel = "Previous month",
+  nextMonthLabel = "Next month",
+  previousYearLabel = "Previous year",
+  nextYearLabel = "Next year",
+}: Props) {
   const [open, setOpen] = useState(false);
   const [jump, setJump] = useState(false);
   const selected = parseIso(value) ?? new Date();
@@ -191,7 +216,7 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
               <button
                 type="button"
                 className="ghost icon-button"
-                aria-label="Previous month"
+                aria-label={previousMonthLabel}
                 onClick={() => setViewMonth(addMonths(viewMonth, -1))}
               >
                 <ChevronLeftIcon size={14} />
@@ -207,7 +232,7 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
               <button
                 type="button"
                 className="ghost icon-button"
-                aria-label="Next month"
+                aria-label={nextMonthLabel}
                 onClick={() => setViewMonth(addMonths(viewMonth, 1))}
               >
                 <ChevronRightIcon size={14} />
@@ -216,11 +241,11 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
             {jump ? (
               <div className="calendar-jump">
                 <div className="calendar-year">
-                  <button type="button" className="ghost icon-button" aria-label="Previous year" onClick={() => setViewMonth(addMonths(viewMonth, -12))}><ChevronLeftIcon size={14} /></button>
+                  <button type="button" className="ghost icon-button" aria-label={previousYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, -12))}><ChevronLeftIcon size={14} /></button>
                   <strong>
                     {new Intl.NumberFormat(intlLocale, { useGrouping: false }).format(viewMonth.getFullYear())}
                   </strong>
-                  <button type="button" className="ghost icon-button" aria-label="Next year" onClick={() => setViewMonth(addMonths(viewMonth, 12))}><ChevronRightIcon size={14} /></button>
+                  <button type="button" className="ghost icon-button" aria-label={nextYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, 12))}><ChevronRightIcon size={14} /></button>
                 </div>
                 <div className="calendar-months">
                   {monthNames.map((name, index) => (
@@ -275,7 +300,7 @@ export function DatePicker({ label, value, onChange, locale, todayLabel, min, ma
               </>
             )}
             <div className="calendar-foot">
-              <button type="button" className="ghost" onClick={() => choose(new Date())}>
+              <button type="button" className="ghost" disabled={isDisabled(new Date())} onClick={() => choose(new Date())}>
                 {todayLabel}
               </button>
             </div>

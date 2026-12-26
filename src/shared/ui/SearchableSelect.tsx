@@ -20,6 +20,8 @@ interface Props {
   disabled?: boolean;
   searchable?: boolean;
   autoFocus?: boolean;
+  clearLabel?: string;
+  optionsLabel?: string;
 }
 
 export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
@@ -42,6 +44,8 @@ export function SearchableSelect({
   disabled = false,
   searchable = true,
   autoFocus = false,
+  clearLabel = "Clear",
+  optionsLabel = "options",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -120,16 +124,28 @@ export function SearchableSelect({
       else move(-1);
     } else if (event.key === "Home" && open) {
       event.preventDefault();
-      setHighlight(0);
+      const first = visible.findIndex((option) => !option.disabled);
+      if (first >= 0) setHighlight(first);
     } else if (event.key === "End" && open) {
       event.preventDefault();
-      setHighlight(Math.max(0, visible.length - 1));
+      for (let index = visible.length - 1; index >= 0; index -= 1) {
+        if (!visible[index]?.disabled) {
+          setHighlight(index);
+          break;
+        }
+      }
     } else if (event.key === "PageDown" && open) {
       event.preventDefault();
-      setHighlight(Math.min(visible.length - 1, highlight + 10));
+      let target = Math.min(visible.length - 1, highlight + 10);
+      while (target < visible.length - 1 && visible[target]?.disabled) target += 1;
+      while (target > highlight && visible[target]?.disabled) target -= 1;
+      setHighlight(target);
     } else if (event.key === "PageUp" && open) {
       event.preventDefault();
-      setHighlight(Math.max(0, highlight - 10));
+      let target = Math.max(0, highlight - 10);
+      while (target > 0 && visible[target]?.disabled) target -= 1;
+      while (target < highlight && visible[target]?.disabled) target += 1;
+      setHighlight(target);
     } else if (event.key === "Enter" && open) {
       event.preventDefault();
       choose(visible[highlight]);
@@ -187,7 +203,9 @@ export function SearchableSelect({
           onChange={(event) => {
             setQuery(event.target.value);
             setOpen(true);
-            setHighlight(0);
+            const filtered = filterOptions(options, event.target.value);
+            const first = filtered.findIndex((option) => !option.disabled);
+            setHighlight(first >= 0 ? first : 0);
           }}
           onKeyDown={onKeyDown}
         />
@@ -195,7 +213,7 @@ export function SearchableSelect({
           <button
             type="button"
             className="picker-clear"
-            aria-label={`Clear ${label}`}
+            aria-label={`${clearLabel} ${label}`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onChange("");
@@ -209,7 +227,7 @@ export function SearchableSelect({
         <button
           type="button"
           className="picker-chevron"
-          aria-label={`${label} options`}
+          aria-label={`${label} ${optionsLabel}`}
           aria-expanded={open}
           disabled={disabled}
           tabIndex={-1}

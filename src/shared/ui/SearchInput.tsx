@@ -5,9 +5,10 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  clearLabel?: string;
 }
 
-export function SearchInput({ label, value, onChange, placeholder }: Props) {
+export function SearchInput({ label, value, onChange, placeholder, clearLabel = "Clear" }: Props) {
   return (
     <div className="search-input">
       <SearchIcon size={15} />
@@ -29,7 +30,7 @@ export function SearchInput({ label, value, onChange, placeholder }: Props) {
         <button
           type="button"
           className="picker-clear static"
-          aria-label={`Clear ${label}`}
+          aria-label={`${clearLabel} ${label}`}
           onClick={() => onChange("")}
         >
           <XIcon size={13} />

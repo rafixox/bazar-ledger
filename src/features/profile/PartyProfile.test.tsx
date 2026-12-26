@@ -26,6 +26,7 @@ const farmer = {
   phone: "01712345678",
   address: "Charpara",
   active: true,
+  merged_into_id: null,
   balance: "1500.00",
   revision: 1,
 };

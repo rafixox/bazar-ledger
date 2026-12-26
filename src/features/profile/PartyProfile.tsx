@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   isDesktop,
   type Party,
   type PartyProfile as Profile,
 } from "../../shared/api/client";
-import { formatMoney, todayIso, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import {
+  errorText,
+  formatMoney,
+  methodLabel,
+  movementLabel,
+  todayIso,
+  type Locale,
+  type MessageKey,
+} from "../../shared/i18n/messages";
+import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -59,40 +68,44 @@ export function PartyProfile({
     return () => clearTimeout(timer);
   }, [search]);
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!isDesktop()) return;
+    const seq = ++loadSeq.current;
     try {
-      setProfile(
-        await api.partyProfile(
-          partyId,
-          allDates ? null : from,
-          allDates ? null : to,
-          debouncedSearch,
-          limit,
-          0,
-        ),
+      const next = await api.partyProfile(
+        partyId,
+        allDates ? null : from,
+        allDates ? null : to,
+        debouncedSearch,
+        limit,
+        0,
       );
+      if (loadSeq.current === seq) setProfile(next);
     } catch (error) {
-      notify(String(error), true);
+      if (loadSeq.current === seq) notify(errorText(error, t), true);
     }
-  }, [partyId, allDates, from, to, debouncedSearch, limit, notify]);
+  }, [partyId, allDates, from, to, debouncedSearch, limit, notify, t]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const { busy, run: runBusy } = useBusy();
   async function run(action: () => Promise<unknown>, message: string) {
-    try {
-      await action();
-      notify(message);
-      setPanel("none");
-      setAmount("");
-      setReference("");
-      await onChanged();
-      await load();
-    } catch (error) {
-      notify(String(error), true);
-    }
+    await runBusy(async () => {
+      try {
+        await action();
+        notify(message);
+        setPanel("none");
+        setAmount("");
+        setReference("");
+        await onChanged();
+        await load();
+      } catch (error) {
+        notify(errorText(error, t), true);
+      }
+    });
   }
 
   if (!profile) {
@@ -126,7 +139,7 @@ export function PartyProfile({
             </h2>
             <small>
               {farmer ? t.farmerProfile : t.wholesalerProfile} ·{" "}
-              {party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
+              {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
               {profile.enrolled_at.slice(0, 10)}
               {party.phone ? ` · ${party.phone}` : ""}
               {party.address ? ` · ${party.address}` : ""}
@@ -138,9 +151,12 @@ export function PartyProfile({
           </div>
         </div>
         <div className="profile-actions">
+          {!party.merged_into_id && (
+            <>
           <button
             type="button"
             className="ghost"
+            disabled={busy}
             onClick={() => {
               setEditName(party.name);
               setEditPhone(party.phone ?? "");
@@ -183,16 +199,19 @@ export function PartyProfile({
           >
             {party.active ? t.deactivate : t.activate}
           </button>
+            </>
+          )}
           <button
             type="button"
             className="ghost"
+            disabled={busy}
             onClick={() =>
               void (async () => {
                 try {
                   const path = await api.exportPartyLedgerPdf(party.id);
-                  notify(path ? `${t.exportPdfLedger}: ${path}` : t.cancel);
+                  if (path) notify(`${t.exportPdfLedger}: ${path}`);
                 } catch (error) {
-                  notify(String(error), true);
+                  notify(errorText(error, t), true);
                 }
               })()
             }
@@ -276,10 +295,10 @@ export function PartyProfile({
                 value={method}
                 searchable={false}
                 options={[
-                  { value: "cash", label: "Cash" },
-                  { value: "bank", label: "Bank" },
-                  { value: "mobile_banking", label: "Mobile banking" },
-                  { value: "cheque", label: "Cheque" },
+                  { value: "cash", label: t.cash },
+                  { value: "bank", label: t.bank },
+                  { value: "mobile_banking", label: t.mobileBanking },
+                  { value: "cheque", label: t.cheque },
                 ]}
                 onChange={setMethod}
               />
@@ -302,7 +321,7 @@ export function PartyProfile({
               clearable
               placeholder={t.search}
               options={sameKindParties
-                .filter((candidate) => candidate.id !== party.id)
+                .filter((candidate) => candidate.id !== party.id && !candidate.merged_into_id)
                 .map((candidate) => ({
                   value: candidate.id,
                   label: `${candidate.code} ${candidate.name}`,
@@ -332,11 +351,11 @@ export function PartyProfile({
           <Checkbox label={t.allDates} checked={allDates} onChange={setAllDates} />
           {!allDates && (
             <>
-              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} />
-              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} />
+              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             </>
           )}
-          <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
+          <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
         </div>
       </section>
 
@@ -416,7 +435,13 @@ export function PartyProfile({
                       {sale.lines
                         .map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`)
                         .join(", ")}
-                    </small>{" "}
+                    </small>
+                    {sale.note && (
+                      <>
+                        <br />
+                        <small>{sale.note}</small>
+                      </>
+                    )}{" "}
                     <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
                       {sale.status === "voided" ? t.voided : t.posted}
                     </small>
@@ -445,7 +470,7 @@ export function PartyProfile({
                     {payment.business_date}
                     <br />
                     <small>
-                      {payment.method} · {payment.status === "voided" ? t.voided : t.posted}
+                      {methodLabel(t, payment.method)} · {payment.status === "voided" ? t.voided : t.posted}{payment.reference ? ` · ${payment.reference}` : ""}
                     </small>
                   </span>
                   <strong>{formatMoney(payment.amount)}</strong>
@@ -472,7 +497,7 @@ export function PartyProfile({
                     {entry.business_date}
                     <br />
                     <small>
-                      {entry.movement_type} · {entry.source_type}
+                      {movementLabel(t, entry.movement_type)}
                     </small>
                   </span>
                   <span>

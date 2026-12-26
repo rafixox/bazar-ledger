@@ -6,7 +6,8 @@ export type RecordStatus = "posted" | "voided";
 
 export interface Party {
   id: string; code: string; kind: PartyKind; name: string; phone: string | null;
-  address: string | null; active: boolean; balance: string; revision: number;
+  address: string | null; active: boolean; merged_into_id: string | null;
+  balance: string; revision: number;
 }
 export interface DuplicateCandidate {
   party: Party; match_type: string; last_activity: string | null;
@@ -27,11 +28,13 @@ export interface SaleLine {
 export interface Sale {
   id: string; farmer_id: string; farmer_name: string; wholesaler_id: string;
   wholesaler_name: string; business_date: string; created_at: string;
-  total: string; status: RecordStatus; revision: number; lines: SaleLine[];
+  total: string; status: RecordStatus; revision: number;
+  note: string | null; lines: SaleLine[];
 }
 export interface Payment {
   id: string; party_kind: PartyKind; party_id: string; party_name: string;
   direction: PaymentDirection; amount: string; method: string;
+  reference: string | null;
   business_date: string; created_at: string; status: RecordStatus; revision: number;
 }
 export interface LedgerEntry {
@@ -57,7 +60,7 @@ export interface BackupPreview {
   path: string; format: string; app_version: string | null;
   schema_version: number; created_at: string | null; counts: BackupCounts;
   farmer_payable: string; wholesaler_outstanding: string; sales_total: string;
-  duplicate_party_groups: number;
+  duplicate_party_groups: number; file_sha256: string;
 }
 export interface BackupFileResult {
   path: string;
@@ -82,6 +85,33 @@ export interface PartyProfile {
   sales: Sale[]; payments: Payment[]; ledger: LedgerEntry[];
   item_summary: ItemActivity[]; price_rules: ProfilePriceRule[];
   has_more_sales: boolean; has_more_payments: boolean; has_more_ledger: boolean;
+}
+
+export interface RecordSaleInput {
+  farmer_id: string;
+  wholesaler_id: string;
+  business_date: string;
+  note: string | null;
+  lines: Array<{
+    item_id: string;
+    unit_id: string;
+    quantity: string;
+    unit_price: string | null;
+  }>;
+}
+
+export interface RecordPaymentInput {
+  party_kind: PartyKind;
+  party_id: string;
+  direction: PaymentDirection;
+  amount: string;
+  method: string;
+  reference: string | null;
+  business_date: string;
+}
+
+function dialogLocale(): string {
+  return localStorage.getItem("bazar-ledger-locale") === "bn" ? "bn" : "en";
 }
 
 export function isDesktop(): boolean {
@@ -132,21 +162,28 @@ export const api = {
   updateUnit: (id: string, name: string, symbol: string, active: boolean) =>
     call<Unit>("update_unit", { id, name, symbol, active }),
   listPriceRules: () => call<PriceRule[]>("list_price_rules"),
+  deletePriceRule: (id: string) => call<void>("delete_price_rule", { id }),
   setPriceRule: (itemId: string, unitId: string, wholesalerId: string | null, price: string) =>
     call<PriceRule>("set_price_rule", { input: { item_id: itemId, unit_id: unitId, wholesaler_id: wholesalerId, price } }),
   suggestedPrice: (itemId: string, unitId: string, wholesalerId: string) =>
     call<PriceRule | null>("suggested_price", { itemId, unitId, wholesalerId }),
-  recordSale: (input: unknown) => call<Sale>("record_sale", { input }),
+  recordSale: (input: RecordSaleInput) => call<Sale>("record_sale", { input }),
   listSales: (businessDate: string | null, search: string, limit: number) =>
     call<Sale[]>("list_sales", { businessDate, search, limit }),
   voidSale: (id: string, reason: string) => call<Sale>("void_sale", { id, reason }),
-  editSale: (id: string, input: unknown, reason: string) => call<Sale>("edit_sale", { id, input, reason }),
-  recordPayment: (input: unknown) => call<Payment>("record_payment", { input }),
+  editSale: (id: string, input: RecordSaleInput, reason: string) => call<Sale>("edit_sale", { id, input, reason }),
+  recordPayment: (input: RecordPaymentInput) => call<Payment>("record_payment", { input }),
   listPayments: (businessDate: string | null, limit: number) =>
     call<Payment[]>("list_payments", { businessDate, limit }),
   voidPayment: (id: string, reason: string) => call<Payment>("void_payment", { id, reason }),
-  editPayment: (id: string, amount: string, method: string, businessDate: string, reason: string) =>
-    call<Payment>("edit_payment", { id, amount, method, reference: null, businessDate, reason }),
+  editPayment: (
+    id: string,
+    amount: string,
+    method: string,
+    reference: string | null,
+    businessDate: string,
+    reason: string,
+  ) => call<Payment>("edit_payment", { id, amount, method, reference, businessDate, reason }),
   openingBalance: (partyId: string, amount: string, businessDate: string, reference: string) =>
     call<LedgerEntry>("opening_balance", { partyId, amount, businessDate, reference }),
   partyLedger: (partyId: string) => call<LedgerEntry[]>("party_ledger", { partyId }),
@@ -161,15 +198,19 @@ export const api = {
   dashboard: (businessDate: string) => call<Dashboard>("dashboard", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),
-  backupToFile: () => call<BackupFileResult | null>("backup_to_file"),
-  previewImportFile: () => call<BackupPreview | null>("preview_import_file"),
-  importBackupFile: (path: string) => call<ImportResult>("import_backup_file", { path }),
+  backupToFile: () => call<BackupFileResult | null>("backup_to_file", { locale: dialogLocale() }),
+  previewImportFile: () => call<BackupPreview | null>("preview_import_file", { locale: dialogLocale() }),
+  importBackupFile: (path: string, expectedFileSha256: string) =>
+    call<ImportResult>("import_backup_file", { path, expectedFileSha256 }),
   listAutoBackups: () => call<AutoBackup[]>("list_auto_backups"),
-  restoreAutoBackup: (name: string) => call<string>("restore_auto_backup", { name }),
+  previewAutoBackup: (name: string) =>
+    call<BackupPreview>("preview_auto_backup", { name }),
+  restoreAutoBackup: (name: string, expectedFileSha256: string) =>
+    call<string>("restore_auto_backup", { name, expectedFileSha256 }),
   exportCsv: (from: string, to: string) =>
-    call<string | null>("export_sales_csv", { from, to }),
+    call<string | null>("export_sales_csv", { from, to, locale: dialogLocale() }),
   exportDailyPdf: (date: string) =>
-    call<string | null>("export_daily_summary_pdf", { date }),
+    call<string | null>("export_daily_summary_pdf", { date, locale: dialogLocale() }),
   exportPartyLedgerPdf: (partyId: string) =>
-    call<string | null>("export_party_ledger_pdf", { partyId }),
+    call<string | null>("export_party_ledger_pdf", { partyId, locale: dialogLocale() }),
 };

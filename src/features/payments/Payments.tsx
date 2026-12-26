@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { api, type Party, type Payment } from "../../shared/api/client";
-import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import {
+  errorText,
+  formatMoney,
+  methodLabel,
+  type MessageKey,
+} from "../../shared/i18n/messages";
+import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { useBusy } from "../../shared/ui/useBusy";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -14,7 +21,16 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfile, onChanged, notify }: Props) {
+export function Payments({
+  t,
+  date,
+  farmers,
+  wholesalers,
+  payments,
+  onOpenProfile,
+  onChanged,
+  notify,
+}: Props) {
   const [partyId, setPartyId] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
@@ -22,18 +38,30 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
   const [openingPartyId, setOpeningPartyId] = useState("");
   const [openingAmount, setOpeningAmount] = useState("");
   const [openingReference, setOpeningReference] = useState("");
+  const [editing, setEditing] = useState<Payment | null>(null);
+  const [voiding, setVoiding] = useState<Payment | null>(null);
+  const { busy, run } = useBusy();
   const parties = [...farmers, ...wholesalers];
   const selected = parties.find((party) => party.id === partyId);
 
-  async function run(action: () => Promise<unknown>, message: string) {
-    try {
-      await action();
-      notify(message);
-      await onChanged();
-    } catch (error) {
-      notify(String(error), true);
-    }
+  async function execute(action: () => Promise<void>) {
+    await run(async () => {
+      try {
+        await action();
+        await onChanged();
+      } catch (error) {
+        notify(errorText(error, t), true);
+      }
+    });
   }
+
+  const partyOptions = parties
+    .filter((party) => party.active)
+    .map((party) => ({
+      value: party.id,
+      label: party.name,
+      subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+    }));
 
   return (
     <div className="grid two">
@@ -46,20 +74,23 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
               notify(t.select, true);
               return;
             }
-            void run(
-              () =>
-                api.recordPayment({
-                  party_kind: selected.kind,
-                  party_id: selected.id,
-                  direction: selected.kind === "farmer" ? "paid_to_farmer" : "received_from_wholesaler",
-                  amount,
-                  method,
-                  reference: reference || null,
-                  business_date: date,
-                }),
-              `${selected.name}: ${formatMoney(amount)}`,
-            );
-            setAmount(""); setReference("");
+            void execute(async () => {
+              const payment = await api.recordPayment({
+                party_kind: selected.kind,
+                party_id: selected.id,
+                direction:
+                  selected.kind === "farmer"
+                    ? "paid_to_farmer"
+                    : "received_from_wholesaler",
+                amount,
+                method,
+                reference: reference.trim() || null,
+                business_date: date,
+              });
+              notify(`${selected.name}: ${formatMoney(payment.amount)}`);
+              setAmount("");
+              setReference("");
+            });
           }}
         >
           <SearchableSelect
@@ -67,39 +98,65 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
             value={partyId}
             required
             placeholder={t.search}
-            options={parties.filter((party) => party.active).map((party) => ({
-              value: party.id,
-              label: party.name,
-              subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
-            }))}
+            clearLabel={t.clear}
+            optionsLabel={t.options}
+            options={partyOptions}
             onChange={setPartyId}
           />
-          <label>{t.amount}<input required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+          <label>
+            {t.amount}
+            <input
+              required
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </label>
           <SearchableSelect
             label={t.method}
             value={method}
             searchable={false}
+            clearLabel={t.clear}
+            optionsLabel={t.options}
             options={[
-              { value: "cash", label: "Cash" },
-              { value: "bank", label: "Bank" },
-              { value: "mobile_banking", label: "Mobile banking" },
-              { value: "cheque", label: "Cheque" },
+              { value: "cash", label: t.cash },
+              { value: "bank", label: t.bank },
+              { value: "mobile_banking", label: t.mobileBanking },
+              { value: "cheque", label: t.cheque },
             ]}
             onChange={setMethod}
           />
-          <label>{t.reference}<input value={reference} onChange={(event) => setReference(event.target.value)} /></label>
-          <button className="primary" type="submit">{t.save}</button>
+          <label>
+            {t.reference}
+            <input
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </label>
+          <button className="primary" type="submit" disabled={busy}>
+            {t.save}
+          </button>
         </form>
 
         <h2>{t.openingBalance}</h2>
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void run(
-              () => api.openingBalance(openingPartyId, openingAmount, date, openingReference),
-              t.openingBalance,
-            );
-            setOpeningAmount(""); setOpeningReference("");
+            if (!openingPartyId) {
+              notify(t.select, true);
+              return;
+            }
+            void execute(async () => {
+              await api.openingBalance(
+                openingPartyId,
+                openingAmount,
+                date,
+                openingReference,
+              );
+              notify(t.openingBalance);
+              setOpeningAmount("");
+              setOpeningReference("");
+            });
           }}
         >
           <SearchableSelect
@@ -107,16 +164,30 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
             value={openingPartyId}
             required
             placeholder={t.search}
-            options={parties.filter((party) => party.active).map((party) => ({
-              value: party.id,
-              label: party.name,
-              subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
-            }))}
+            clearLabel={t.clear}
+            optionsLabel={t.options}
+            options={partyOptions}
             onChange={setOpeningPartyId}
           />
-          <label>{t.amount}<input required inputMode="decimal" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} /></label>
-          <label>{t.reference}<input value={openingReference} onChange={(event) => setOpeningReference(event.target.value)} /></label>
-          <button className="primary" type="submit">{t.save}</button>
+          <label>
+            {t.amount}
+            <input
+              required
+              inputMode="decimal"
+              value={openingAmount}
+              onChange={(event) => setOpeningAmount(event.target.value)}
+            />
+          </label>
+          <label>
+            {t.reference}
+            <input
+              value={openingReference}
+              onChange={(event) => setOpeningReference(event.target.value)}
+            />
+          </label>
+          <button className="primary" type="submit" disabled={busy}>
+            {t.save}
+          </button>
         </form>
       </section>
 
@@ -126,36 +197,43 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
           {payments.map((payment) => (
             <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
               <span>
-                <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(payment.party_id)}>{payment.party_name}</button>
-                <br /><small>{payment.business_date} · {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler} · {payment.method} · {payment.status === "voided" ? t.voided : t.posted}</small>
+                <button
+                  type="button"
+                  className="ghost party-link"
+                  title={t.viewProfile}
+                  onClick={() => onOpenProfile(payment.party_id)}
+                >
+                  {payment.party_name}
+                </button>
+                <br />
+                <small>
+                  {payment.business_date} ·{" "}
+                  {payment.direction === "paid_to_farmer"
+                    ? t.paidToFarmer
+                    : t.receivedFromWholesaler}{" "}
+                  · {methodLabel(t, payment.method)} ·{" "}
+                  {payment.status === "voided" ? t.voided : t.posted}
+                  {payment.reference ? ` · ${payment.reference}` : ""}
+                </small>
               </span>
               <span>
                 <strong>{formatMoney(payment.amount)}</strong>
                 {payment.status === "posted" && (
                   <>
-                  <button
-                    className="ghost"
-                    onClick={() => {
-                      const amount = window.prompt(t.amount, payment.amount);
-                      if (amount === null) return;
-                      const reason = window.prompt(t.editReason) ?? "";
-                      void run(
-                        () => api.editPayment(payment.id, amount, payment.method, payment.business_date, reason),
-                        t.edit,
-                      );
-                    }}
-                  >
-                    {t.edit}
-                  </button>
-                  <button
-                    className="ghost danger"
-                    onClick={() => {
-                      const reason = window.prompt(`${t.void}: ${payment.id.slice(0, 8)}`);
-                      if (reason !== null) void run(() => api.voidPayment(payment.id, reason), t.voided);
-                    }}
-                  >
-                    {t.void}
-                  </button>
+                    <button
+                      className="ghost"
+                      disabled={busy}
+                      onClick={() => setEditing(payment)}
+                    >
+                      {t.edit}
+                    </button>
+                    <button
+                      className="ghost danger"
+                      disabled={busy}
+                      onClick={() => setVoiding(payment)}
+                    >
+                      {t.void}
+                    </button>
                   </>
                 )}
               </span>
@@ -163,6 +241,49 @@ export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfil
           ))}
         </ul>
       </section>
+      {editing && (
+        <ReasonDialog
+          t={t}
+          title={`${t.edit}: ${editing.party_name}`}
+          reasonLabel={t.editReason}
+          amountLabel={t.amount}
+          initialAmount={editing.amount}
+          referenceLabel={t.reference}
+          initialReference={editing.reference ?? ""}
+          busy={busy}
+          onCancel={() => setEditing(null)}
+          onConfirm={({ reason, amount: nextAmount, reference: nextReference }) =>
+            void execute(async () => {
+              await api.editPayment(
+                editing.id,
+                nextAmount,
+                editing.method,
+                nextReference.trim() || null,
+                editing.business_date,
+                reason,
+              );
+              notify(t.edit);
+              setEditing(null);
+            })
+          }
+        />
+      )}
+      {voiding && (
+        <ReasonDialog
+          t={t}
+          title={`${t.void}: ${voiding.party_name}`}
+          reasonLabel={t.voidReason}
+          busy={busy}
+          onCancel={() => setVoiding(null)}
+          onConfirm={({ reason }) =>
+            void execute(async () => {
+              await api.voidPayment(voiding.id, reason);
+              notify(t.voided);
+              setVoiding(null);
+            })
+          }
+        />
+      )}
     </div>
   );
 }

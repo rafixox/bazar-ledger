@@ -16,9 +16,9 @@ const en = {
   saveSale: "Save sale",
   liveLedger: "Live ledger",
   search: "Search",
-  turnover: "Turnover today",
-  received: "Received today",
-  paid: "Paid today",
+  turnover: "Turnover (selected date)",
+  received: "Received (selected date)",
+  paid: "Paid (selected date)",
   farmerPayable: "Farmer payable",
   wholesalerOutstanding: "Wholesaler outstanding",
   database: "Database",
@@ -162,6 +162,39 @@ const en = {
   salesCount: "Sales",
   paymentsCount: "Payments",
   receiptsCount: "Receipts",
+  clear: "Clear",
+  options: "options",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+  previousYear: "Previous year",
+  nextYear: "Next year",
+  dismiss: "Dismiss",
+  language: "Language",
+  unitSymbol: "Unit symbol",
+  cash: "Cash",
+  bank: "Bank",
+  mobileBanking: "Mobile banking",
+  cheque: "Cheque",
+  safetyCopy: "Safety copy",
+  merged: "Merged",
+  delete: "Delete",
+  voidReason: "Reason for voiding",
+  confirm: "Confirm",
+  restoreAutoBackup: "Restore this automatic backup",
+  duplicateCheckFailed: "Duplicate check could not run. Check the connection and try again before enrolling.",
+  errorValidation: "Please check the entered values",
+  errorConflict: "This conflicts with existing data",
+  errorNotFound: "The record was not found",
+  errorStorage: "The data file could not be read or written",
+  errorGeneric: "Something went wrong",
+  movementSale: "Sale",
+  movementSaleEdit: "Sale edit reversal",
+  movementSaleVoid: "Sale void reversal",
+  movementPayment: "Payment",
+  movementPaymentEdit: "Payment edit reversal",
+  movementPaymentVoid: "Payment void reversal",
+  movementOpening: "Opening balance",
+  reportsAndBackup: "Reports and backup",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -182,9 +215,9 @@ const bn: Record<MessageKey, string> = {
   saveSale: "বিক্রয় সংরক্ষণ",
   liveLedger: "লাইভ লেজার",
   search: "খুঁজুন",
-  turnover: "আজকের বিক্রয়",
-  received: "আজ প্রাপ্তি",
-  paid: "আজ পরিশোধ",
+  turnover: "বিক্রয় (নির্বাচিত তারিখ)",
+  received: "প্রাপ্তি (নির্বাচিত তারিখ)",
+  paid: "পরিশোধ (নির্বাচিত তারিখ)",
   farmerPayable: "কৃষকের পাওনা",
   wholesalerOutstanding: "পাইকারের বকেয়া",
   database: "ডেটাবেস",
@@ -328,17 +361,125 @@ const bn: Record<MessageKey, string> = {
   salesCount: "বিক্রয়",
   paymentsCount: "পরিশোধ",
   receiptsCount: "প্রাপ্তি",
+  clear: "মুছুন",
+  options: "বিকল্প",
+  previousMonth: "আগের মাস",
+  nextMonth: "পরের মাস",
+  previousYear: "আগের বছর",
+  nextYear: "পরের বছর",
+  dismiss: "বন্ধ করুন",
+  language: "ভাষা",
+  unitSymbol: "এককের চিহ্ন",
+  cash: "নগদ",
+  bank: "ব্যাংক",
+  mobileBanking: "মোবাইল ব্যাংকিং",
+  cheque: "চেক",
+  safetyCopy: "নিরাপত্তা কপি",
+  merged: "মার্জ হয়েছে",
+  delete: "মুছুন",
+  voidReason: "বাতিলের কারণ",
+  confirm: "নিশ্চিত করুন",
+  restoreAutoBackup: "এই স্বয়ংক্রিয় ব্যাকআপ রিস্টোর করুন",
+  duplicateCheckFailed: "ডুপ্লিকেট যাচাই চলেনি। নথিভুক্ত করার আগে আবার চেষ্টা করুন।",
+  errorValidation: "লেখা মানগুলো যাচাই করুন",
+  errorConflict: "এটি বিদ্যমান ডেটার সাথে মিলে যাচ্ছে",
+  errorNotFound: "রেকর্ডটি পাওয়া যায়নি",
+  errorStorage: "ডেটা ফাইল পড়া বা লেখা যায়নি",
+  errorGeneric: "কিছু একটা সমস্যা হয়েছে",
+  movementSale: "বিক্রয়",
+  movementSaleEdit: "বিক্রয় সম্পাদনার বিপরীত এন্ট্রি",
+  movementSaleVoid: "বিক্রয় বাতিলের বিপরীত এন্ট্রি",
+  movementPayment: "পরিশোধ",
+  movementPaymentEdit: "পরিশোধ সম্পাদনার বিপরীত এন্ট্রি",
+  movementPaymentVoid: "পরিশোধ বাতিলের বিপরীত এন্ট্রি",
+  movementOpening: "প্রারম্ভিক ব্যালেন্স",
+  reportsAndBackup: "রিপোর্ট ও ব্যাকআপ",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {
   return locale === "bn" ? bn : en;
 }
 
+let moneyLocale: Locale = "en";
+
+export function setMoneyLocale(locale: Locale): void {
+  moneyLocale = locale;
+}
+
 export function formatMoney(value: string | undefined): string {
   if (value === undefined) return "-";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return value;
-  return `৳${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatted = Math.abs(amount).toLocaleString(
+    moneyLocale === "bn" ? "bn-BD" : "en-IN",
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  );
+  return amount < 0 ? `-৳${formatted}` : `৳${formatted}`;
+}
+
+export function parseDecimalInput(value: string): number {
+  const normalized = value.replace(/[\u09e6-\u09ef]/g, (digit) =>
+    String(digit.charCodeAt(0) - 0x09e6),
+  );
+  return Number(normalized);
+}
+
+export function errorText(error: unknown, t: Record<MessageKey, string>): string {
+  const raw = String(error);
+  const match = /^(validation|conflict|not_found|storage|domain):\s*(.*)$/s.exec(raw);
+  if (!match) return raw;
+  const code = match[1];
+  const detail = (match[2] ?? "").trim();
+  const headline =
+    code === "conflict"
+      ? t.errorConflict
+      : code === "not_found"
+        ? t.errorNotFound
+        : code === "storage"
+          ? t.errorStorage
+          : t.errorValidation;
+  const unsafe =
+    /UNIQUE constraint|FOREIGN KEY|sqlite|no such table|database is closed/i.test(detail) ||
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(detail);
+  if (!detail || unsafe) return headline;
+  return `${headline}: ${detail}`;
+}
+
+export function movementLabel(
+  t: Record<MessageKey, string>,
+  movementType: string,
+): string {
+  if (movementType.endsWith("_reversal")) {
+    return `${movementLabel(t, movementType.slice(0, -"_reversal".length))} (${t.voided})`;
+  }
+  switch (movementType) {
+    case "farmer_payable_increase":
+    case "wholesaler_receivable_increase":
+      return t.movementSale;
+    case "farmer_payment":
+      return t.paidToFarmer;
+    case "wholesaler_receipt":
+      return t.receivedFromWholesaler;
+    case "opening_balance":
+      return t.movementOpening;
+    default:
+      return movementType;
+  }
+}
+
+export function methodLabel(t: Record<MessageKey, string>, method: string): string {
+  switch (method) {
+    case "cash":
+      return t.cash;
+    case "bank":
+      return t.bank;
+    case "mobile_banking":
+      return t.mobileBanking;
+    case "cheque":
+      return t.cheque;
+    default:
+      return method;
+  }
 }
 
 export function todayIso(): string {

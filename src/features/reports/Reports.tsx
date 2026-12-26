@@ -10,7 +10,15 @@ import {
   type LedgerEntry,
   type Party,
 } from "../../shared/api/client";
-import { formatMoney, todayIso, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import {
+  errorText,
+  formatMoney,
+  movementLabel,
+  todayIso,
+  type Locale,
+  type MessageKey,
+} from "../../shared/i18n/messages";
+import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
 import { DownloadIcon, FileTextIcon, UploadIcon } from "../../shared/ui/icons";
@@ -19,15 +27,17 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 interface Props {
   t: Record<MessageKey, string>;
   locale: Locale;
+  date: string;
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
+  onImported: () => void;
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProfile, onChanged, notify }: Props) {
+export function Reports({ t, locale, date, dashboard, diagnostics, parties, onOpenProfile, onChanged, onImported, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -36,6 +46,9 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [importUnderstood, setImportUnderstood] = useState(false);
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
+  const [autoPreview, setAutoPreview] = useState<BackupPreview | null>(null);
+  const [autoUnderstood, setAutoUnderstood] = useState(false);
+  const { busy, run: runBusy } = useBusy();
 
   useEffect(() => {
     if (isDesktop()) {
@@ -43,13 +56,39 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
     }
   }, [diagnostics?.last_backup_at]);
 
-  async function run(action: () => Promise<string>) {
-    try {
-      notify(await action());
-      await onChanged();
-    } catch (error) {
-      notify(String(error), true);
+  async function refreshAutoBackups() {
+    if (isDesktop()) {
+      try {
+        setAutoBackups(await api.listAutoBackups());
+      } catch {
+        setAutoBackups([]);
+      }
     }
+  }
+
+  function clearLocalState() {
+    setActivity([]);
+    setLedger([]);
+    setLedgerParty("");
+    setPreview(null);
+    setImportUnderstood(false);
+    setAutoPreview(null);
+    setAutoUnderstood(false);
+  }
+
+  async function run(action: () => Promise<string | null>) {
+    await runBusy(async () => {
+      try {
+        const message = await action();
+        if (message) {
+          notify(message);
+          await onChanged();
+          await refreshAutoBackups();
+        }
+      } catch (error) {
+        notify(errorText(error, t), true);
+      }
+    });
   }
 
   return (
@@ -65,8 +104,8 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
             <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dashboard.wholesaler_outstanding)}</dd></div>
           </dl>
         )}
-        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} />
-        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} />
+        <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+        <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         <button
           className="primary"
           onClick={() =>
@@ -74,7 +113,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
               try {
                 setActivity(await api.itemActivity(from, to));
               } catch (error) {
-                notify(String(error), true);
+                notify(errorText(error, t), true);
               }
             })()
           }
@@ -94,7 +133,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
           onClick={() =>
             void run(async () => {
               const path = await api.exportCsv(from, to);
-              return path ? `${t.exportCsv}: ${path}` : t.cancel;
+              return path ? `${t.exportCsv}: ${path}` : null;
             })
           }
         >
@@ -104,8 +143,8 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
           className="ghost"
           onClick={() =>
             void run(async () => {
-              const path = await api.exportDailyPdf(to);
-              return path ? `${t.exportPdfDaily}: ${path}` : t.cancel;
+              const path = await api.exportDailyPdf(date);
+              return path ? `${t.exportPdfDaily}: ${path}` : null;
             })
           }
         >
@@ -129,13 +168,13 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
         />
         <button
           className="primary"
-          disabled={!ledgerParty}
+          disabled={busy || !ledgerParty}
           onClick={() =>
             void (async () => {
               try {
                 setLedger(await api.partyLedger(ledgerParty));
               } catch (error) {
-                notify(String(error), true);
+                notify(errorText(error, t), true);
               }
             })()
           }
@@ -144,18 +183,18 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
         </button>
         <button
           className="ghost"
-          disabled={!ledgerParty}
+          disabled={busy || !ledgerParty}
           onClick={() => onOpenProfile(ledgerParty)}
         >
           {t.viewProfile}
         </button>
         <button
           className="ghost"
-          disabled={!ledgerParty}
+          disabled={busy || !ledgerParty}
           onClick={() =>
             void run(async () => {
               const path = await api.exportPartyLedgerPdf(ledgerParty);
-              return path ? `${t.exportPdfLedger}: ${path}` : t.cancel;
+              return path ? `${t.exportPdfLedger}: ${path}` : null;
             })
           }
         >
@@ -164,7 +203,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
         <ul className="rows">
           {ledger.map((entry) => (
             <li key={entry.id}>
-              <span>{entry.business_date}<br /><small>{entry.movement_type} · {entry.source_type}</small></span>
+              <span>{entry.business_date}<br /><small>{movementLabel(t, entry.movement_type)}</small></span>
               <span><strong>{formatMoney(entry.amount)}</strong><br /><small>{t.balance}: {formatMoney(entry.running_balance)}</small></span>
             </li>
           ))}
@@ -179,7 +218,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
           onClick={() =>
             void run(async () => {
               const result = await api.backupToFile();
-              return result ? `${t.backup}: ${result.path}` : t.cancel;
+              return result ? `${t.backup}: ${result.path}` : null;
             })
           }
         >
@@ -192,7 +231,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
               try {
                 setPreview(await api.previewImportFile());
               } catch (error) {
-                notify(String(error), true);
+                notify(errorText(error, t), true);
               }
             })()
           }
@@ -226,13 +265,16 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
             <Checkbox label={t.importUnderstand} checked={importUnderstood} onChange={setImportUnderstood} />
             <button
               className="primary danger-solid"
-              disabled={!importUnderstood}
+              disabled={busy || !importUnderstood}
               onClick={() =>
                 void run(async () => {
-                  const result = await api.importBackupFile(preview.path);
-                  setPreview(null);
-                  setImportUnderstood(false);
-                  return `${t.restore}: safety copy ${result.safety_backup_path}`;
+                  const result = await api.importBackupFile(
+                    preview.path,
+                    preview.file_sha256,
+                  );
+                  clearLocalState();
+                  onImported();
+                  return `${t.restore}: ${t.safetyCopy} ${result.safety_backup_path}`;
                 })
               }
             >
@@ -248,8 +290,16 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
               <span>{backup.name}</span>
               <button
                 className="ghost"
+                disabled={busy}
                 onClick={() =>
-                  void run(async () => `${t.restore}: safety copy ${await api.restoreAutoBackup(backup.name)}`)
+                  void (async () => {
+                    try {
+                      setAutoPreview(await api.previewAutoBackup(backup.name));
+                      setAutoUnderstood(false);
+                    } catch (error) {
+                      notify(errorText(error, t), true);
+                    }
+                  })()
                 }
               >
                 {t.restore}
@@ -258,13 +308,62 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProf
           ))}
           {autoBackups.length === 0 && <li><span className="empty">-</span></li>}
         </ul>
+        {autoPreview && (
+          <div className="preview-card" role="group" aria-label={t.restoreAutoBackup}>
+            <h3>{t.restoreAutoBackup}</h3>
+            <dl className="stats">
+              <div><dt>{t.filePath}</dt><dd>{autoPreview.path}</dd></div>
+              <div><dt>{t.schema}</dt><dd>{autoPreview.schema_version}</dd></div>
+              <div>
+                <dt>{t.records}</dt>
+                <dd>
+                  {autoPreview.counts.parties} / {autoPreview.counts.items} /{" "}
+                  {autoPreview.counts.sales} / {autoPreview.counts.payments}
+                </dd>
+              </div>
+              <div><dt>{t.salesTotal}</dt><dd>{formatMoney(autoPreview.sales_total)}</dd></div>
+              <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(autoPreview.farmer_payable)}</dd></div>
+              <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(autoPreview.wholesaler_outstanding)}</dd></div>
+            </dl>
+            <p className="hint">{t.importWarning}</p>
+            <Checkbox label={t.importUnderstand} checked={autoUnderstood} onChange={setAutoUnderstood} />
+            <button
+              className="primary danger-solid"
+              disabled={busy || !autoUnderstood}
+              onClick={() =>
+                void run(async () => {
+                  const name = autoPreview.path.split(/[\\/]/).pop() ?? "";
+                  const safety = await api.restoreAutoBackup(
+                    name,
+                    autoPreview.file_sha256,
+                  );
+                  clearLocalState();
+                  onImported();
+                  return `${t.restore}: ${t.safetyCopy} ${safety}`;
+                })
+              }
+            >
+              {t.confirmImport}
+            </button>
+            <button
+              className="ghost"
+              disabled={busy}
+              onClick={() => {
+                setAutoPreview(null);
+                setAutoUnderstood(false);
+              }}
+            >
+              {t.cancel}
+            </button>
+          </div>
+        )}
         <h3>{t.diagnostics}</h3>
         {diagnostics ? (
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
             <div><dt>{t.databaseLocation}</dt><dd>{diagnostics.database_path ?? "-"}</dd></div>
             <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ?? "-"}</dd></div>
+            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? new Date(diagnostics.last_backup_at).toLocaleString(locale === "bn" ? "bn-BD" : "en-GB") : "-"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (

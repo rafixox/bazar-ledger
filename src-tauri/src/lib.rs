@@ -20,6 +20,14 @@ pub struct AppState {
     data_dir: PathBuf,
 }
 
+fn dialog_title(locale: Option<&str>, english: &str, bangla: &str) -> String {
+    if locale == Some("bn") {
+        bangla.to_string()
+    } else {
+        english.to_string()
+    }
+}
+
 fn map_error(error: AppError) -> String {
     format!("{}: {}", error.code(), error)
 }
@@ -139,6 +147,11 @@ fn set_price_rule(
     input: SetPriceRule,
 ) -> Result<PriceRuleView, String> {
     state.service.set_price_rule(input).map_err(map_error)
+}
+
+#[tauri::command]
+fn delete_price_rule(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    state.service.delete_price_rule(id).map_err(map_error)
 }
 
 #[tauri::command]
@@ -293,11 +306,16 @@ fn diagnostics(state: State<'_, AppState>) -> Result<Diagnostics, String> {
 async fn backup_to_file(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
+    locale: Option<String>,
 ) -> Result<Option<serde_json::Value>, String> {
     let Some(path) = app
         .dialog()
         .file()
-        .set_title("Backup Bazar Ledger to file")
+        .set_title(dialog_title(
+            locale.as_deref(),
+            "Backup Bazar Ledger to file",
+            "বাজার লেজার ব্যাকআপ ফাইলে সংরক্ষণ করুন",
+        ))
         .set_file_name(default_backup_filename())
         .add_filter("Bazar Ledger backup", &["bazarledger"])
         .blocking_save_file()
@@ -316,11 +334,16 @@ async fn backup_to_file(
 async fn preview_import_file(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
+    locale: Option<String>,
 ) -> Result<Option<BackupPreview>, String> {
     let Some(path) = app
         .dialog()
         .file()
-        .set_title("Import Bazar Ledger backup")
+        .set_title(dialog_title(
+            locale.as_deref(),
+            "Import Bazar Ledger backup",
+            "বাজার লেজার ব্যাকআপ ইমপোর্ট করুন",
+        ))
         .add_filter("Bazar Ledger backup", &["bazarledger", "db"])
         .blocking_pick_file()
     else {
@@ -338,10 +361,14 @@ async fn preview_import_file(
 fn import_backup_file(
     state: State<'_, AppState>,
     path: String,
+    expected_file_sha256: Option<String>,
 ) -> Result<ImportResult, String> {
     state
         .store
-        .import_backup_file(&PathBuf::from(path))
+        .import_backup_file(
+            &PathBuf::from(path),
+            expected_file_sha256.as_deref(),
+        )
         .map_err(map_error)
 }
 
@@ -365,14 +392,32 @@ fn list_auto_backups(state: State<'_, AppState>) -> Result<Vec<serde_json::Value
 }
 
 #[tauri::command]
-fn restore_auto_backup(state: State<'_, AppState>, name: String) -> Result<String, String> {
+fn auto_backup_source(state: &AppState, name: &str) -> Result<PathBuf, String> {
     if name.contains(['/', '\\']) || !name.starts_with("auto-") || !name.ends_with(".db") {
         return Err("invalid automatic backup name".to_string());
     }
-    let source = state.data_dir.join("backups").join(&name);
+    Ok(state.data_dir.join("backups").join(name))
+}
+
+#[tauri::command]
+fn preview_auto_backup(
+    state: State<'_, AppState>,
+    name: String,
+) -> Result<BackupPreview, String> {
+    let source = auto_backup_source(&state, &name)?;
+    state.store.preview_backup_file(&source).map_err(map_error)
+}
+
+#[tauri::command]
+fn restore_auto_backup(
+    state: State<'_, AppState>,
+    name: String,
+    expected_file_sha256: Option<String>,
+) -> Result<String, String> {
+    let source = auto_backup_source(&state, &name)?;
     state
         .store
-        .import_backup_file(&source)
+        .import_backup_file(&source, expected_file_sha256.as_deref())
         .map(|result| result.safety_backup_path)
         .map_err(map_error)
 }
@@ -383,12 +428,17 @@ async fn export_sales_csv(
     state: State<'_, AppState>,
     from: String,
     to: String,
+    locale: Option<String>,
 ) -> Result<Option<String>, String> {
     let csv = state.service.export_sales_csv(&from, &to).map_err(map_error)?;
     let Some(path) = app
         .dialog()
         .file()
-        .set_title("Export sales CSV")
+        .set_title(dialog_title(
+            locale.as_deref(),
+            "Export sales CSV",
+            "বিক্রয়ের CSV রপ্তানি করুন",
+        ))
         .set_file_name(format!("bazar-ledger-sales-{from}-to-{to}.csv"))
         .add_filter("CSV", &["csv"])
         .blocking_save_file()
@@ -426,15 +476,16 @@ async fn export_daily_summary_pdf(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     date: String,
+    locale: Option<String>,
 ) -> Result<Option<String>, String> {
     let dashboard = state.service.dashboard(&date).map_err(map_error)?;
     let sales = state
         .service
-        .list_sales(Some(&date), "", 500)
+        .list_sales(Some(&date), "", 100_000)
         .map_err(map_error)?;
     let payments = state
         .service
-        .list_payments(Some(&date), 500)
+        .list_payments(Some(&date), 100_000)
         .map_err(map_error)?;
     let activity = state
         .service
@@ -443,7 +494,11 @@ async fn export_daily_summary_pdf(
     let bytes = daily_summary_pdf(&dashboard, &sales, &payments, &activity);
     save_pdf(
         &app,
-        "Export daily summary PDF",
+        &dialog_title(
+            locale.as_deref(),
+            "Export daily summary PDF",
+            "দৈনিক সারসংক্ষেপ PDF রপ্তানি করুন",
+        ),
         format!("bazar-ledger-daily-{date}.pdf"),
         bytes,
     )
@@ -455,13 +510,18 @@ async fn export_party_ledger_pdf(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     party_id: Uuid,
+    locale: Option<String>,
 ) -> Result<Option<String>, String> {
     let party = state.service.get_party(party_id).map_err(map_error)?;
     let entries = state.service.party_ledger(party_id).map_err(map_error)?;
     let bytes = party_ledger_pdf(&party, &entries);
     save_pdf(
         &app,
-        "Export party ledger PDF",
+        &dialog_title(
+            locale.as_deref(),
+            "Export party ledger PDF",
+            "পার্টি লেজার PDF রপ্তানি করুন",
+        ),
         format!("bazar-ledger-ledger-{}.pdf", party.code),
         bytes,
     )
@@ -505,6 +565,7 @@ pub fn run() {
             update_unit,
             list_price_rules,
             set_price_rule,
+            delete_price_rule,
             suggested_price,
             record_sale,
             list_sales,
@@ -524,6 +585,7 @@ pub fn run() {
             preview_import_file,
             import_backup_file,
             list_auto_backups,
+            preview_auto_backup,
             restore_auto_backup,
             export_sales_csv,
             export_daily_summary_pdf,

@@ -12,6 +12,7 @@ const existing = {
   phone: "01712345678",
   address: "Charpara",
   active: true,
+  merged_into_id: null,
   balance: "750.00",
   revision: 1,
 };
@@ -56,7 +57,7 @@ describe("Enrollment duplicate prevention", () => {
     });
     const onEnrolled = vi.fn();
     render(
-      <Enrollment t={messages("en")} kind="farmer" notify={vi.fn()} onEnrolled={onEnrolled} />,
+      <Enrollment t={messages("en")} kind="farmer" date="2026-12-26" notify={vi.fn()} onEnrolled={onEnrolled} />,
     );
     await typeName("Rahim Uddin");
     expect(screen.getByText(/Already enrolled/)).toBeTruthy();
@@ -76,7 +77,7 @@ describe("Enrollment duplicate prevention", () => {
     createParty.mockResolvedValue({ ...existing, id: "party-2", code: "F-0002" });
     const onEnrolled = vi.fn();
     render(
-      <Enrollment t={messages("en")} kind="farmer" notify={vi.fn()} onEnrolled={onEnrolled} />,
+      <Enrollment t={messages("en")} kind="farmer" date="2026-12-26" notify={vi.fn()} onEnrolled={onEnrolled} />,
     );
     await typeName("Rahim Uddin");
     expect(screen.getByText(/Possible duplicate/)).toBeTruthy();
@@ -94,7 +95,7 @@ describe("Enrollment duplicate prevention", () => {
       "",
       true,
       "",
-      expect.any(String),
+      "2026-12-26",
     );
     expect(onEnrolled).toHaveBeenCalledWith(
       expect.objectContaining({ code: "F-0002" }),

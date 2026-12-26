@@ -7,7 +7,8 @@ import {
   type PriceRule,
   type Unit,
 } from "../../shared/api/client";
-import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -16,6 +17,7 @@ import { Enrollment } from "./Enrollment";
 
 interface Props {
   t: Record<MessageKey, string>;
+  date: string;
   farmers: Party[];
   wholesalers: Party[];
   items: Item[];
@@ -28,7 +30,7 @@ interface Props {
   onOpenProfile: (partyId: string) => void;
 }
 
-export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
+export function MasterData({ t, date, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
@@ -46,14 +48,17 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
 
+  const { busy, run: runBusy } = useBusy();
   async function run(action: () => Promise<unknown>, message: string) {
-    try {
-      await action();
-      notify(message);
-      await onChanged();
-    } catch (error) {
-      notify(String(error), true);
-    }
+    await runBusy(async () => {
+      try {
+        await action();
+        notify(message);
+        await onChanged();
+      } catch (error) {
+        notify(errorText(error, t), true);
+      }
+    });
   }
 
   const parties = [...farmers, ...wholesalers].filter(
@@ -96,25 +101,28 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
           key={partyKind}
           t={t}
           kind={partyKind}
+          date={date}
           notify={notify}
           onEnrolled={async () => {
             await onChanged();
           }}
         />
-        <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
+        <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
         <Checkbox label={t.showInactive} checked={showInactive} onChange={setShowInactive} />
         <ul className="rows">
           {parties.map((party) => (
             <li key={party.id}>
               <span>
                 <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(party.id)}>{party.code} {party.name}</button>{" "}
-                <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.active ? t.active : t.inactive}</small>
+                <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</small>
                 <br />
                 <small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>
               </span>
-              <button className="ghost" onClick={() => void run(() => api.updateParty(party, !party.active), party.name)}>
-                {party.active ? t.deactivate : t.activate}
-              </button>
+              {!party.merged_into_id && (
+                <button className="ghost" disabled={busy} onClick={() => void run(() => api.updateParty(party, !party.active), party.name)}>
+                  {party.active ? t.deactivate : t.activate}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -124,7 +132,9 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
           value={mergePrimary}
           clearable
           placeholder={t.search}
-          options={(partyKind === "farmer" ? farmers : wholesalers).map((party) => ({
+          clearLabel={t.clear}
+          optionsLabel={t.options}
+          options={(partyKind === "farmer" ? farmers : wholesalers).filter((party) => party.active && !party.merged_into_id).map((party) => ({
             value: party.id,
             label: `${party.code} ${party.name}`,
             subtitle: `${party.code} · ${formatMoney(party.balance)}`,
@@ -136,8 +146,10 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
           value={mergeDuplicate}
           clearable
           placeholder={t.search}
+          clearLabel={t.clear}
+          optionsLabel={t.options}
           options={(partyKind === "farmer" ? farmers : wholesalers)
-            .filter((party) => party.id !== mergePrimary)
+            .filter((party) => party.id !== mergePrimary && !party.merged_into_id)
             .map((party) => ({
               value: party.id,
               label: `${party.code} ${party.name}`,
@@ -168,7 +180,7 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
         <button
           type="button"
           className="ghost"
-          disabled={!mergePrimary || !mergeDuplicate || !mergeConfirmed}
+          disabled={busy || !mergePrimary || !mergeDuplicate || !mergeConfirmed}
           onClick={() =>
             void run(async () => {
               const merged = await api.mergeParties(
@@ -191,14 +203,16 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (editingItem) {
-              void run(() => api.updateItem(editingItem.id, itemName, itemActive), itemName);
+            const name = itemName;
+            const active = itemActive;
+            const editing = editingItem;
+            void run(async () => {
+              if (editing) await api.updateItem(editing.id, name, active);
+              else await api.createItem(name);
               setEditingItem(null);
-            } else {
-              void run(() => api.createItem(itemName), itemName);
-            }
-            setItemName("");
-            setItemActive(true);
+              setItemName("");
+              setItemActive(true);
+            }, name);
           }}
         >
           <label>{t.item}<input required value={itemName} onChange={(event) => setItemName(event.target.value)} /></label>
@@ -238,19 +252,22 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (editingUnit) {
-              void run(() => api.updateUnit(editingUnit.id, unitName, unitSymbol, unitActive), unitName);
+            const name = unitName;
+            const symbol = unitSymbol;
+            const active = unitActive;
+            const editing = editingUnit;
+            void run(async () => {
+              if (editing) await api.updateUnit(editing.id, name, symbol, active);
+              else await api.createUnit(name, symbol);
               setEditingUnit(null);
-            } else {
-              void run(() => api.createUnit(unitName, unitSymbol), unitName);
-            }
-            setUnitName("");
-            setUnitSymbol("");
-            setUnitActive(true);
+              setUnitName("");
+              setUnitSymbol("");
+              setUnitActive(true);
+            }, name);
           }}
         >
           <label>{t.unit}<input required value={unitName} onChange={(event) => setUnitName(event.target.value)} /></label>
-          <label>{t.unit} symbol<input value={unitSymbol} onChange={(event) => setUnitSymbol(event.target.value)} /></label>
+          <label>{t.unitSymbol}<input value={unitSymbol} onChange={(event) => setUnitSymbol(event.target.value)} /></label>
           {editingUnit && <Checkbox label={t.active} checked={unitActive} onChange={setUnitActive} />}
           <button className="primary" type="submit">{editingUnit ? t.edit : t.addUnit}</button>
           {editingUnit && (
@@ -325,6 +342,8 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
             value={priceWholesaler}
             clearable
             placeholder={t.generalPrice}
+            clearLabel={t.clear}
+            optionsLabel={t.options}
             options={wholesalers.filter((party) => party.active).map((party) => ({
               value: party.id,
               label: party.name,
@@ -343,7 +362,17 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
                 <br />
                 <small>{rule.wholesaler_id ? wholesalerNameById.get(rule.wholesaler_id) ?? rule.wholesaler_id : t.generalPrice}</small>
               </span>
-              <strong>{formatMoney(rule.price)}</strong>
+              <span>
+                <strong>{formatMoney(rule.price)}</strong>{" "}
+                <button
+                  type="button"
+                  className="ghost danger compact-action"
+                  disabled={busy}
+                  onClick={() => void run(() => api.deletePriceRule(rule.id), t.delete)}
+                >
+                  {t.delete}
+                </button>
+              </span>
             </li>
           ))}
         </ul>

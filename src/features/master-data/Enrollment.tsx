@@ -7,24 +7,26 @@ import {
   type Party,
   type PartyKind,
 } from "../../shared/api/client";
-import { formatMoney, todayIso, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { AlertIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
   kind: PartyKind;
+  date: string;
   onEnrolled: (party: Party) => Promise<void> | void;
   notify: (message: string, error?: boolean) => void;
   autoFocus?: boolean;
 }
 
-export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
+export function Enrollment({ t, kind, date, onEnrolled, notify, autoFocus }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [openingBalance, setOpeningBalance] = useState("");
   const [check, setCheck] = useState<DuplicateCheck | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [differentPerson, setDifferentPerson] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -32,20 +34,33 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
     setDifferentPerson(false);
     if (!isDesktop() || name.trim().length < 2) {
       setCheck(null);
+      setCheckFailed(false);
       return;
     }
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       api
         .checkPartyDuplicates(kind, name, phone, address)
-        .then(setCheck)
-        .catch(() => setCheck(null));
+        .then((result) => {
+          if (!cancelled) {
+            setCheck(result);
+            setCheckFailed(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCheckFailed(true);
+        });
     }, 350);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [kind, name, phone, address]);
 
   const exact = check?.exact ?? [];
   const warnings = check?.warnings ?? [];
-  const blocked = exact.length > 0 || (warnings.length > 0 && !differentPerson);
+  const blocked =
+    exact.length > 0 || (warnings.length > 0 && !differentPerson) || checkFailed;
 
   async function enroll(addAnother: boolean) {
     if (saving || blocked || !name.trim()) return;
@@ -58,7 +73,7 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
         address,
         differentPerson,
         openingBalance,
-        todayIso(),
+        date,
       );
       notify(`${t.enrolledAs} ${party.code} ${party.name}`);
       setName("");
@@ -72,7 +87,7 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
         // Caller decides whether to close (quick enroll) or stay (master data).
       }
     } catch (error) {
-      notify(String(error), true);
+      notify(errorText(error, t), true);
     } finally {
       setSaving(false);
     }
@@ -102,7 +117,15 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
           <button
             type="button"
             className="ghost compact-action"
-            onClick={() => void onEnrolled(party)}
+            onClick={() => {
+              setName("");
+              setPhone("");
+              setAddress("");
+              setOpeningBalance("");
+              setCheck(null);
+              setDifferentPerson(false);
+              void onEnrolled(party);
+            }}
           >
             {t.useExisting}
           </button>
@@ -117,7 +140,7 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
                   notify(`${t.reactivate}: ${reactivated.code} ${reactivated.name}`);
                   await onEnrolled(reactivated);
                 } catch (error) {
-                  notify(String(error), true);
+                  notify(errorText(error, t), true);
                 }
               })()
             }
@@ -166,6 +189,14 @@ export function Enrollment({ t, kind, onEnrolled, notify, autoFocus }: Props) {
           onChange={(event) => setOpeningBalance(event.target.value)}
         />
       </label>
+      {checkFailed && (
+        <div className="duplicate-warning" role="alert">
+          <strong className="with-icon">
+            <AlertIcon size={15} />
+            {t.duplicateCheckFailed}
+          </strong>
+        </div>
+      )}
       {exact.length > 0 && (
         <div className="duplicate-warning exact" role="alert">
           <strong className="with-icon"><AlertIcon size={15} />{t.alreadyEnrolled}</strong>

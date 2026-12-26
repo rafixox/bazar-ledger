@@ -16,12 +16,6 @@ export function Checkbox({ label, checked, onChange, disabled, indeterminate }: 
       disabled={disabled}
       className="checkbox-row"
       onClick={() => onChange(!checked)}
-      onKeyDown={(event) => {
-        if (event.key === " ") {
-          event.preventDefault();
-          onChange(!checked);
-        }
-      }}
     >
       <span className={checked || indeterminate ? "checkbox-box checked" : "checkbox-box"} aria-hidden="true">
         {indeterminate ? (

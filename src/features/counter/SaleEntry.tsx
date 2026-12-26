@@ -1,16 +1,30 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
-import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  api,
+  type Item,
+  type Party,
+  type PartyKind,
+  type Sale,
+  type Unit,
+} from "../../shared/api/client";
+import {
+  errorText,
+  formatMoney,
+  parseDecimalInput,
+  type MessageKey,
+} from "../../shared/i18n/messages";
+import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { LeafIcon, PlusIcon, StoreIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
-import type { PartyKind } from "../../shared/api/client";
 
 interface LineDraft {
+  id: number;
   itemId: string;
   unitId: string;
   quantity: string;
   unitPrice: string;
+  manualPrice: boolean;
 }
 
 interface Props {
@@ -27,212 +41,366 @@ interface Props {
   headerAction?: ReactNode;
 }
 
-export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify, editing, onCancelEdit, headerAction }: Props) {
+let nextLineId = 1;
+function newLine(partial: Partial<LineDraft> = {}): LineDraft {
+  return {
+    id: nextLineId++,
+    itemId: "",
+    unitId: "",
+    quantity: "",
+    unitPrice: "",
+    manualPrice: false,
+    ...partial,
+  };
+}
+
+export function SaleEntry({
+  t,
+  date,
+  farmers,
+  wholesalers,
+  items,
+  units,
+  onSaved,
+  notify,
+  editing,
+  onCancelEdit,
+  headerAction,
+}: Props) {
   const [farmerId, setFarmerId] = useState("");
   const [wholesalerId, setWholesalerId] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [quickEnroll, setQuickEnroll] = useState<PartyKind | null>(null);
-  const [lines, setLines] = useState<LineDraft[]>([
-    { itemId: "", unitId: "", quantity: "", unitPrice: "" },
-  ]);
+  const [editReasonOpen, setEditReasonOpen] = useState(false);
+  const [lines, setLines] = useState<LineDraft[]>([newLine()]);
+  const suggestSeq = useRef(new Map<number, number>());
 
   useEffect(() => {
     if (editing) {
       setFarmerId(editing.farmer_id);
       setWholesalerId(editing.wholesaler_id);
+      setNote(editing.note ?? "");
       setLines(
-        editing.lines.map((line) => ({
-          itemId: line.item_id,
-          unitId: line.unit_id,
-          quantity: line.quantity,
-          unitPrice: line.unit_price,
-        })),
+        editing.lines.map((line) =>
+          newLine({
+            itemId: line.item_id,
+            unitId: line.unit_id,
+            quantity: line.quantity,
+            unitPrice: line.unit_price,
+            manualPrice: true,
+          }),
+        ),
       );
     }
   }, [editing]);
 
   useEffect(() => {
-    if (!farmerId && farmers[0]) setFarmerId(farmers[0].id);
-    if (!wholesalerId && wholesalers[0]) setWholesalerId(wholesalers[0].id);
+    if (!farmerId) {
+      const first = farmers.find((party) => party.active);
+      if (first) setFarmerId(first.id);
+    }
+    if (!wholesalerId) {
+      const first = wholesalers.find((party) => party.active);
+      if (first) setWholesalerId(first.id);
+    }
   }, [farmers, wholesalers, farmerId, wholesalerId]);
 
+  useEffect(() => {
+    if (!quickEnroll) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setQuickEnroll(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [quickEnroll]);
+
   const total = lines.reduce((sum, line) => {
-    const quantity = Number(line.quantity);
-    const price = Number(line.unitPrice);
-    return Number.isFinite(quantity) && Number.isFinite(price) ? sum + quantity * price : sum;
+    const quantity = parseDecimalInput(line.quantity);
+    const price = parseDecimalInput(line.unitPrice);
+    return Number.isFinite(quantity) && Number.isFinite(price)
+      ? sum + quantity * price
+      : sum;
   }, 0);
 
-  async function suggestPrice(index: number, line: LineDraft) {
-    if (!line.itemId || !line.unitId || !wholesalerId || line.unitPrice) return;
+  async function suggestPrice(line: LineDraft, forWholesalerId: string) {
+    if (!line.itemId || !line.unitId || !forWholesalerId || line.manualPrice) return;
+    const seq = (suggestSeq.current.get(line.id) ?? 0) + 1;
+    suggestSeq.current.set(line.id, seq);
     try {
-      const suggested = await api.suggestedPrice(line.itemId, line.unitId, wholesalerId);
-      if (suggested) {
-        setLines((current) =>
-          current.map((entry, entryIndex) =>
-            entryIndex === index ? { ...entry, unitPrice: suggested.price } : entry,
-          ),
-        );
-      }
+      const suggested = await api.suggestedPrice(
+        line.itemId,
+        line.unitId,
+        forWholesalerId,
+      );
+      if (suggestSeq.current.get(line.id) !== seq) return;
+      setLines((current) =>
+        current.map((entry) =>
+          entry.id === line.id &&
+          !entry.manualPrice &&
+          entry.itemId === line.itemId &&
+          entry.unitId === line.unitId
+            ? { ...entry, unitPrice: suggested?.price ?? "" }
+            : entry,
+        ),
+      );
     } catch {
       return;
     }
   }
 
-  function updateLine(index: number, patch: Partial<LineDraft>) {
-    setLines((current) => {
-      const next = current.map((line, lineIndex) =>
-        lineIndex === index ? { ...line, ...patch } : line,
-      );
-      const changed = next[index];
-      if (changed) void suggestPrice(index, changed);
-      return next;
-    });
+  function updateLine(id: number, patch: Partial<LineDraft>) {
+    const current = lines.find((line) => line.id === id);
+    if (!current) return;
+    const changed = { ...current, ...patch };
+    if (
+      (patch.itemId !== undefined && patch.itemId !== current.itemId) ||
+      (patch.unitId !== undefined && patch.unitId !== current.unitId)
+    ) {
+      if (!changed.manualPrice) changed.unitPrice = "";
+    }
+    setLines((entries) =>
+      entries.map((entry) => (entry.id === id ? changed : entry)),
+    );
+    if (patch.itemId !== undefined || patch.unitId !== undefined) {
+      void suggestPrice(changed, wholesalerId);
+    }
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (saving) return;
-    if (!farmerId || !wholesalerId || lines.some((line) => !line.itemId || !line.unitId || !line.quantity)) {
+  function changeWholesaler(value: string) {
+    setWholesalerId(value);
+    for (const line of lines) {
+      if (!line.manualPrice) {
+        void suggestPrice({ ...line, unitPrice: "" }, value);
+      }
+    }
+    setLines((entries) =>
+      entries.map((entry) =>
+        entry.manualPrice ? entry : { ...entry, unitPrice: "" },
+      ),
+    );
+  }
+
+  async function save(reason?: string) {
+    if (savingRef.current) return;
+    if (
+      !farmerId ||
+      !wholesalerId ||
+      lines.some((line) => !line.itemId || !line.unitId || !line.quantity)
+    ) {
       notify(t.select, true);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const input = {
         farmer_id: farmerId,
         wholesaler_id: wholesalerId,
-        business_date: editing?.business_date ?? date,
-        note: note || null,
+        business_date: date,
+        note: note.trim() || null,
         lines: lines.map((line) => ({
           item_id: line.itemId,
           unit_id: line.unitId,
           quantity: line.quantity,
-          unit_price: line.unitPrice || null,
+          unit_price: line.unitPrice.trim() || null,
         })),
       };
       const sale = editing
-        ? await api.editSale(editing.id, input, window.prompt(t.editReason) ?? "")
+        ? await api.editSale(editing.id, input, reason ?? "")
         : await api.recordSale(input);
       notify(`${t.saveSale}: ${formatMoney(sale.total)} (${sale.id.slice(0, 8)})`);
-      setLines([{ itemId: lines[0]?.itemId ?? "", unitId: lines[0]?.unitId ?? "", quantity: "", unitPrice: "" }]);
+      const kept = newLine({
+        itemId: lines[0]?.itemId ?? "",
+        unitId: lines[0]?.unitId ?? "",
+      });
+      setLines([kept]);
       setNote("");
+      setEditReasonOpen(false);
       onCancelEdit();
       await onSaved();
+      void suggestPrice(kept, wholesalerId);
     } catch (error) {
-      notify(String(error), true);
+      notify(errorText(error, t), true);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (editing) {
+      setEditReasonOpen(true);
+      return;
+    }
+    void save();
+  }
+
   return (
-    <form className="panel entry" onSubmit={submit}>
-      <div className="panel-head">
-        <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
-        {headerAction}
-      </div>
-      {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) && !editing && (
-        <p className="hint setup-hint">{t.setupHint}</p>
-      )}
-      {editing && (
-        <button type="button" className="ghost" onClick={onCancelEdit}>
-          {t.cancelEdit}
-        </button>
-      )}
-      <SearchableSelect
-        label={t.farmer}
-        value={farmerId}
-        required
-        autoFocus
-        placeholder={t.search}
-        options={farmers.filter((party) => party.active).map((party) => ({
-          value: party.id,
-          label: party.name,
-          subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-        }))}
-        onChange={setFarmerId}
-      />
-      <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("farmer")}>
-        <PlusIcon size={13} /> {t.enrollFarmer}
-      </button>
-      <SearchableSelect
-        label={t.wholesaler}
-        value={wholesalerId}
-        required
-        placeholder={t.search}
-        options={wholesalers.filter((party) => party.active).map((party) => ({
-          value: party.id,
-          label: party.name,
-          subtitle: `${party.code} · ${formatMoney(party.balance)}`,
-        }))}
-        onChange={setWholesalerId}
-      />
-      <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("wholesaler")}>
-        <PlusIcon size={13} /> {t.enrollWholesaler}
-      </button>
-      {lines.map((line, index) => (
-        <fieldset key={index} className="line">
-          <legend>
-            {t.item} {index + 1}
-          </legend>
-          <SearchableSelect
-            label={t.item}
-            value={line.itemId}
-            required
-            placeholder={t.search}
-            options={items.filter((item) => item.active).map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(value) => updateLine(index, { itemId: value })}
-          />
-          <SearchableSelect
-            label={t.unit}
-            value={line.unitId}
-            required
-            placeholder={t.search}
-            options={units.filter((unit) => unit.active).map((unit) => ({
-              value: unit.id,
-              label: unit.name,
-              subtitle: unit.symbol,
-            }))}
-            onChange={(value) => updateLine(index, { unitId: value })}
-          />
-          <label>
-            {t.quantity}
-            <input required inputMode="decimal" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
-          </label>
-          <label>
-            {t.unitPrice}
-            <input inputMode="decimal" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: event.target.value })} />
-          </label>
-          {lines.length > 1 && (
-            <button type="button" className="ghost" onClick={() => setLines(lines.filter((_, lineIndex) => lineIndex !== index))}>
-              {t.removeLine}
-            </button>
-          )}
-        </fieldset>
-      ))}
-      <button
-        type="button"
-        className="ghost"
-        onClick={() => setLines([...lines, { itemId: "", unitId: lines[0]?.unitId ?? "", quantity: "", unitPrice: "" }])}
-      >
-        <PlusIcon size={13} /> {t.addLine}
-      </button>
-      <label>
-        {t.note}
-        <input value={note} onChange={(event) => setNote(event.target.value)} />
-      </label>
-      <div className="sale-footer">
-        <div className="total-row">
-          <span>{t.total}</span>
-          <strong>{formatMoney(total.toFixed(2))}</strong>
+    <>
+      <form className="panel entry" onSubmit={submit}>
+        <div className="panel-head">
+          <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
+          {headerAction}
         </div>
-        <button className="primary" disabled={saving} type="submit">
-          {editing ? t.edit : t.saveSale}
+        {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) &&
+          !editing && <p className="hint setup-hint">{t.setupHint}</p>}
+        {editing && (
+          <button type="button" className="ghost" onClick={onCancelEdit}>
+            {t.cancelEdit}
+          </button>
+        )}
+        <SearchableSelect
+          label={t.farmer}
+          value={farmerId}
+          required
+          autoFocus
+          placeholder={t.search}
+          clearLabel={t.clear}
+          optionsLabel={t.options}
+          options={farmers
+            .filter((party) => party.active)
+            .map((party) => ({
+              value: party.id,
+              label: party.name,
+              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
+            }))}
+          onChange={setFarmerId}
+        />
+        <button
+          type="button"
+          className="ghost quick-enroll"
+          onClick={() => setQuickEnroll("farmer")}
+        >
+          <PlusIcon size={13} /> {t.enrollFarmer}
         </button>
-      </div>
+        <SearchableSelect
+          label={t.wholesaler}
+          value={wholesalerId}
+          required
+          placeholder={t.search}
+          clearLabel={t.clear}
+          optionsLabel={t.options}
+          options={wholesalers
+            .filter((party) => party.active)
+            .map((party) => ({
+              value: party.id,
+              label: party.name,
+              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
+            }))}
+          onChange={changeWholesaler}
+        />
+        <button
+          type="button"
+          className="ghost quick-enroll"
+          onClick={() => setQuickEnroll("wholesaler")}
+        >
+          <PlusIcon size={13} /> {t.enrollWholesaler}
+        </button>
+        {lines.map((line, index) => (
+          <fieldset key={line.id} className="line">
+            <legend>
+              {t.item} {index + 1}
+            </legend>
+            <SearchableSelect
+              label={t.item}
+              value={line.itemId}
+              required
+              placeholder={t.search}
+              clearLabel={t.clear}
+              optionsLabel={t.options}
+              options={items
+                .filter((item) => item.active)
+                .map((item) => ({ value: item.id, label: item.name }))}
+              onChange={(value) => updateLine(line.id, { itemId: value })}
+            />
+            <SearchableSelect
+              label={t.unit}
+              value={line.unitId}
+              required
+              placeholder={t.search}
+              clearLabel={t.clear}
+              optionsLabel={t.options}
+              options={units
+                .filter((unit) => unit.active)
+                .map((unit) => ({
+                  value: unit.id,
+                  label: unit.name,
+                  subtitle: unit.symbol,
+                }))}
+              onChange={(value) => updateLine(line.id, { unitId: value })}
+            />
+            <label>
+              {t.quantity}
+              <input
+                required
+                inputMode="decimal"
+                value={line.quantity}
+                onChange={(event) =>
+                  updateLine(line.id, { quantity: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              {t.unitPrice}
+              <input
+                inputMode="decimal"
+                value={line.unitPrice}
+                onChange={(event) =>
+                  updateLine(line.id, {
+                    unitPrice: event.target.value,
+                    manualPrice: event.target.value.trim().length > 0,
+                  })
+                }
+              />
+            </label>
+            {lines.length > 1 && (
+              <button
+                type="button"
+                className="ghost"
+                onClick={() =>
+                  setLines(lines.filter((entry) => entry.id !== line.id))
+                }
+              >
+                {t.removeLine}
+              </button>
+            )}
+          </fieldset>
+        ))}
+        <button
+          type="button"
+          className="ghost"
+          onClick={() =>
+            setLines([...lines, newLine({ unitId: lines[0]?.unitId ?? "" })])
+          }
+        >
+          <PlusIcon size={13} /> {t.addLine}
+        </button>
+        <label>
+          {t.note}
+          <input value={note} onChange={(event) => setNote(event.target.value)} />
+        </label>
+        <div className="sale-footer">
+          <div className="total-row">
+            <span>{t.total}</span>
+            <strong>{formatMoney(total.toFixed(2))}</strong>
+          </div>
+          <button className="primary" disabled={saving} type="submit">
+            {editing ? t.edit : t.saveSale}
+          </button>
+        </div>
+      </form>
       {quickEnroll && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setQuickEnroll(null)}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setQuickEnroll(null)}
+        >
           <div
             className="modal-panel"
             role="dialog"
@@ -241,7 +409,10 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
             onClick={(event) => event.stopPropagation()}
           >
             <div className="panel-head">
-              <h2 className="with-icon">{quickEnroll === "farmer" ? <LeafIcon /> : <StoreIcon />}{quickEnroll === "farmer" ? t.enrollFarmer : t.enrollWholesaler}</h2>
+              <h2 className="with-icon">
+                {quickEnroll === "farmer" ? <LeafIcon /> : <StoreIcon />}
+                {quickEnroll === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
+              </h2>
               <button
                 type="button"
                 className="ghost icon-action"
@@ -254,11 +425,12 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
             <Enrollment
               t={t}
               kind={quickEnroll}
+              date={date}
               notify={notify}
               autoFocus
               onEnrolled={async (party) => {
                 if (party.kind === "farmer") setFarmerId(party.id);
-                else setWholesalerId(party.id);
+                else changeWholesaler(party.id);
                 setQuickEnroll(null);
                 await onSaved();
               }}
@@ -266,6 +438,16 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
           </div>
         </div>
       )}
-    </form>
+      {editReasonOpen && editing && (
+        <ReasonDialog
+          t={t}
+          title={`${t.edit}: ${editing.id.slice(0, 8)}`}
+          reasonLabel={t.editReason}
+          busy={saving}
+          onCancel={() => setEditReasonOpen(false)}
+          onConfirm={({ reason }) => void save(reason)}
+        />
+      )}
+    </>
   );
 }
