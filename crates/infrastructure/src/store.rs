@@ -1,4 +1,4 @@
-use crate::schema::{MIGRATION_V1, SCHEMA_VERSION};
+use crate::schema::{MIGRATION_V1, MIGRATION_V2, SCHEMA_VERSION};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView, PartyView,
     PaymentView, PriceRuleView, SaleLineView, SaleView, Store, UnitView,
@@ -31,13 +31,13 @@ pub(crate) fn storage<E: std::fmt::Display>(error: E) -> AppError {
     AppError::Storage(error.to_string())
 }
 
-fn parse_money(value: &str) -> Result<Money, AppError> {
+pub(crate) fn parse_money(value: &str) -> Result<Money, AppError> {
     Decimal::from_str(value)
         .map(Money::new)
         .map_err(|_| AppError::Storage(format!("invalid stored money: {value}")))
 }
 
-fn parse_uuid(value: &str) -> Result<Uuid, AppError> {
+pub(crate) fn parse_uuid(value: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(value).map_err(storage)
 }
 
@@ -87,7 +87,12 @@ impl SqliteStore {
                 }
             }
             let tx = conn.transaction().map_err(storage)?;
-            tx.execute_batch(MIGRATION_V1).map_err(storage)?;
+            if current < 1 {
+                tx.execute_batch(MIGRATION_V1).map_err(storage)?;
+            }
+            if current < 2 {
+                tx.execute_batch(MIGRATION_V2).map_err(storage)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
@@ -129,9 +134,13 @@ impl SqliteStore {
             ("Maund", "maund"),
             ("Palla", "palla"),
         ] {
+            let unit_id = Uuid::new_v5(
+                &Uuid::NAMESPACE_OID,
+                format!("bazar-ledger.unit.{symbol}").as_bytes(),
+            );
             tx.execute(
                 "INSERT INTO units(id,market_id,name,symbol,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
-                params![Uuid::new_v4().to_string(), market_id.to_string(), name, symbol, ts],
+                params![unit_id.to_string(), market_id.to_string(), name, symbol, ts],
             )
             .map_err(storage)?;
         }
@@ -211,7 +220,7 @@ impl SqliteStore {
         })
     }
 
-    fn insert_ledger(
+    pub(crate) fn insert_ledger(
         tx: &Transaction<'_>,
         market_id: Uuid,
         entry: &LedgerEntry,
@@ -237,7 +246,7 @@ impl SqliteStore {
         Ok(())
     }
 
-    fn audit(
+    pub(crate) fn audit(
         tx: &Transaction<'_>,
         entity_type: &str,
         entity_id: Uuid,
@@ -426,7 +435,7 @@ impl SqliteStore {
         })
     }
 
-    fn ledger_entries_for_source(
+    pub(crate) fn ledger_entries_for_source(
         tx: &Transaction<'_>,
         source_type: &str,
         source_id: Uuid,
@@ -501,10 +510,10 @@ impl Store for SqliteStore {
             if changed == 0 {
                 return Err(AppError::NotFound(format!("party {id}")));
             }
-            let revision: i64 = tx
-                .query_row("SELECT revision FROM parties WHERE id=?1", params![id.to_string()], |row| row.get(0))
+            let (kind, revision): (String, i64) = tx
+                .query_row("SELECT kind,revision FROM parties WHERE id=?1", params![id.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))
                 .map_err(storage)?;
-            let payload = serde_json::json!({"id": id, "name": name, "active": active, "revision": revision});
+            let payload = serde_json::json!({"id": id, "kind": kind, "name": name, "phone": phone, "address": address, "active": active, "revision": revision});
             Self::audit(&tx, "party", id, "updated", &payload, None, self.device_id)?;
             Self::enqueue(&tx, self.market_id, self.device_id, "party", id, "party_updated", revision, payload)?;
             tx.commit().map_err(storage)?;
@@ -787,7 +796,8 @@ impl Store for SqliteStore {
             }
             let payload = serde_json::to_value(&sale).map_err(storage)?;
             Self::audit(&tx, "sale", sale.id, "posted", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "sale", sale.id, "sale_posted", 1, payload)?;
+            let event_payload = serde_json::json!({"sale": payload, "business_date": business_date, "note": note});
+            Self::enqueue(&tx, self.market_id, self.device_id, "sale", sale.id, "sale_posted", 1, event_payload)?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, sale.id)
         })
@@ -872,7 +882,7 @@ impl Store for SqliteStore {
             }
             tx.execute(
                 "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
-                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.id.to_string()],
+                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note.clone(), revision, now(), sale.id.to_string()],
             )
             .map_err(storage)?;
             tx.execute(
@@ -894,7 +904,9 @@ impl Store for SqliteStore {
                 "before": serde_json::to_value(&before).map_err(storage)?,
                 "after": serde_json::to_value(&sale).map_err(storage)?,
                 "reason": reason,
-                "revision": revision
+                "revision": revision,
+                "business_date": business_date,
+                "note": note
             });
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'sale',?2,'edited',?3,?4,?5,?6,?7)",
@@ -926,7 +938,8 @@ impl Store for SqliteStore {
             Self::insert_ledger(&tx, self.market_id, &payment_entry(&payment), business_date)?;
             let payload = serde_json::to_value(&payment).map_err(storage)?;
             Self::audit(&tx, "payment", payment.id, "posted", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "payment", payment.id, "payment_posted", 1, payload)?;
+            let event_payload = serde_json::json!({"payment": payload, "business_date": business_date});
+            Self::enqueue(&tx, self.market_id, self.device_id, "payment", payment.id, "payment_posted", 1, event_payload)?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, payment.id)
         })
@@ -1009,7 +1022,7 @@ impl Store for SqliteStore {
             }
             tx.execute(
                 "UPDATE payments SET amount=?1,method=?2,reference=?3,business_date=?4,revision=?5,updated_at=?6 WHERE id=?7",
-                params![amount.to_string(), if method.is_empty() { "cash" } else { method }, reference, business_date, revision, now(), id.to_string()],
+                params![amount.to_string(), if method.is_empty() { "cash" } else { method }, reference.clone(), business_date, revision, now(), id.to_string()],
             )
             .map_err(storage)?;
             let corrected = Payment {
@@ -1019,7 +1032,7 @@ impl Store for SqliteStore {
                 direction: before.direction,
                 amount,
                 method: if method.is_empty() { "cash".to_string() } else { method.to_string() },
-                reference: None,
+                reference,
                 status: RecordStatus::Posted,
                 revision,
             };
@@ -1028,7 +1041,8 @@ impl Store for SqliteStore {
                 "before": serde_json::to_value(&before).map_err(storage)?,
                 "after": serde_json::to_value(&corrected).map_err(storage)?,
                 "reason": reason,
-                "revision": revision
+                "revision": revision,
+                "business_date": business_date
             });
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'payment',?2,'edited',?3,?4,?5,?6,?7)",

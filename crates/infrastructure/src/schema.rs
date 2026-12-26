@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -194,5 +194,14 @@ CREATE TABLE IF NOT EXISTS sync_checkpoints (
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+"#;
+
+pub const MIGRATION_V2: &str = r#"
+CREATE TABLE IF NOT EXISTS sync_id_aliases (
+    remote_id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    local_id TEXT NOT NULL,
+    created_at TEXT NOT NULL
 );
 "#;
