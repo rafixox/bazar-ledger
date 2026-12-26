@@ -362,7 +362,7 @@ export function App() {
                 title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
                 aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
               />
-              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{diagnostics?.app_version ?? "0.2.2"}
+              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{diagnostics?.app_version ?? "0.2.3"}
             </p>
           </div>
         ) : (
@@ -379,7 +379,7 @@ export function App() {
             </button>
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
-              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.2"}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.3"}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
           </div>
@@ -646,7 +646,7 @@ export function App() {
                 </ul>
               </section>
               <section className="settings-section" aria-label={t.appUpdates}>
-                <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.2"} visible onAvailableChange={setUpdateWaiting} />
+                <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.3"} visible onAvailableChange={setUpdateWaiting} />
               </section>
             </div>
           </div>
