@@ -18,8 +18,8 @@ use uuid::Uuid;
 pub struct SqliteStore {
     pub(crate) conn: Mutex<Option<Connection>>,
     pub(crate) path: Option<PathBuf>,
-    market_id: Uuid,
-    device_id: Uuid,
+    market_id: Mutex<Uuid>,
+    device_id: Mutex<Uuid>,
 }
 
 pub(crate) fn now() -> String {
@@ -51,8 +51,8 @@ impl SqliteStore {
         Ok(Self {
             conn: Mutex::new(Some(conn)),
             path: Some(path.to_path_buf()),
-            market_id,
-            device_id,
+            market_id: Mutex::new(market_id),
+            device_id: Mutex::new(device_id),
         })
     }
 
@@ -63,19 +63,22 @@ impl SqliteStore {
         Ok(Self {
             conn: Mutex::new(Some(conn)),
             path: None,
-            market_id,
-            device_id,
+            market_id: Mutex::new(market_id),
+            device_id: Mutex::new(device_id),
         })
     }
 
-    fn configure(conn: &Connection) -> Result<(), AppError> {
+    pub(crate) fn configure(conn: &Connection) -> Result<(), AppError> {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
         )
         .map_err(storage)
     }
 
-    fn migrate(conn: &mut Connection, path: Option<&Path>) -> Result<(Uuid, Uuid), AppError> {
+    pub(crate) fn migrate(
+        conn: &mut Connection,
+        path: Option<&Path>,
+    ) -> Result<(Uuid, Uuid), AppError> {
         let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(storage)?;
@@ -152,9 +155,26 @@ impl SqliteStore {
 
     pub fn market_id(&self) -> Uuid {
         self.market_id
+            .lock()
+            .map(|guard| *guard)
+            .unwrap_or_else(|poisoned| *poisoned.into_inner())
     }
     pub fn device_id(&self) -> Uuid {
         self.device_id
+            .lock()
+            .map(|guard| *guard)
+            .unwrap_or_else(|poisoned| *poisoned.into_inner())
+    }
+    pub(crate) fn set_identity(&self, market_id: Uuid, device_id: Uuid) {
+        if let Ok(mut guard) = self.market_id.lock() {
+            *guard = market_id;
+        }
+        if let Ok(mut guard) = self.device_id.lock() {
+            *guard = device_id;
+        }
+    }
+    pub fn database_path(&self) -> Option<PathBuf> {
+        self.path.clone()
     }
 
     pub(crate) fn with_conn<T>(
@@ -433,11 +453,11 @@ impl Store for SqliteStore {
             let ts = now();
             tx.execute(
                 "INSERT INTO parties(id,market_id,kind,name,phone,address,active,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,1,1,?7,?7)",
-                params![party.id.to_string(), self.market_id.to_string(), party.kind.as_str(), party.name, party.phone, party.address, ts],
+                params![party.id.to_string(), self.market_id().to_string(), party.kind.as_str(), party.name, party.phone, party.address, ts],
             )
             .map_err(storage)?;
             let payload = serde_json::to_value(&party).map_err(storage)?;
-            Self::audit(&tx, "party", party.id, "created", &payload, None, self.device_id)?;
+            Self::audit(&tx, "party", party.id, "created", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::party_view(conn, party.id)
         })
@@ -466,7 +486,7 @@ impl Store for SqliteStore {
                 .query_row("SELECT kind,revision FROM parties WHERE id=?1", params![id.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))
                 .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "kind": kind, "name": name, "phone": phone, "address": address, "active": active, "revision": revision});
-            Self::audit(&tx, "party", id, "updated", &payload, None, self.device_id)?;
+            Self::audit(&tx, "party", id, "updated", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::party_view(conn, id)
         })
@@ -504,11 +524,11 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
                 "INSERT INTO items(id,market_id,name,created_at,updated_at) VALUES(?1,?2,?3,?4,?4)",
-                params![id.to_string(), self.market_id.to_string(), name, now()],
+                params![id.to_string(), self.market_id().to_string(), name, now()],
             )
             .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "revision": 1});
-            Self::audit(&tx, "item", id, "created", &payload, None, self.device_id)?;
+            Self::audit(&tx, "item", id, "created", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Ok(ItemView {
                 id,
@@ -545,11 +565,11 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
                 "INSERT INTO units(id,market_id,name,symbol,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
-                params![id.to_string(), self.market_id.to_string(), name, symbol, now()],
+                params![id.to_string(), self.market_id().to_string(), name, symbol, now()],
             )
             .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "revision": 1});
-            Self::audit(&tx, "unit", id, "created", &payload, None, self.device_id)?;
+            Self::audit(&tx, "unit", id, "created", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true })
         })
@@ -615,7 +635,7 @@ impl Store for SqliteStore {
                     let id = Uuid::new_v4();
                     tx.execute(
                         "INSERT INTO price_rules(id,market_id,item_id,unit_id,wholesaler_id,price,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)",
-                        params![id.to_string(), self.market_id.to_string(), item_id.to_string(), unit_id.to_string(), wholesaler_id.map(|value| value.to_string()), price.to_string(), now()],
+                        params![id.to_string(), self.market_id().to_string(), item_id.to_string(), unit_id.to_string(), wholesaler_id.map(|value| value.to_string()), price.to_string(), now()],
                     )
                     .map_err(storage)?;
                     tx.execute(
@@ -627,7 +647,7 @@ impl Store for SqliteStore {
                 }
             };
             let payload = serde_json::json!({"id": id, "item_id": item_id, "unit_id": unit_id, "wholesaler_id": wholesaler_id, "price": price.to_string(), "revision": revision});
-            Self::audit(&tx, "price_rule", id, "set", &payload, None, self.device_id)?;
+            Self::audit(&tx, "price_rule", id, "set", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Ok(PriceRuleView { id, item_id, unit_id, wholesaler_id, price })
         })
@@ -715,7 +735,7 @@ impl Store for SqliteStore {
             let ts = now();
             tx.execute(
                 "INSERT INTO transactions(id,market_id,business_date,farmer_id,wholesaler_id,total,status,note,revision,device_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,'posted',?7,1,?8,?9,?9)",
-                params![sale.id.to_string(), self.market_id.to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id.to_string(), ts],
+                params![sale.id.to_string(), self.market_id().to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id().to_string(), ts],
             )
             .map_err(storage)?;
             for line in &sale.lines {
@@ -731,10 +751,10 @@ impl Store for SqliteStore {
                 .map_err(storage)?;
             }
             for entry in sale_entries(&sale) {
-                Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &entry, business_date)?;
             }
             let payload = serde_json::to_value(&sale).map_err(storage)?;
-            Self::audit(&tx, "sale", sale.id, "posted", &payload, None, self.device_id)?;
+            Self::audit(&tx, "sale", sale.id, "posted", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, sale.id)
         })
@@ -789,10 +809,10 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "sale", id)? {
                 let reversal = reverse_entry(&entry, "sale_void", id);
-                Self::insert_ledger(&tx, self.market_id, &reversal, &business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &reversal, &business_date)?;
             }
             let payload = serde_json::json!({"id": id, "status": "voided", "reason": reason, "revision": revision});
-            Self::audit(&tx, "sale", id, "voided", &payload, Some(reason), self.device_id)?;
+            Self::audit(&tx, "sale", id, "voided", &payload, Some(reason), self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, id)
         })
@@ -814,7 +834,7 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "sale", sale.id)? {
                 let reversal = reverse_entry(&entry, "sale_edit", sale.id);
-                Self::insert_ledger(&tx, self.market_id, &reversal, business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &reversal, business_date)?;
             }
             tx.execute(
                 "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
@@ -834,7 +854,7 @@ impl Store for SqliteStore {
                 .map_err(storage)?;
             }
             for entry in sale_entries(&sale) {
-                Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &entry, business_date)?;
             }
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'sale',?2,'edited',?3,?4,?5,?6,?7)",
@@ -844,7 +864,7 @@ impl Store for SqliteStore {
                     serde_json::to_string(&before).map_err(storage)?,
                     serde_json::to_string(&sale).map_err(storage)?,
                     reason,
-                    self.device_id.to_string(),
+                    self.device_id().to_string(),
                     now()
                 ],
             )
@@ -859,12 +879,12 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
                 "INSERT INTO payments(id,market_id,party_kind,party_id,direction,amount,method,reference,business_date,status,revision,device_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'posted',1,?10,?11,?11)",
-                params![payment.id.to_string(), self.market_id.to_string(), payment.party_kind.as_str(), payment.party_id.to_string(), payment.direction.as_str(), payment.amount.to_string(), payment.method, payment.reference, business_date, self.device_id.to_string(), now()],
+                params![payment.id.to_string(), self.market_id().to_string(), payment.party_kind.as_str(), payment.party_id.to_string(), payment.direction.as_str(), payment.amount.to_string(), payment.method, payment.reference, business_date, self.device_id().to_string(), now()],
             )
             .map_err(storage)?;
-            Self::insert_ledger(&tx, self.market_id, &payment_entry(&payment), business_date)?;
+            Self::insert_ledger(&tx, self.market_id(), &payment_entry(&payment), business_date)?;
             let payload = serde_json::to_value(&payment).map_err(storage)?;
-            Self::audit(&tx, "payment", payment.id, "posted", &payload, None, self.device_id)?;
+            Self::audit(&tx, "payment", payment.id, "posted", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, payment.id)
         })
@@ -915,10 +935,10 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "payment", id)? {
                 let reversal = reverse_entry(&entry, "payment_void", id);
-                Self::insert_ledger(&tx, self.market_id, &reversal, &business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &reversal, &business_date)?;
             }
             let payload = serde_json::json!({"id": id, "status": "voided", "reason": reason, "revision": revision});
-            Self::audit(&tx, "payment", id, "voided", &payload, Some(reason), self.device_id)?;
+            Self::audit(&tx, "payment", id, "voided", &payload, Some(reason), self.device_id())?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, id)
         })
@@ -942,7 +962,7 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             for entry in Self::ledger_entries_for_source(&tx, "payment", id)? {
                 let reversal = reverse_entry(&entry, "payment_edit", id);
-                Self::insert_ledger(&tx, self.market_id, &reversal, business_date)?;
+                Self::insert_ledger(&tx, self.market_id(), &reversal, business_date)?;
             }
             tx.execute(
                 "UPDATE payments SET amount=?1,method=?2,reference=?3,business_date=?4,revision=?5,updated_at=?6 WHERE id=?7",
@@ -960,7 +980,7 @@ impl Store for SqliteStore {
                 status: RecordStatus::Posted,
                 revision,
             };
-            Self::insert_ledger(&tx, self.market_id, &payment_entry(&corrected), business_date)?;
+            Self::insert_ledger(&tx, self.market_id(), &payment_entry(&corrected), business_date)?;
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'payment',?2,'edited',?3,?4,?5,?6,?7)",
                 params![
@@ -969,7 +989,7 @@ impl Store for SqliteStore {
                     serde_json::to_string(&before).map_err(storage)?,
                     serde_json::to_string(&corrected).map_err(storage)?,
                     reason,
-                    self.device_id.to_string(),
+                    self.device_id().to_string(),
                     now()
                 ],
             )
@@ -993,12 +1013,12 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
                 "INSERT INTO opening_balances(id,market_id,party_kind,party_id,amount,business_date,reference,device_id,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                params![source_id.to_string(), self.market_id.to_string(), party_kind.as_str(), party_id.to_string(), amount.to_string(), business_date, reference, self.device_id.to_string(), now()],
+                params![source_id.to_string(), self.market_id().to_string(), party_kind.as_str(), party_id.to_string(), amount.to_string(), business_date, reference, self.device_id().to_string(), now()],
             )
             .map_err(storage)?;
-            Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
+            Self::insert_ledger(&tx, self.market_id(), &entry, business_date)?;
             let payload = serde_json::json!({"id": source_id, "party_id": party_id, "party_kind": party_kind, "amount": amount.to_string(), "business_date": business_date, "reference": reference, "revision": 1});
-            Self::audit(&tx, "opening_balance", source_id, "posted", &payload, None, self.device_id)?;
+            Self::audit(&tx, "opening_balance", source_id, "posted", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
             Ok(LedgerEntryView {
                 id: entry.id,
@@ -1171,8 +1191,9 @@ impl Store for SqliteStore {
                 schema_version,
                 last_backup_at: setting("last_backup_at")?,
                 app_version: env!("CARGO_PKG_VERSION").to_string(),
-                market_id: self.market_id,
-                device_id: self.device_id,
+                database_path: self.path.as_ref().map(|path| path.display().to_string()),
+                market_id: self.market_id(),
+                device_id: self.device_id(),
             })
         })
     }

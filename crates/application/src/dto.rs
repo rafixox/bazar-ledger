@@ -157,6 +157,7 @@ pub struct Diagnostics {
     pub schema_version: i64,
     pub last_backup_at: Option<String>,
     pub app_version: String,
+    pub database_path: Option<String>,
     pub market_id: Uuid,
     pub device_id: Uuid,
 }

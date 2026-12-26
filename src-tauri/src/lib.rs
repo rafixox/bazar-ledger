@@ -4,7 +4,9 @@ use bazar_application::{
     SetPriceRule, UnitView,
 };
 use bazar_domain::PartyKind;
+use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
 use bazar_infrastructure::SqliteStore;
+use tauri_plugin_dialog::DialogExt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Manager, State};
@@ -13,6 +15,7 @@ use uuid::Uuid;
 pub struct AppState {
     service: LedgerService,
     store: Arc<SqliteStore>,
+    data_dir: PathBuf,
 }
 
 fn map_error(error: AppError) -> String {
@@ -218,32 +221,114 @@ fn diagnostics(state: State<'_, AppState>) -> Result<Diagnostics, String> {
 }
 
 #[tauri::command]
-fn backup_database(state: State<'_, AppState>, destination: String) -> Result<String, String> {
+async fn backup_to_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<serde_json::Value>, String> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title("Backup Bazar Ledger to file")
+        .set_file_name(default_backup_filename())
+        .add_filter("Bazar Ledger backup", &["bazarledger"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    let manifest = state.store.export_backup_file(&path).map_err(map_error)?;
+    Ok(Some(serde_json::json!({
+        "path": path.display().to_string(),
+        "manifest": manifest,
+    })))
+}
+
+#[tauri::command]
+async fn preview_import_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<BackupPreview>, String> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title("Import Bazar Ledger backup")
+        .add_filter("Bazar Ledger backup", &["bazarledger", "db"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
     state
         .store
-        .backup_to(&PathBuf::from(destination))
+        .preview_backup_file(&path)
+        .map(Some)
         .map_err(map_error)
 }
 
 #[tauri::command]
-fn restore_database(state: State<'_, AppState>, source: String) -> Result<String, String> {
+fn import_backup_file(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<ImportResult, String> {
     state
         .store
-        .restore_from(&PathBuf::from(source))
-        .map(|path| path.display().to_string())
+        .import_backup_file(&PathBuf::from(path))
         .map_err(map_error)
 }
 
 #[tauri::command]
-fn export_sales_csv(
+fn list_auto_backups(state: State<'_, AppState>) -> Result<Vec<serde_json::Value>, String> {
+    let directory = state.data_dir.join("backups");
+    let mut backups = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&directory) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with("auto-") && name.ends_with(".db") {
+                backups.push(serde_json::json!({
+                    "name": name,
+                    "path": entry.path().display().to_string(),
+                }));
+            }
+        }
+    }
+    backups.sort_by(|a, b| b["name"].as_str().cmp(&a["name"].as_str()));
+    Ok(backups)
+}
+
+#[tauri::command]
+fn restore_auto_backup(state: State<'_, AppState>, name: String) -> Result<String, String> {
+    if name.contains(['/', '\\']) || !name.starts_with("auto-") || !name.ends_with(".db") {
+        return Err("invalid automatic backup name".to_string());
+    }
+    let source = state.data_dir.join("backups").join(&name);
+    state
+        .store
+        .import_backup_file(&source)
+        .map(|result| result.safety_backup_path)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+async fn export_sales_csv(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     from: String,
     to: String,
-    destination: String,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     let csv = state.service.export_sales_csv(&from, &to).map_err(map_error)?;
-    std::fs::write(&destination, csv).map_err(|error| error.to_string())?;
-    Ok(destination)
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title("Export sales CSV")
+        .set_file_name(format!("bazar-ledger-sales-{from}-to-{to}.csv"))
+        .add_filter("CSV", &["csv"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(&path, csv).map_err(|error| error.to_string())?;
+    Ok(Some(path.display().to_string()))
 }
 
 pub fn run() {
@@ -254,6 +339,7 @@ pub fn run() {
         )
         .init();
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -265,7 +351,7 @@ pub fn run() {
                 tracing::warn!(error = %error, "automatic backup failed");
             }
             let service = LedgerService::new(store.clone());
-            app.manage(AppState { service, store });
+            app.manage(AppState { service, store, data_dir });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -292,8 +378,11 @@ pub fn run() {
             dashboard,
             item_activity,
             diagnostics,
-            backup_database,
-            restore_database,
+            backup_to_file,
+            preview_import_file,
+            import_backup_file,
+            list_auto_backups,
+            restore_auto_backup,
             export_sales_csv
         ])
         .run(tauri::generate_context!())

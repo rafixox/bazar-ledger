@@ -110,3 +110,8 @@ footer strong { color: var(--text); }
   .counter-layout, .grid, .grid.two { grid-template-columns: 1fr; }
   header { align-items: flex-start; flex-direction: column; }
 }
+
+.hint { color: var(--muted); line-height: 1.45; }
+.preview-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin: 12px 0; background: var(--surface-muted); }
+.preview-card h3, .panel h3 { margin: 14px 0 10px; font-size: 15px; }
+.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }

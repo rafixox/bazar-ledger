@@ -336,3 +336,103 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
     assert_eq!(sync_tables, 0);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn backup_file_round_trip_import_and_corruption_safety() {
+    let dir = std::env::temp_dir().join(format!("bazar-backup-file-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let (store_a, service_a, farmer, wholesaler, item, unit) = seeded();
+    record_sale(&service_a, farmer, wholesaler, item, unit);
+    service_a
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: "1000".to_string(),
+            method: "cash".to_string(),
+            reference: None,
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("payment");
+    let backup_path = dir.join("ledger.bazarledger");
+    let manifest = store_a.export_backup_file(&backup_path).expect("export");
+    assert_eq!(manifest.counts.parties, 2);
+    assert_eq!(manifest.counts.sales, 1);
+    assert_eq!(manifest.schema_version, 3);
+
+    let store_b = Arc::new(SqliteStore::open(&dir.join("other.db")).expect("store b"));
+    let service_b = LedgerService::new(store_b.clone());
+    let preview = store_b.preview_backup_file(&backup_path).expect("preview");
+    assert_eq!(preview.counts.sales, 1);
+    assert_eq!(preview.farmer_payable, "3000.00");
+    assert_eq!(preview.wholesaler_outstanding, "4000.00");
+    let imported = store_b.import_backup_file(&backup_path).expect("import");
+    assert!(
+        std::path::Path::new(&imported.safety_backup_path).exists(),
+        "safety backup of previous data must exist"
+    );
+    let dashboard = service_b.dashboard("2026-12-26").expect("dashboard b");
+    assert_eq!(dashboard.turnover.to_string(), "4000.00");
+    assert_eq!(dashboard.farmer_payable.to_string(), "3000.00");
+    assert_eq!(service_b.list_parties(None, "").expect("parties").len(), 2);
+
+    let reexported = dir.join("reexported.bazarledger");
+    store_b
+        .export_backup_file(&reexported)
+        .expect("re-export after import");
+    assert_eq!(
+        store_b
+            .preview_backup_file(&reexported)
+            .expect("preview re-export")
+            .counts,
+        manifest.counts
+    );
+
+    let corrupt = dir.join("corrupt.bazarledger");
+    let mut bytes = std::fs::read(&backup_path).expect("read backup");
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0xff;
+    std::fs::write(&corrupt, &bytes).expect("write corrupt");
+    assert!(store_b.preview_backup_file(&corrupt).is_err());
+    assert!(store_b.import_backup_file(&corrupt).is_err());
+    assert_eq!(
+        service_b
+            .dashboard("2026-12-26")
+            .expect("dashboard after corrupt")
+            .farmer_payable
+            .to_string(),
+        "3000.00",
+        "corrupt import must leave live data untouched"
+    );
+
+    let not_a_backup = dir.join("notes.txt");
+    std::fs::write(&not_a_backup, "hello").expect("write text");
+    assert!(store_b.import_backup_file(&not_a_backup).is_err());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn legacy_sqlite_backup_preview_and_import() {
+    let dir = std::env::temp_dir().join(format!("bazar-legacy-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let (store_a, service_a, farmer, wholesaler, item, unit) = seeded();
+    record_sale(&service_a, farmer, wholesaler, item, unit);
+    let legacy = dir.join("auto-2026-12-26.db");
+    store_a.backup_to(&legacy).expect("legacy backup");
+    let store_b = SqliteStore::open(&dir.join("other.db")).expect("store b");
+    let preview = store_b
+        .preview_backup_file(&legacy)
+        .expect("preview legacy");
+    assert_eq!(preview.format, "sqlite");
+    assert_eq!(preview.counts.sales, 1);
+    store_b.import_backup_file(&legacy).expect("import legacy");
+    assert_eq!(
+        store_b
+            .get_party(farmer)
+            .expect("farmer")
+            .balance
+            .to_string(),
+        "4000.00"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}

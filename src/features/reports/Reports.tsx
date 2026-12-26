@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   api,
+  isDesktop,
+  type AutoBackup,
+  type BackupPreview,
   type Dashboard,
   type Diagnostics,
   type ItemActivity,
@@ -24,9 +27,14 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
   const [activity, setActivity] = useState<ItemActivity[]>([]);
   const [ledgerParty, setLedgerParty] = useState("");
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [backupPath, setBackupPath] = useState("bazar-ledger-backup.db");
-  const [restorePath, setRestorePath] = useState("");
-  const [csvPath, setCsvPath] = useState("bazar-ledger-sales.csv");
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
+
+  useEffect(() => {
+    if (isDesktop()) {
+      api.listAutoBackups().then(setAutoBackups).catch(() => setAutoBackups([]));
+    }
+  }, [diagnostics?.last_backup_at]);
 
   async function run(action: () => Promise<string>) {
     try {
@@ -74,8 +82,15 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
             </li>
           ))}
         </ul>
-        <label>{t.filePath}<input value={csvPath} onChange={(event) => setCsvPath(event.target.value)} /></label>
-        <button className="ghost" onClick={() => void run(() => api.exportCsv(from, to, csvPath))}>
+        <button
+          className="ghost"
+          onClick={() =>
+            void run(async () => {
+              const path = await api.exportCsv(from, to);
+              return path ? `${t.exportCsv}: ${path}` : t.cancel;
+            })
+          }
+        >
           {t.exportCsv}
         </button>
       </section>
@@ -114,33 +129,95 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
       </section>
 
       <section className="panel">
-        <h2>{t.diagnostics}</h2>
+        <h2>{t.backup} / {t.importBackup}</h2>
+        <p className="hint">{t.standaloneNote}</p>
+        <button
+          className="primary"
+          onClick={() =>
+            void run(async () => {
+              const result = await api.backupToFile();
+              return result ? `${t.backup}: ${result.path}` : t.cancel;
+            })
+          }
+        >
+          {t.backupToFile}
+        </button>
+        <button
+          className="ghost"
+          onClick={() =>
+            void (async () => {
+              try {
+                setPreview(await api.previewImportFile());
+              } catch (error) {
+                notify(String(error), true);
+              }
+            })()
+          }
+        >
+          {t.importBackup}
+        </button>
+        {preview && (
+          <div className="preview-card" role="group" aria-label={t.importPreview}>
+            <h3>{t.importPreview}</h3>
+            <dl className="stats">
+              <div><dt>{t.filePath}</dt><dd>{preview.path}</dd></div>
+              <div><dt>{t.created}</dt><dd>{preview.created_at ?? "—"}</dd></div>
+              <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
+              <div>
+                <dt>{t.records}</dt>
+                <dd>
+                  {preview.counts.parties} / {preview.counts.items} / {preview.counts.sales} / {preview.counts.payments}
+                </dd>
+              </div>
+              <div><dt>{t.salesTotal}</dt><dd>{formatMoney(preview.sales_total)}</dd></div>
+              <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(preview.farmer_payable)}</dd></div>
+              <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(preview.wholesaler_outstanding)}</dd></div>
+            </dl>
+            <p className="hint">{t.importWarning}</p>
+            <button
+              className="primary danger-solid"
+              onClick={() =>
+                void run(async () => {
+                  const result = await api.importBackupFile(preview.path);
+                  setPreview(null);
+                  return `${t.restore}: safety copy ${result.safety_backup_path}`;
+                })
+              }
+            >
+              {t.confirmImport}
+            </button>
+            <button className="ghost" onClick={() => setPreview(null)}>{t.cancel}</button>
+          </div>
+        )}
+        <h3>{t.autoBackups}</h3>
+        <ul className="rows">
+          {autoBackups.map((backup) => (
+            <li key={backup.name}>
+              <span>{backup.name}</span>
+              <button
+                className="ghost"
+                onClick={() =>
+                  void run(async () => `${t.restore}: safety copy ${await api.restoreAutoBackup(backup.name)}`)
+                }
+              >
+                {t.restore}
+              </button>
+            </li>
+          ))}
+          {autoBackups.length === 0 && <li><span className="empty">—</span></li>}
+        </ul>
+        <h3>{t.diagnostics}</h3>
         {diagnostics ? (
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
-            <div><dt>Schema</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.backup}</dt><dd>{diagnostics.last_backup_at ?? "—"}</dd></div>
+            <div><dt>{t.databaseLocation}</dt><dd>{diagnostics.database_path ?? "—"}</dd></div>
+            <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
+            <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ?? "—"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (
           <p className="empty">{t.unavailable}</p>
         )}
-        <label>{t.backup} {t.filePath}<input value={backupPath} onChange={(event) => setBackupPath(event.target.value)} /></label>
-        <button className="primary" onClick={() => void run(async () => `${t.backup}: ${await api.backup(backupPath)}`)}>
-          {t.backup}
-        </button>
-        <label>{t.restore} {t.filePath}<input value={restorePath} onChange={(event) => setRestorePath(event.target.value)} /></label>
-        <button
-          className="ghost danger"
-          disabled={!restorePath}
-          onClick={() => {
-            if (window.confirm(`${t.restore}: ${restorePath}`)) {
-              void run(async () => `${t.restore}: safety copy ${await api.restore(restorePath)}`);
-            }
-          }}
-        >
-          {t.restore}
-        </button>
       </section>
     </div>
   );

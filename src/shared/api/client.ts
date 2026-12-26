@@ -41,8 +41,23 @@ export interface Dashboard {
 export interface Diagnostics {
   database_healthy: boolean; schema_version: number;
   last_backup_at: string | null;
-  app_version: string; market_id: string; device_id: string;
+  app_version: string; database_path: string | null;
+  market_id: string; device_id: string;
 }
+export interface BackupCounts {
+  parties: number; items: number; sales: number; payments: number; ledger_entries: number;
+}
+export interface BackupPreview {
+  path: string; format: string; app_version: string | null;
+  schema_version: number; created_at: string | null; counts: BackupCounts;
+  farmer_payable: string; wholesaler_outstanding: string; sales_total: string;
+}
+export interface BackupFileResult {
+  path: string;
+  manifest: { created_at: string; schema_version: number; counts: BackupCounts };
+}
+export interface ImportResult { safety_backup_path: string; preview: BackupPreview }
+export interface AutoBackup { name: string; path: string }
 export interface ItemActivity {
   item_name: string; unit_name: string; quantity: string; total: string; sale_count: number;
 }
@@ -91,8 +106,11 @@ export const api = {
   dashboard: (businessDate: string) => call<Dashboard>("dashboard", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),
-  backup: (destination: string) => call<string>("backup_database", { destination }),
-  restore: (source: string) => call<string>("restore_database", { source }),
-  exportCsv: (from: string, to: string, destination: string) =>
-    call<string>("export_sales_csv", { from, to, destination }),
+  backupToFile: () => call<BackupFileResult | null>("backup_to_file"),
+  previewImportFile: () => call<BackupPreview | null>("preview_import_file"),
+  importBackupFile: (path: string) => call<ImportResult>("import_backup_file", { path }),
+  listAutoBackups: () => call<AutoBackup[]>("list_auto_backups"),
+  restoreAutoBackup: (name: string) => call<string>("restore_auto_backup", { name }),
+  exportCsv: (from: string, to: string) =>
+    call<string | null>("export_sales_csv", { from, to }),
 };
