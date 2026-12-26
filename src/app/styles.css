@@ -840,3 +840,4 @@ main { padding: var(--pad-page); }
 .date-range .field { flex: 1 1 220px; }
 .master-panel .primary { width: auto; padding: 0 20px; }
 .master-panel .stats { max-width: 760px; }
+.master-panel .daily-stats { max-width: none; }

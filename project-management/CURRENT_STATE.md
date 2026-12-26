@@ -193,3 +193,26 @@ counter light/dark/Bangla dark, master light/dark/small 900x600,
 payments, reports, pagination closeup in docs/screenshots.
 Version 0.2.2 release follows this state. Blockers unchanged:
 BLK-009 PRD.md missing, BLK-012 OS signing certificates.
+
+## Empty states, selected colors, spacing, Reports tabs (2026-12-26)
+
+Owner Mac feedback rounds on v0.2.2, all addressed in v0.2.3:
+proper empty states everywhere (dropdowns show a real message and an
+enroll action instead of a blank dash, ledger hides its table header
+when empty, filtered and truly empty states differ with clear
+actions); selected states use a readable tint with an accent marker
+instead of solid dark green, so Alt shortcuts stay visible in light,
+dark, and custom themes, with a WCAG AA contrast guard test; filler
+copy removed (nav purpose lines, group labels, obvious helper text);
+one control height token `--control-h` (38px, 32px compact) for
+inputs, dropdowns, pickers, search, tabs, and buttons; Master data
+and Reports fill the content width; Reports reorganized like Master
+data into Daily report, Party ledger, Backup and restore, and
+Diagnostics tabs with one primary action each. Selectable platform
+builds in the Release workflow: manual runs tick macOS by default,
+Windows and Linux off, artifacts only, never touching latest.json;
+version tags always build all platforms. The v0.2.2 macOS job waited
+about 30 minutes in GitHub's runner queue, then built in about
+9 minutes; Linux took about 4.5 minutes, Windows about 6.5.
+Backlog TASK-422 to TASK-436 recorded in BACKLOG.md, NOT_STARTED,
+awaiting owner go-ahead per item.
