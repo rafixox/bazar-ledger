@@ -1,0 +1,68 @@
+import { useState } from "react";
+import { api, type Sale } from "../../shared/api/client";
+import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
+
+interface Props {
+  t: Record<MessageKey, string>;
+  sales: Sale[];
+  onChanged: () => Promise<void>;
+  notify: (message: string, error?: boolean) => void;
+}
+
+export function LiveLedger({ t, sales, onChanged, notify }: Props) {
+  const [search, setSearch] = useState("");
+  const filtered = sales.filter((sale) => {
+    const haystack = `${sale.farmer_name} ${sale.wholesaler_name} ${sale.lines.map((line) => line.item_name).join(" ")}`.toLowerCase();
+    return haystack.includes(search.toLowerCase());
+  });
+
+  async function voidSale(sale: Sale) {
+    const reason = window.prompt(`${t.void}: ${sale.id.slice(0, 8)}`);
+    if (reason === null) return;
+    try {
+      await api.voidSale(sale.id, reason);
+      notify(`${t.voided}: ${sale.id.slice(0, 8)}`);
+      await onChanged();
+    } catch (error) {
+      notify(String(error), true);
+    }
+  }
+
+  return (
+    <section className="panel ledger">
+      <div className="panel-head">
+        <h2>{t.liveLedger}</h2>
+        <input aria-label={t.search} placeholder={t.search} value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t.date}</th><th>{t.farmer}</th><th>{t.wholesaler}</th><th>{t.item}</th>
+              <th>{t.quantity}</th><th>{t.unitPrice}</th><th>{t.total}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((sale) => (
+              <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
+                <td>{sale.business_date}<br /><small>{new Date(sale.created_at).toLocaleTimeString()}</small></td>
+                <td>{sale.farmer_name}</td>
+                <td>{sale.wholesaler_name}</td>
+                <td>{sale.lines.map((line) => line.item_name).join(", ")}</td>
+                <td>{sale.lines.map((line) => `${line.quantity} ${line.unit_name}`).join(", ")}</td>
+                <td>{sale.lines.map((line) => formatMoney(line.unit_price)).join(", ")}</td>
+                <td><strong>{formatMoney(sale.total)}</strong><br /><small>{sale.status === "voided" ? t.voided : t.posted}</small></td>
+                <td>
+                  {sale.status === "posted" && (
+                    <button className="ghost danger" onClick={() => void voidSale(sale)}>{t.void}</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {filtered.length === 0 && <p className="empty">—</p>}
+      </div>
+    </section>
+  );
+}

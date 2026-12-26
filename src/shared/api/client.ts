@@ -1,0 +1,101 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type PartyKind = "farmer" | "wholesaler";
+export type PaymentDirection = "paid_to_farmer" | "received_from_wholesaler";
+export type RecordStatus = "posted" | "voided";
+
+export interface Party {
+  id: string; kind: PartyKind; name: string; phone: string | null;
+  address: string | null; active: boolean; balance: string; revision: number;
+}
+export interface Item { id: string; name: string; active: boolean; revision: number }
+export interface Unit { id: string; name: string; symbol: string; active: boolean }
+export interface PriceRule {
+  id: string; item_id: string; unit_id: string;
+  wholesaler_id: string | null; price: string;
+}
+export interface SaleLine {
+  id: string; item_id: string; item_name: string; unit_id: string;
+  unit_name: string; quantity: string; unit_price: string; line_total: string;
+}
+export interface Sale {
+  id: string; farmer_id: string; farmer_name: string; wholesaler_id: string;
+  wholesaler_name: string; business_date: string; created_at: string;
+  total: string; status: RecordStatus; revision: number; lines: SaleLine[];
+}
+export interface Payment {
+  id: string; party_kind: PartyKind; party_id: string; party_name: string;
+  direction: PaymentDirection; amount: string; method: string;
+  business_date: string; created_at: string; status: RecordStatus; revision: number;
+}
+export interface LedgerEntry {
+  id: string; party_kind: PartyKind; party_id: string; source_type: string;
+  source_id: string; movement_type: string; amount: string;
+  business_date: string; created_at: string; reversal_of: string | null;
+  running_balance: string;
+}
+export interface Dashboard {
+  business_date: string; turnover: string; received: string; paid: string;
+  farmer_payable: string; wholesaler_outstanding: string; sale_count: number;
+  pending_sync: number; failed_sync: number;
+}
+export interface Diagnostics {
+  database_healthy: boolean; schema_version: number; pending_sync: number;
+  failed_sync: number; conflict_count: number; last_backup_at: string | null;
+  last_sync_at: string | null; app_version: string; market_id: string; device_id: string;
+}
+export interface ItemActivity {
+  item_name: string; unit_name: string; quantity: string; total: string; sale_count: number;
+}
+export interface SyncResult {
+  accepted: number; duplicates: number; conflicts: number; pulled: number; checkpoint: number;
+}
+
+export function isDesktop(): boolean {
+  return "__TAURI_INTERNALS__" in window;
+}
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isDesktop()) {
+    throw new Error("Desktop runtime required: open Bazar Ledger as the installed Tauri app to access the local database.");
+  }
+  return invoke<T>(command, args);
+}
+
+export const api = {
+  listParties: (kind: PartyKind | null, search: string) =>
+    call<Party[]>("list_parties", { kind, search }),
+  createParty: (kind: PartyKind, name: string, phone: string, address: string) =>
+    call<Party>("create_party", { input: { kind, name, phone: phone || null, address: address || null } }),
+  updateParty: (party: Party, active: boolean) =>
+    call<Party>("update_party", { id: party.id, name: party.name, phone: party.phone, address: party.address, active }),
+  listItems: (search: string) => call<Item[]>("list_items", { search }),
+  createItem: (name: string) => call<Item>("create_item", { name }),
+  listUnits: () => call<Unit[]>("list_units"),
+  createUnit: (name: string, symbol: string) => call<Unit>("create_unit", { name, symbol }),
+  listPriceRules: () => call<PriceRule[]>("list_price_rules"),
+  setPriceRule: (itemId: string, unitId: string, wholesalerId: string | null, price: string) =>
+    call<PriceRule>("set_price_rule", { input: { item_id: itemId, unit_id: unitId, wholesaler_id: wholesalerId, price } }),
+  suggestedPrice: (itemId: string, unitId: string, wholesalerId: string) =>
+    call<PriceRule | null>("suggested_price", { itemId, unitId, wholesalerId }),
+  recordSale: (input: unknown) => call<Sale>("record_sale", { input }),
+  listSales: (businessDate: string | null, search: string, limit: number) =>
+    call<Sale[]>("list_sales", { businessDate, search, limit }),
+  voidSale: (id: string, reason: string) => call<Sale>("void_sale", { id, reason }),
+  recordPayment: (input: unknown) => call<Payment>("record_payment", { input }),
+  listPayments: (businessDate: string | null, limit: number) =>
+    call<Payment[]>("list_payments", { businessDate, limit }),
+  voidPayment: (id: string, reason: string) => call<Payment>("void_payment", { id, reason }),
+  openingBalance: (partyId: string, amount: string, businessDate: string, reference: string) =>
+    call<LedgerEntry>("opening_balance", { partyId, amount, businessDate, reference }),
+  partyLedger: (partyId: string) => call<LedgerEntry[]>("party_ledger", { partyId }),
+  dashboard: (businessDate: string) => call<Dashboard>("dashboard", { businessDate }),
+  itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
+  diagnostics: () => call<Diagnostics>("diagnostics"),
+  backup: (destination: string) => call<string>("backup_database", { destination }),
+  restore: (source: string) => call<string>("restore_database", { source }),
+  exportCsv: (from: string, to: string, destination: string) =>
+    call<string>("export_sales_csv", { from, to, destination }),
+  syncNow: (baseUrl: string, token: string) =>
+    call<SyncResult>("sync_now", { baseUrl, token: token || null }),
+};
