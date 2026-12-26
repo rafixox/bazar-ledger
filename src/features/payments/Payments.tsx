@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, isDesktop, type Party, type Payment } from "../../shared/api/client";
+import { api, isDesktop, type Party, type PartyKind, type Payment } from "../../shared/api/client";
 import {
   errorText,
   formatMoney,
@@ -7,22 +7,45 @@ import {
   type Locale,
   type MessageKey,
 } from "../../shared/i18n/messages";
-import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
+import {
+  formatBusinessDateTime,
+  type DateFormatPreference,
+  type TimeFormatPreference,
+} from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
 import { Enrollment } from "../master-data/Enrollment";
-import type { PartyKind } from "../../shared/api/client";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
-import { EmptyState, SectionHeader } from "../../shared/ui/Section";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, BanIcon, PencilIcon, WalletIcon, XIcon } from "../../shared/ui/icons";
+import { EmptyState } from "../../shared/ui/Section";
+import { TextField } from "../../shared/validation/Field";
+import { useValidation } from "../../shared/validation/useValidation";
+import {
+  maxLength,
+  parseDecimalInputSafe,
+  positiveDecimal,
+  requiredSelect,
+  type FieldErrors,
+} from "../../shared/validation/validation";
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  BanIcon,
+  BookIcon,
+  LeafIcon,
+  PencilIcon,
+  StoreIcon,
+  WalletIcon,
+  XIcon,
+} from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
   locale?: Locale;
   dateFormat?: DateFormatPreference | undefined;
+  timeFormat?: TimeFormatPreference | undefined;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
@@ -32,10 +55,20 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
 }
 
+type Tab = "pay" | "receive" | "opening" | "history";
+const METHODS = ["cash", "bank", "mobile_banking", "cheque"] as const;
+
+/**
+ * Payments, beginner first (owner feedback 2026-12-26: the stacked
+ * forms were confusing). One job at a time: Pay farmer or Receive
+ * from wholesaler, then 1 Who, 2 How much, 3 How. Opening balance
+ * and History are quiet tabs, never competing forms on one screen.
+ */
 export function Payments({
   t,
   locale = "en",
   dateFormat,
+  timeFormat,
   date,
   farmers,
   wholesalers,
@@ -44,9 +77,13 @@ export function Payments({
   onChanged,
   notify,
 }: Props) {
+  const [tab, setTab] = useState<Tab>("pay");
+  const kind: PartyKind = tab === "receive" ? "wholesaler" : "farmer";
   const [partyId, setPartyId] = useState("");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState(() => localStorage.getItem("bazar-ledger-payment-method") ?? "cash");
+  const [method, setMethod] = useState(
+    () => localStorage.getItem("bazar-ledger-payment-method") ?? "cash",
+  );
   const [reference, setReference] = useState("");
   const [openingPartyId, setOpeningPartyId] = useState("");
   const [openingAmount, setOpeningAmount] = useState("");
@@ -61,6 +98,8 @@ export function Payments({
   const [total, setTotal] = useState(0);
   const seq = useRef(0);
   const { busy, run } = useBusy();
+  const [enrollKind, setEnrollKind] = useState<PartyKind | null>(null);
+  const [enrollTarget, setEnrollTarget] = useState<"payment" | "opening">("payment");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search), 250);
@@ -85,8 +124,39 @@ export function Payments({
         if (seq.current === current) notify(errorText(error, t), true);
       });
   }, [debounced, page, pageSize, refreshKey, notify, t]);
+
   const parties = [...farmers, ...wholesalers];
-  const selected = parties.find((party) => party.id === partyId);
+  const selected = parties.find((party) => party.id === partyId && party.kind === kind);
+  const openingSelected = parties.find((party) => party.id === openingPartyId);
+
+  const paymentValidation = useValidation(["party", "amount", "method", "reference"]);
+  const paymentErrors: FieldErrors = {
+    party: requiredSelect(selected ? partyId : "", "valSelectParty"),
+    amount: positiveDecimal(amount, "valEnterAmount", "valAmountPositive"),
+    method: requiredSelect(method, "valSelectMethod"),
+    reference: maxLength(reference, 200, "valTextTooLong"),
+  };
+  const dueAmount = selected ? Number(selected.balance) : 0;
+  const typedAmount = parseDecimalInputSafe(amount);
+  const amountWarning =
+    selected && typedAmount !== null && typedAmount > 0
+      ? dueAmount > 0 && typedAmount > dueAmount
+        ? t.valOverpayWarning
+        : dueAmount <= 0
+          ? t.valAdvanceWarning
+          : undefined
+      : undefined;
+  const remaining =
+    selected && typedAmount !== null && typedAmount > 0
+      ? dueAmount - typedAmount
+      : null;
+
+  const openingValidation = useValidation(["party", "amount", "reference"]);
+  const openingErrors: FieldErrors = {
+    party: requiredSelect(openingPartyId, "valSelectParty"),
+    amount: positiveDecimal(openingAmount, "valEnterAmount", "valAmountPositive"),
+    reference: maxLength(openingReference, 200, "valTextTooLong"),
+  };
 
   async function execute(action: () => Promise<void>) {
     await run(async () => {
@@ -99,231 +169,387 @@ export function Payments({
     });
   }
 
-  const partyOptions = parties
+  function pickTab(next: Tab) {
+    setTab(next);
+    if (next === "pay" || next === "receive") {
+      setPartyId("");
+      setAmount("");
+      setReference("");
+      paymentValidation.reset();
+    }
+  }
+
+  const kindParties = (kind === "farmer" ? farmers : wholesalers).filter(
+    (party) => party.active,
+  );
+  const openingOptions = parties
     .filter((party) => party.active)
     .map((party) => partyOption(t, party, true));
-  const [enrollKind, setEnrollKind] = useState<PartyKind | null>(null);
-  const [enrollTarget, setEnrollTarget] = useState<"payment" | "opening">("payment");
+
+  const saveLabel = selected
+    ? `${kind === "farmer" ? t.savePaymentTo : t.saveReceiptFrom} ${selected.name}`
+    : kind === "farmer"
+      ? t.payFarmer
+      : t.receiveWholesaler;
 
   return (
-    <div className="grid two payments-layout">
-      <section className="panel">
-        <SectionHeader icon={<WalletIcon size={18} />} title={t.recordPayment} description={t.paymentDirectionHelp} />
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!selected) {
-              notify(t.select, true);
-              return;
-            }
-            void execute(async () => {
-              const payment = await api.recordPayment({
-                party_kind: selected.kind,
-                party_id: selected.id,
-                direction:
-                  selected.kind === "farmer"
-                    ? "paid_to_farmer"
-                    : "received_from_wholesaler",
-                amount,
-                method,
-                reference: reference.trim() || null,
-                business_date: date,
+    <div className="payments-simple">
+      <div className="payments-mode" role="tablist" aria-label={t.payments}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "pay"}
+          className={tab === "pay" ? "payments-mode-btn selected" : "payments-mode-btn"}
+          onClick={() => pickTab("pay")}
+        >
+          <ArrowUpRightIcon size={18} /> {t.payFarmer}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "receive"}
+          className={tab === "receive" ? "payments-mode-btn selected" : "payments-mode-btn"}
+          onClick={() => pickTab("receive")}
+        >
+          <ArrowDownLeftIcon size={18} /> {t.receiveWholesaler}
+        </button>
+      </div>
+      <div className="payments-quiet-tabs" role="tablist" aria-label={t.openingBalance}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "opening"}
+          className={tab === "opening" ? "ghost selected" : "ghost"}
+          onClick={() => pickTab("opening")}
+        >
+          <WalletIcon size={14} /> {t.openingBalance}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "history"}
+          className={tab === "history" ? "ghost selected" : "ghost"}
+          onClick={() => pickTab("history")}
+        >
+          <BookIcon size={14} /> {t.history}
+        </button>
+      </div>
+
+      {(tab === "pay" || tab === "receive") && (
+        <section className="panel payments-card">
+          <form
+            noValidate
+            ref={paymentValidation.formRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!paymentValidation.attempt(paymentErrors) || !selected) {
+                notify(t.valCheckFields, true);
+                return;
+              }
+              void execute(async () => {
+                const payment = await api.recordPayment({
+                  party_kind: selected.kind,
+                  party_id: selected.id,
+                  direction:
+                    selected.kind === "farmer"
+                      ? "paid_to_farmer"
+                      : "received_from_wholesaler",
+                  amount,
+                  method,
+                  reference: reference.trim() || null,
+                  business_date: date,
+                });
+                notify(`${selected.name}: ${formatMoney(payment.amount)}`);
+                setAmount("");
+                setReference("");
+                paymentValidation.reset();
               });
-              notify(`${selected.name}: ${formatMoney(payment.amount)}`);
-              setAmount("");
-              setReference("");
-            });
-          }}
-        >
-          <SearchableSelect
-            label={`${t.farmer} / ${t.wholesaler}`}
-            emptyText={t.noPeoplePicker}
-            noMatchText={t.noMatch}
-            value={partyId}
-            required
-            placeholder={t.search}
-            clearLabel={t.clear}
-            optionsLabel={t.options}
-            options={partyOptions}
-            addLabel={t.enrollFarmer}
-            addText={t.add}
-            onAdd={() => { setEnrollTarget("payment"); setEnrollKind("farmer"); }}
-            onChange={setPartyId}
-          />
-          <label>
-            {t.amount}
-            <input
+            }}
+          >
+            <h3 className="payments-step">
+              {kind === "farmer" ? <LeafIcon size={16} /> : <StoreIcon size={16} />}
+              {t.stepWho}
+            </h3>
+            <SearchableSelect
+              label={kind === "farmer" ? t.farmer : t.wholesaler}
+              emptyText={kind === "farmer" ? t.noFarmersPicker : t.noWholesalersPicker}
+              noMatchText={t.noMatch}
+              value={selected ? partyId : ""}
               required
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              placeholder={t.search}
+              clearLabel={t.clear}
+              optionsLabel={t.options}
+              options={kindParties.map((party) => partyOption(t, party))}
+              addLabel={kind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
+              addText={t.add}
+              onAdd={() => {
+                setEnrollTarget("payment");
+                setEnrollKind(kind);
+              }}
+              field="party"
+              error={paymentValidation.visible(paymentErrors, t, "party")}
+              onBlur={() => paymentValidation.touch("party")}
+              onChange={setPartyId}
             />
-          </label>
-          <SearchableSelect
-            label={t.method}
-            value={method}
-            searchable={false}
-            clearLabel={t.clear}
-            optionsLabel={t.options}
-            options={[
-              { value: "cash", label: t.cash },
-              { value: "bank", label: t.bank },
-              { value: "mobile_banking", label: t.mobileBanking },
-              { value: "cheque", label: t.cheque },
-            ]}
-            onChange={(value) => { setMethod(value); localStorage.setItem("bazar-ledger-payment-method", value); }}
-          />
-          <label>
-            {t.reference}
-            <input
+
+            <h3 className="payments-step">{t.stepHowMuch}</h3>
+            <div className="payments-amount-row">
+              <TextField
+                label={t.amount}
+                required
+                inputMode="decimal"
+                field="amount"
+                error={paymentValidation.visible(paymentErrors, t, "amount")}
+                warning={amountWarning}
+                value={amount}
+                onBlur={() => paymentValidation.touch("amount")}
+                onChange={setAmount}
+              />
+              {selected && dueAmount > 0 && (
+                <button
+                  type="button"
+                  className="ghost payments-full-due"
+                  onClick={() => setAmount(selected.balance)}
+                >
+                  {kind === "farmer" ? t.payFullDue : t.receiveFullDue}:{" "}
+                  {formatMoney(selected.balance)}
+                </button>
+              )}
+            </div>
+            {remaining !== null && (
+              <p className="payments-remaining" role="status">
+                {remaining > 0
+                  ? `${t.dueLeftAfter}: ${formatMoney(remaining.toFixed(2))}`
+                  : remaining === 0
+                    ? t.fullySettledAfter
+                    : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining).toFixed(2))}`}
+              </p>
+            )}
+
+            <h3 className="payments-step">{t.stepHow}</h3>
+            <div className="payments-methods" role="group" aria-label={t.method}>
+              {METHODS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={method === value}
+                  className={method === value ? "ghost selected" : "ghost"}
+                  onClick={() => {
+                    setMethod(value);
+                    localStorage.setItem("bazar-ledger-payment-method", value);
+                  }}
+                >
+                  {methodLabel(t, value)}
+                </button>
+              ))}
+            </div>
+            <TextField
+              label={t.reference}
+              field="reference"
+              error={paymentValidation.visible(paymentErrors, t, "reference")}
               value={reference}
-              onChange={(event) => setReference(event.target.value)}
+              onBlur={() => paymentValidation.touch("reference")}
+              onChange={setReference}
             />
-          </label>
-          <button className="primary" type="submit" disabled={busy}>
-            {t.save}
-          </button>
-        </form>
+            <button className="primary payments-save" type="submit" disabled={busy}>
+              {saveLabel}
+            </button>
+          </form>
+        </section>
+      )}
 
-        <SectionHeader icon={<WalletIcon size={18} />} title={t.openingBalance} description={t.openingBalanceSectionHelp} />
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!openingPartyId) {
-              notify(t.select, true);
-              return;
-            }
-            void execute(async () => {
-              await api.openingBalance(
-                openingPartyId,
-                openingAmount,
-                date,
-                openingReference,
-              );
-              notify(t.openingBalance);
-              setOpeningAmount("");
-              setOpeningReference("");
-            });
-          }}
-        >
-          <SearchableSelect
-            label={`${t.farmer} / ${t.wholesaler}`}
-            emptyText={t.noPeoplePicker}
-            noMatchText={t.noMatch}
-            value={openingPartyId}
-            required
-            placeholder={t.search}
-            clearLabel={t.clear}
-            optionsLabel={t.options}
-            options={partyOptions}
-            addLabel={t.enrollFarmer}
-            addText={t.add}
-            onAdd={() => { setEnrollTarget("opening"); setEnrollKind("farmer"); }}
-            onChange={setOpeningPartyId}
-          />
-          <label>
-            {t.amount}
-            <input
+      {tab === "opening" && (
+        <section className="panel payments-card">
+          <p className="hint">{t.openingOneLine}</p>
+          <form
+            noValidate
+            ref={openingValidation.formRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!openingValidation.attempt(openingErrors) || !openingSelected) {
+                notify(t.valCheckFields, true);
+                return;
+              }
+              void execute(async () => {
+                await api.openingBalance(
+                  openingPartyId,
+                  openingAmount,
+                  date,
+                  openingReference,
+                );
+                notify(t.openingBalance);
+                setOpeningAmount("");
+                setOpeningReference("");
+                openingValidation.reset();
+              });
+            }}
+          >
+            <SearchableSelect
+              label={`${t.farmer} / ${t.wholesaler}`}
+              emptyText={t.noPeoplePicker}
+              noMatchText={t.noMatch}
+              value={openingPartyId}
+              required
+              placeholder={t.search}
+              clearLabel={t.clear}
+              optionsLabel={t.options}
+              options={openingOptions}
+              addLabel={t.enrollFarmer}
+              addText={t.add}
+              onAdd={() => {
+                setEnrollTarget("opening");
+                setEnrollKind("farmer");
+              }}
+              field="party"
+              error={openingValidation.visible(openingErrors, t, "party")}
+              onBlur={() => openingValidation.touch("party")}
+              onChange={setOpeningPartyId}
+            />
+            <TextField
+              label={t.amount}
               required
               inputMode="decimal"
+              field="amount"
+              error={openingValidation.visible(openingErrors, t, "amount")}
               value={openingAmount}
-              onChange={(event) => setOpeningAmount(event.target.value)}
+              onBlur={() => openingValidation.touch("amount")}
+              onChange={setOpeningAmount}
             />
-          </label>
-          <label>
-            {t.reference}
-            <input
+            <TextField
+              label={t.reference}
+              field="reference"
+              error={openingValidation.visible(openingErrors, t, "reference")}
               value={openingReference}
-              onChange={(event) => setOpeningReference(event.target.value)}
+              onBlur={() => openingValidation.touch("reference")}
+              onChange={setOpeningReference}
             />
-          </label>
-          <button className="primary" type="submit" disabled={busy}>
-            {t.save}
-          </button>
-        </form>
-      </section>
+            <button className="primary payments-save" type="submit" disabled={busy}>
+              {t.saveOpeningBalance}
+            </button>
+          </form>
+        </section>
+      )}
 
-      <section className="panel">
-        <div className="panel-head compact-head">
-          <h2>{t.payments}</h2>
-          <SearchInput
-            label={t.search}
-            placeholder={t.search}
-            clearLabel={t.clear}
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
+      {tab === "history" && (
+        <section className="panel payments-history">
+          <div className="panel-head compact-head">
+            <h2>{t.history}</h2>
+            <SearchInput
+              label={t.search}
+              placeholder={t.search}
+              clearLabel={t.clear}
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(0);
+              }}
+            />
+          </div>
+          <ul className="rows compact-rows">
+            {payments.map((payment) => (
+              <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
+                <span>
+                  <button
+                    type="button"
+                    className="party-link"
+                    title={t.viewProfile}
+                    onClick={() => onOpenProfile(payment.party_id)}
+                  >
+                    <span className="party-name">{payment.party_name}</span>
+                    {payment.party_code && (
+                      <small className="party-code">{payment.party_code}</small>
+                    )}
+                  </button>{" "}
+                  <small>
+                    {formatBusinessDateTime(
+                      payment.business_date,
+                      payment.created_at,
+                      locale,
+                      dateFormat,
+                      timeFormat,
+                    )}{" "}
+                    ·{" "}
+                    <span
+                      className={
+                        payment.direction === "paid_to_farmer"
+                          ? "direction-label direction-out"
+                          : "direction-label direction-in"
+                      }
+                    >
+                      {payment.direction === "paid_to_farmer" ? (
+                        <ArrowUpRightIcon size={13} />
+                      ) : (
+                        <ArrowDownLeftIcon size={13} />
+                      )}
+                      {payment.direction === "paid_to_farmer"
+                        ? t.paidToFarmer
+                        : t.receivedFromWholesaler}
+                    </span>{" "}
+                    · {methodLabel(t, payment.method)} ·{" "}
+                    {payment.status === "voided" ? t.voided : t.posted}
+                    {payment.reference ? ` · ${payment.reference}` : ""}
+                  </small>
+                </span>
+                <span className="row-end">
+                  <strong>{formatMoney(payment.amount)}</strong>
+                  {payment.status === "posted" && (
+                    <span className="row-actions">
+                      <button
+                        type="button"
+                        className="ghost icon-only"
+                        aria-label={t.edit}
+                        title={t.edit}
+                        disabled={busy}
+                        onClick={() => setEditing(payment)}
+                      >
+                        <PencilIcon size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost danger icon-only"
+                        aria-label={t.void}
+                        title={t.void}
+                        disabled={busy}
+                        onClick={() => setVoiding(payment)}
+                      >
+                        <BanIcon size={14} />
+                      </button>
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {payments.length === 0 && (
+            <EmptyState
+              icon={<WalletIcon size={18} />}
+              title={t.history}
+              text={search ? t.noMatchingSales : t.noPaymentsYet}
+              actionLabel={search ? t.clearSearch : t.payFarmer}
+              onAction={
+                search
+                  ? () => {
+                      setSearch("");
+                      setPage(0);
+                    }
+                  : () => pickTab("pay")
+              }
+            />
+          )}
+          <Pagination
+            t={t}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            onPage={setPage}
+            onPageSize={(size) => {
+              setPageSize(size);
               setPage(0);
             }}
           />
-        </div>
-        <ul className="rows compact-rows">
-          {payments.map((payment) => (
-            <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
-              <span>
-                <button
-                  type="button"
-                  className="party-link"
-                  title={t.viewProfile}
-                  onClick={() => onOpenProfile(payment.party_id)}
-                >
-                  <span className="party-name">{payment.party_name}</span>
-                  {payment.party_code && <small className="party-code">{payment.party_code}</small>}
-                </button>{" "}
-                <small>
-                  {formatDisplayDate(payment.business_date, locale, dateFormat)} ·{" "}
-                  <span className={payment.direction === "paid_to_farmer" ? "direction-label direction-out" : "direction-label direction-in"}>
-                    {payment.direction === "paid_to_farmer" ? <ArrowUpRightIcon size={13} /> : <ArrowDownLeftIcon size={13} />}
-                    {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler}
-                  </span>{" "}
-                  · {methodLabel(t, payment.method)} ·{" "}
-                  {payment.status === "voided" ? t.voided : t.posted}
-                  {payment.reference ? ` · ${payment.reference}` : ""}
-                </small>
-              </span>
-              <span className="row-end">
-                <strong>{formatMoney(payment.amount)}</strong>
-                {payment.status === "posted" && (
-                  <span className="row-actions">
-                    <button
-                      type="button"
-                      className="ghost icon-only"
-                      aria-label={t.edit}
-                      title={t.edit}
-                      disabled={busy}
-                      onClick={() => setEditing(payment)}
-                    >
-                      <PencilIcon size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost danger icon-only"
-                      aria-label={t.void}
-                      title={t.void}
-                      disabled={busy}
-                      onClick={() => setVoiding(payment)}
-                    >
-                      <BanIcon size={14} />
-                    </button>
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {payments.length === 0 && <EmptyState icon={<WalletIcon size={18} />} title={t.payments} text={search ? t.noMatchingSales : t.noPaymentsYet} actionLabel={search ? t.clearSearch : t.recordPayment} onAction={search ? () => { setSearch(""); setPage(0); } : () => document.querySelector<HTMLInputElement>(".payments-layout .picker-input")?.focus()} />}
-        <Pagination
-          t={t}
-          total={total}
-          page={page}
-          pageSize={pageSize}
-          onPage={setPage}
-          onPageSize={(size) => {
-            setPageSize(size);
-            setPage(0);
-          }}
-        />
-      </section>
+        </section>
+      )}
+
       {editing && (
         <ReasonDialog
           t={t}
@@ -369,15 +595,49 @@ export function Payments({
         />
       )}
       {enrollKind && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setEnrollKind(null)}>
-          <div className="modal-panel" role="dialog" aria-modal="true" aria-label={enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setEnrollKind(null); }}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setEnrollKind(null)}
+        >
+          <div
+            className="modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setEnrollKind(null);
+            }}
+          >
             <div className="panel-head">
               <h2>{enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}</h2>
-              <button type="button" className="ghost icon-action" aria-label={t.cancel} onClick={() => setEnrollKind(null)}><XIcon /></button>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                onClick={() => setEnrollKind(null)}
+              >
+                <XIcon />
+              </button>
             </div>
             <div className="action-row" role="group" aria-label={t.enrollFarmer}>
-              <button type="button" className={enrollKind === "farmer" ? "ghost selected" : "ghost"} aria-pressed={enrollKind === "farmer"} onClick={() => setEnrollKind("farmer")}>{t.farmer}</button>
-              <button type="button" className={enrollKind === "wholesaler" ? "ghost selected" : "ghost"} aria-pressed={enrollKind === "wholesaler"} onClick={() => setEnrollKind("wholesaler")}>{t.wholesaler}</button>
+              <button
+                type="button"
+                className={enrollKind === "farmer" ? "ghost selected" : "ghost"}
+                aria-pressed={enrollKind === "farmer"}
+                onClick={() => setEnrollKind("farmer")}
+              >
+                {t.farmer}
+              </button>
+              <button
+                type="button"
+                className={enrollKind === "wholesaler" ? "ghost selected" : "ghost"}
+                aria-pressed={enrollKind === "wholesaler"}
+                onClick={() => setEnrollKind("wholesaler")}
+              >
+                {t.wholesaler}
+              </button>
             </div>
             <Enrollment
               key={enrollKind}
@@ -389,8 +649,12 @@ export function Payments({
               notify={notify}
               autoFocus
               onEnrolled={async (party) => {
-                if (enrollTarget === "payment") setPartyId(party.id);
-                else setOpeningPartyId(party.id);
+                if (enrollTarget === "payment") {
+                  setTab(party.kind === "farmer" ? "pay" : "receive");
+                  setPartyId(party.id);
+                } else {
+                  setOpeningPartyId(party.id);
+                }
                 setEnrollKind(null);
                 await onChanged();
               }}
