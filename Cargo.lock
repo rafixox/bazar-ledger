@@ -43,6 +43,7 @@ name = "bazar-application"
 version = "0.1.0"
 dependencies = [
  "bazar-domain",
+ "chrono",
  "serde",
  "thiserror",
  "uuid",

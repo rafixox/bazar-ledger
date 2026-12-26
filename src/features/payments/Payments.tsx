@@ -69,7 +69,7 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
             options={parties.filter((party) => party.active).map((party) => ({
               value: party.id,
               label: party.name,
-              subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+              subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
             }))}
             onChange={setPartyId}
           />
@@ -109,7 +109,7 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
             options={parties.filter((party) => party.active).map((party) => ({
               value: party.id,
               label: party.name,
-              subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+              subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
             }))}
             onChange={setOpeningPartyId}
           />

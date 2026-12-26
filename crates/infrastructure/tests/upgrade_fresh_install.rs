@@ -4,7 +4,7 @@ use bazar_application::{
     CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput, Store,
 };
 use bazar_domain::{PartyKind, PaymentDirection};
-use bazar_infrastructure::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3};
+use bazar_infrastructure::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4};
 use bazar_infrastructure::SqliteStore;
 use rusqlite::{params, Connection};
 use std::path::{Path, PathBuf};
@@ -56,6 +56,9 @@ fn create_legacy_database(path: &Path, version: i64) -> Fixture {
     }
     if version >= 3 {
         conn.execute_batch(MIGRATION_V3).expect("v3 schema");
+    }
+    if version >= 4 {
+        conn.execute_batch(MIGRATION_V4).expect("v4 schema");
     }
     let insert = |sql: &str, values: &[&dyn rusqlite::ToSql]| {
         conn.execute(sql, values).expect("fixture insert");
@@ -239,6 +242,18 @@ fn create_legacy_database(path: &Path, version: i64) -> Fixture {
             params![Uuid::new_v4().to_string(), farmer.to_string(), ts],
         );
     }
+    if version >= 4 {
+        conn.execute(
+            "UPDATE parties SET code='F-0001',normalized_name='legacy farmer',normalized_phone='' WHERE id=?1",
+            params![farmer.to_string()],
+        )
+        .expect("farmer code");
+        conn.execute(
+            "UPDATE parties SET code='W-0001',normalized_name='legacy wholesaler',normalized_phone='' WHERE id=?1",
+            params![wholesaler.to_string()],
+        )
+        .expect("wholesaler code");
+    }
     conn.execute_batch(&format!("PRAGMA user_version={version};"))
         .expect("set version");
     Fixture { farmer, wholesaler }
@@ -306,7 +321,7 @@ fn upgrade_from_schema_v1_preserves_business_data_and_backs_up_first() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 1);
     let store = SqliteStore::open(&db_path).expect("open migrates v1");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 3);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 4);
     let backups = pre_migration_backups(&dir);
     assert_eq!(backups.len(), 1, "backup-before-migration must be created");
     let backup_conn = Connection::open(&backups[0]).expect("open pre-migration backup");
@@ -327,19 +342,35 @@ fn upgrade_from_schema_v2_with_sync_tables_preserves_business_data() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 2);
     let store = SqliteStore::open(&db_path).expect("open migrates v2");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 3);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 4);
     assert_eq!(pre_migration_backups(&dir).len(), 1);
     assert_business_data_preserved(&store, &fixture);
     std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
-fn opening_current_schema_v3_does_not_migrate_or_backup() {
-    let dir = temp_dir("current-v3");
+fn upgrade_from_schema_v3_assigns_party_codes_and_backs_up_first() {
+    let dir = temp_dir("upgrade-v3");
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 3);
-    let store = SqliteStore::open(&db_path).expect("open v3");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 3);
+    let store = SqliteStore::open(&db_path).expect("open migrates v3");
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 4);
+    assert_eq!(pre_migration_backups(&dir).len(), 1);
+    assert_business_data_preserved(&store, &fixture);
+    let service = LedgerService::new(Arc::new(SqliteStore::open(&db_path).expect("reopen")));
+    let parties = service.list_parties(None, "").expect("parties");
+    assert!(parties.iter().any(|party| party.code == "F-0001"));
+    assert!(parties.iter().any(|party| party.code == "W-0001"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn opening_current_schema_v4_does_not_migrate_or_backup() {
+    let dir = temp_dir("current-v4");
+    let db_path = dir.join("bazar-ledger.db");
+    let fixture = create_legacy_database(&db_path, 4);
+    let store = SqliteStore::open(&db_path).expect("open v4");
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 4);
     assert!(
         pre_migration_backups(&dir).is_empty(),
         "no migration means no pre-migration backup"
@@ -393,7 +424,7 @@ fn failed_migration_leaves_original_data_and_schema_recoverable() {
     .expect("repair sabotage");
     drop(conn);
     let store = SqliteStore::open(&db_path).expect("retry after repair migrates");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 3);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 4);
     assert_business_data_preserved(&store, &fixture);
     std::fs::remove_dir_all(&dir).ok();
 }
@@ -402,7 +433,7 @@ fn failed_migration_leaves_original_data_and_schema_recoverable() {
 fn newer_schema_database_is_refused_without_modification() {
     let dir = temp_dir("newer-schema");
     let db_path = dir.join("bazar-ledger.db");
-    let fixture = create_legacy_database(&db_path, 3);
+    let fixture = create_legacy_database(&db_path, 4);
     {
         let conn = Connection::open(&db_path).expect("raw");
         conn.execute_batch("PRAGMA user_version=99;")
@@ -441,7 +472,7 @@ fn fresh_install_creates_directories_defaults_and_backup_round_trip() {
     assert!(db_path.is_file(), "database file must be created");
     let diagnostics = store.diagnostics().expect("diagnostics");
     assert!(diagnostics.database_healthy);
-    assert_eq!(diagnostics.schema_version, 3);
+    assert_eq!(diagnostics.schema_version, 4);
     assert!(diagnostics.last_backup_at.is_none());
     let service = LedgerService::new(store.clone());
     assert!(service.list_parties(None, "").expect("parties").is_empty());
@@ -463,6 +494,9 @@ fn fresh_install_creates_directories_defaults_and_backup_round_trip() {
             name: "Fresh Farmer".to_string(),
             phone: None,
             address: None,
+            confirm_distinct: false,
+            opening_balance: None,
+            business_date: None,
         })
         .expect("farmer");
     let wholesaler = service
@@ -471,6 +505,9 @@ fn fresh_install_creates_directories_defaults_and_backup_round_trip() {
             name: "Fresh Wholesaler".to_string(),
             phone: None,
             address: None,
+            confirm_distinct: false,
+            opening_balance: None,
+            business_date: None,
         })
         .expect("wholesaler");
     let item = service.create_item("Onion").expect("item");

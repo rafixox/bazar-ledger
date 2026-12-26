@@ -51,3 +51,79 @@ impl Party {
         })
     }
 }
+
+fn ascii_digit(ch: char) -> Option<char> {
+    match ch {
+        '0'..='9' => Some(ch),
+        '০'..='৯' => char::from_digit(ch as u32 - '০' as u32, 10),
+        _ => None,
+    }
+}
+
+pub fn normalize_party_name(name: &str) -> String {
+    let mut normalized = String::new();
+    for ch in name.chars() {
+        if let Some(digit) = ascii_digit(ch) {
+            normalized.push(digit);
+        } else if ch.is_alphanumeric()
+            || (('\u{0980}'..='\u{09ff}').contains(&ch) && ch != '।' && ch != '॥')
+        {
+            normalized.extend(ch.to_lowercase());
+        } else {
+            normalized.push(' ');
+        }
+    }
+    normalized.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn normalize_phone(phone: Option<&str>) -> String {
+    let digits: String = phone
+        .unwrap_or_default()
+        .chars()
+        .filter_map(ascii_digit)
+        .collect();
+    if let Some(rest) = digits.strip_prefix("880") {
+        if rest.len() == 10 {
+            return format!("0{rest}");
+        }
+    }
+    if digits.len() == 10 && digits.starts_with('1') {
+        return format!("0{digits}");
+    }
+    digits
+}
+
+fn edit_distance(left: &str, right: &str) -> usize {
+    let left: Vec<char> = left.chars().collect();
+    let right: Vec<char> = right.chars().collect();
+    let mut previous: Vec<usize> = (0..=right.len()).collect();
+    for (i, left_ch) in left.iter().enumerate() {
+        let mut current = vec![i + 1];
+        for (j, right_ch) in right.iter().enumerate() {
+            let substitution = previous[j] + usize::from(left_ch != right_ch);
+            current.push(substitution.min(previous[j + 1] + 1).min(current[j] + 1));
+        }
+        previous = current;
+    }
+    previous[right.len()]
+}
+
+pub fn names_are_similar(left: &str, right: &str) -> bool {
+    let left = normalize_party_name(left);
+    let right = normalize_party_name(right);
+    if left.is_empty() || right.is_empty() || left == right {
+        return false;
+    }
+    let left_tokens: Vec<&str> = left.split_whitespace().collect();
+    let right_tokens: Vec<&str> = right.split_whitespace().collect();
+    let shared = left_tokens
+        .iter()
+        .filter(|token| right_tokens.contains(token))
+        .count();
+    if shared > 0 && shared == left_tokens.len().min(right_tokens.len()) {
+        return true;
+    }
+    let longest = left.chars().count().max(right.chars().count());
+    let allowed = if longest >= 9 { 2 } else { 1 };
+    longest >= 5 && edit_distance(&left, &right) <= allowed
+}

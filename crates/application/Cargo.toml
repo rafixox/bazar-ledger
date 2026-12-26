@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+chrono.workspace = true
 bazar-domain = { path = "../domain" }
 serde.workspace = true
 thiserror.workspace = true

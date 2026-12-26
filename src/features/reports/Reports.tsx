@@ -110,7 +110,7 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
           options={parties.map((party) => ({
             value: party.id,
             label: party.name,
-            subtitle: `${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
+            subtitle: `${party.code} · ${party.kind === "farmer" ? t.farmer : t.wholesaler} · ${formatMoney(party.balance)}`,
           }))}
           onChange={setLedgerParty}
         />
@@ -181,6 +181,12 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
                 </dd>
               </div>
               <div><dt>{t.salesTotal}</dt><dd>{formatMoney(preview.sales_total)}</dd></div>
+              {preview.duplicate_party_groups > 0 && (
+                <div>
+                  <dt>{t.duplicateGroupsInBackup}</dt>
+                  <dd>{preview.duplicate_party_groups}</dd>
+                </div>
+              )}
               <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(preview.farmer_payable)}</dd></div>
               <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(preview.wholesaler_outstanding)}</dd></div>
             </dl>

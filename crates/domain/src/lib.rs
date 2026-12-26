@@ -10,6 +10,6 @@ pub use accounting::{
 };
 pub use error::DomainError;
 pub use money::{Money, Quantity};
-pub use party::{Party, PartyKind};
+pub use party::{names_are_similar, normalize_party_name, normalize_phone, Party, PartyKind};
 pub use pricing::{resolve_price, PriceRule, PriceSource, ResolvedPrice};
 pub use sale::{Payment, PaymentDirection, RecordStatus, Sale, SaleLine};

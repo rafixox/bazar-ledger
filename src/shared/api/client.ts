@@ -5,8 +5,14 @@ export type PaymentDirection = "paid_to_farmer" | "received_from_wholesaler";
 export type RecordStatus = "posted" | "voided";
 
 export interface Party {
-  id: string; kind: PartyKind; name: string; phone: string | null;
+  id: string; code: string; kind: PartyKind; name: string; phone: string | null;
   address: string | null; active: boolean; balance: string; revision: number;
+}
+export interface DuplicateCandidate {
+  party: Party; match_type: string; last_activity: string | null;
+}
+export interface DuplicateCheck {
+  exact: DuplicateCandidate[]; warnings: DuplicateCandidate[];
 }
 export interface Item { id: string; name: string; active: boolean; revision: number }
 export interface Unit { id: string; name: string; symbol: string; active: boolean; revision: number }
@@ -51,6 +57,7 @@ export interface BackupPreview {
   path: string; format: string; app_version: string | null;
   schema_version: number; created_at: string | null; counts: BackupCounts;
   farmer_payable: string; wholesaler_outstanding: string; sales_total: string;
+  duplicate_party_groups: number;
 }
 export interface BackupFileResult {
   path: string;
@@ -76,8 +83,29 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   listParties: (kind: PartyKind | null, search: string) =>
     call<Party[]>("list_parties", { kind, search }),
-  createParty: (kind: PartyKind, name: string, phone: string, address: string) =>
-    call<Party>("create_party", { input: { kind, name, phone: phone || null, address: address || null } }),
+  createParty: (
+    kind: PartyKind,
+    name: string,
+    phone: string,
+    address: string,
+    confirmDistinct = false,
+    openingBalance = "",
+    businessDate = "",
+  ) =>
+    call<Party>("create_party", {
+      input: {
+        kind, name, phone: phone || null, address: address || null,
+        confirm_distinct: confirmDistinct,
+        opening_balance: openingBalance || null,
+        business_date: businessDate || null,
+      },
+    }),
+  checkPartyDuplicates: (kind: PartyKind, name: string, phone: string, address: string) =>
+    call<DuplicateCheck>("check_party_duplicates", {
+      kind, name, phone: phone || null, address: address || null,
+    }),
+  mergeParties: (primaryId: string, duplicateId: string, reason: string) =>
+    call<Party>("merge_parties", { primaryId, duplicateId, reason }),
   updateParty: (party: Party, active: boolean) =>
     call<Party>("update_party", { id: party.id, name: party.name, phone: party.phone, address: party.address, active }),
   listItems: (search: string) => call<Item[]>("list_items", { search }),

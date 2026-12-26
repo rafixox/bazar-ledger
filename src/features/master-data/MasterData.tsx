@@ -11,6 +11,7 @@ import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
+import { Enrollment } from "./Enrollment";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -25,9 +26,9 @@ interface Props {
 
 export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify }: Props) {
   const [partyKind, setPartyKind] = useState<PartyKind>("farmer");
-  const [partyName, setPartyName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [mergePrimary, setMergePrimary] = useState("");
+  const [mergeDuplicate, setMergeDuplicate] = useState("");
+  const [mergeConfirmed, setMergeConfirmed] = useState(false);
   const [itemName, setItemName] = useState("");
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [itemActive, setItemActive] = useState(true);
@@ -55,7 +56,9 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
   const parties = [...farmers, ...wholesalers].filter(
     (party) =>
       (showInactive || party.active) &&
-      party.name.toLowerCase().includes(search.toLowerCase()),
+      `${party.name} ${party.code} ${party.phone ?? ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
   const visibleItems = items.filter((item) => showInactive || item.active);
   const visibleUnits = units.filter((unit) => showInactive || unit.active);
@@ -66,38 +69,42 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
   return (
     <div className="grid">
       <section className="panel">
-        <h2>{partyKind === "farmer" ? t.addFarmer : t.addWholesaler}</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(() => api.createParty(partyKind, partyName, phone, address), partyName);
-            setPartyName("");
-            setPhone("");
-            setAddress("");
+        <div className="enroll-tabs" role="tablist" aria-label={`${t.enrollFarmer} / ${t.enrollWholesaler}`}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={partyKind === "farmer"}
+            className={partyKind === "farmer" ? "nav active" : "nav"}
+            onClick={() => setPartyKind("farmer")}
+          >
+            🌾 {t.enrollFarmer}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={partyKind === "wholesaler"}
+            className={partyKind === "wholesaler" ? "nav active" : "nav"}
+            onClick={() => setPartyKind("wholesaler")}
+          >
+            🏪 {t.enrollWholesaler}
+          </button>
+        </div>
+        <Enrollment
+          key={partyKind}
+          t={t}
+          kind={partyKind}
+          notify={notify}
+          onEnrolled={async () => {
+            await onChanged();
           }}
-        >
-          <SearchableSelect
-            label={`${t.farmer} / ${t.wholesaler}`}
-            value={partyKind}
-            searchable={false}
-            options={[
-              { value: "farmer", label: t.farmer },
-              { value: "wholesaler", label: t.wholesaler },
-            ]}
-            onChange={(value) => setPartyKind(value as PartyKind)}
-          />
-          <label>{t.name}<input required value={partyName} onChange={(event) => setPartyName(event.target.value)} /></label>
-          <label>{t.phone}<input value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-          <label>{t.address}<input value={address} onChange={(event) => setAddress(event.target.value)} /></label>
-          <button className="primary" type="submit">{t.save}</button>
-        </form>
+        />
         <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
         <Checkbox label={t.showInactive} checked={showInactive} onChange={setShowInactive} />
         <ul className="rows">
           {parties.map((party) => (
             <li key={party.id}>
               <span>
-                <strong>{party.name}</strong>{" "}
+                <strong>{party.code} {party.name}</strong>{" "}
                 <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.active ? t.active : t.inactive}</small>
                 <br />
                 <small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>
@@ -108,6 +115,72 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
             </li>
           ))}
         </ul>
+        <h3>{t.mergeParties}</h3>
+        <SearchableSelect
+          label={t.mergeInto}
+          value={mergePrimary}
+          clearable
+          placeholder={t.search}
+          options={(partyKind === "farmer" ? farmers : wholesalers).map((party) => ({
+            value: party.id,
+            label: `${party.code} ${party.name}`,
+            subtitle: `${party.code} · ${formatMoney(party.balance)}`,
+          }))}
+          onChange={setMergePrimary}
+        />
+        <SearchableSelect
+          label={t.mergeDuplicate}
+          value={mergeDuplicate}
+          clearable
+          placeholder={t.search}
+          options={(partyKind === "farmer" ? farmers : wholesalers)
+            .filter((party) => party.id !== mergePrimary)
+            .map((party) => ({
+              value: party.id,
+              label: `${party.code} ${party.name}`,
+              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
+            }))}
+          onChange={setMergeDuplicate}
+        />
+        {mergePrimary && mergeDuplicate && (
+          <p className="hint">
+            {t.balance}:{" "}
+            {formatMoney(
+              (
+                Number(
+                  (partyKind === "farmer" ? farmers : wholesalers).find(
+                    (party) => party.id === mergePrimary,
+                  )?.balance ?? 0,
+                ) +
+                Number(
+                  (partyKind === "farmer" ? farmers : wholesalers).find(
+                    (party) => party.id === mergeDuplicate,
+                  )?.balance ?? 0,
+                )
+              ).toFixed(2),
+            )}
+          </p>
+        )}
+        <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} />
+        <button
+          type="button"
+          className="ghost"
+          disabled={!mergePrimary || !mergeDuplicate || !mergeConfirmed}
+          onClick={() =>
+            void run(async () => {
+              const merged = await api.mergeParties(
+                mergePrimary,
+                mergeDuplicate,
+                "duplicate enrollment",
+              );
+              setMergeDuplicate("");
+              setMergeConfirmed(false);
+              return merged;
+            }, t.merge)
+          }
+        >
+          {t.merge}
+        </button>
       </section>
 
       <section className="panel">
@@ -252,7 +325,7 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
             options={wholesalers.filter((party) => party.active).map((party) => ({
               value: party.id,
               label: party.name,
-              subtitle: formatMoney(party.balance),
+              subtitle: `${party.code} · ${formatMoney(party.balance)}`,
             }))}
             onChange={setPriceWholesaler}
           />

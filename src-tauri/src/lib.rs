@@ -1,7 +1,7 @@
 use bazar_application::{
-    AppError, CreateParty, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView,
-    LedgerService, PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView,
-    SetPriceRule, UnitView,
+    AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
+    LedgerEntryView, LedgerService, PartyView, PaymentView, PriceRuleView, RecordPayment,
+    RecordSale, SaleView, SetPriceRule, UnitView,
 };
 use bazar_domain::PartyKind;
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
@@ -34,6 +34,33 @@ fn list_parties(
 #[tauri::command]
 fn create_party(state: State<'_, AppState>, input: CreateParty) -> Result<PartyView, String> {
     state.service.create_party(input).map_err(map_error)
+}
+
+#[tauri::command]
+fn check_party_duplicates(
+    state: State<'_, AppState>,
+    kind: PartyKind,
+    name: String,
+    phone: Option<String>,
+    address: Option<String>,
+) -> Result<DuplicateCheck, String> {
+    state
+        .service
+        .check_party_duplicates(kind, &name, phone.as_deref(), address.as_deref())
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn merge_parties(
+    state: State<'_, AppState>,
+    primary_id: Uuid,
+    duplicate_id: Uuid,
+    reason: String,
+) -> Result<PartyView, String> {
+    state
+        .service
+        .merge_parties(primary_id, duplicate_id, &reason)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -381,6 +408,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_parties,
             create_party,
+            check_party_duplicates,
+            merge_parties,
             update_party,
             list_items,
             create_item,

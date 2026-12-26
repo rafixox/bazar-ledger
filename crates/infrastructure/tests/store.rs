@@ -17,6 +17,9 @@ fn seeded() -> (Arc<SqliteStore>, LedgerService, Uuid, Uuid, Uuid, Uuid) {
             name: "Rahim".to_string(),
             phone: None,
             address: None,
+            confirm_distinct: false,
+            opening_balance: None,
+            business_date: None,
         })
         .expect("farmer");
     let wholesaler = service
@@ -25,6 +28,9 @@ fn seeded() -> (Arc<SqliteStore>, LedgerService, Uuid, Uuid, Uuid, Uuid) {
             name: "Karim Traders".to_string(),
             phone: None,
             address: None,
+            confirm_distinct: false,
+            opening_balance: None,
+            business_date: None,
         })
         .expect("wholesaler");
     let item = service.create_item("Potato").expect("item");
@@ -169,6 +175,9 @@ fn persistence_backup_and_restore() {
                 name: "Persisted Farmer".to_string(),
                 phone: None,
                 address: None,
+                confirm_distinct: false,
+                opening_balance: None,
+                business_date: None,
             })
             .expect("farmer");
         farmer_id = farmer.id;
@@ -176,7 +185,7 @@ fn persistence_backup_and_restore() {
         store.backup_to(&backup).expect("backup");
         assert_eq!(
             bazar_infrastructure::backup::verify_backup(&backup).expect("verify"),
-            3
+            4
         );
         service
             .create_party(CreateParty {
@@ -184,6 +193,9 @@ fn persistence_backup_and_restore() {
                 name: "After Backup".to_string(),
                 phone: None,
                 address: None,
+                confirm_distinct: false,
+                opening_balance: None,
+                business_date: None,
             })
             .expect("second farmer");
         let safety = store.restore_from(&backup).expect("restore");
@@ -300,6 +312,9 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
                 name: "Before Migration".to_string(),
                 phone: None,
                 address: None,
+                confirm_distinct: false,
+                opening_balance: None,
+                business_date: None,
             })
             .expect("farmer")
             .id;
@@ -319,7 +334,7 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
     let reopened = SqliteStore::open(&db_path).expect("reopen migrates");
     assert_eq!(
         reopened.diagnostics().expect("diagnostics").schema_version,
-        3
+        4
     );
     assert_eq!(
         reopened.get_party(farmer_id).expect("party survives").name,
@@ -358,7 +373,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     let manifest = store_a.export_backup_file(&backup_path).expect("export");
     assert_eq!(manifest.counts.parties, 2);
     assert_eq!(manifest.counts.sales, 1);
-    assert_eq!(manifest.schema_version, 3);
+    assert_eq!(manifest.schema_version, 4);
 
     let store_b = Arc::new(SqliteStore::open(&dir.join("other.db")).expect("store b"));
     let service_b = LedgerService::new(store_b.clone());

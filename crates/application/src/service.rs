@@ -1,8 +1,8 @@
 use crate::ports::Store;
 use crate::{
-    AppError, CreateParty, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView,
-    PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView, SetPriceRule,
-    UnitView,
+    AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
+    LedgerEntryView, PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView,
+    SetPriceRule, UnitView,
 };
 use bazar_domain::{resolve_price, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine};
 use std::sync::Arc;
@@ -17,11 +17,98 @@ impl LedgerService {
         Self { store }
     }
 
+    pub fn check_party_duplicates(
+        &self,
+        kind: PartyKind,
+        name: &str,
+        phone: Option<&str>,
+        address: Option<&str>,
+    ) -> Result<DuplicateCheck, AppError> {
+        self.store
+            .check_party_duplicates(kind, name.trim(), phone, address, None)
+    }
+
     pub fn create_party(&self, input: CreateParty) -> Result<PartyView, AppError> {
         let mut party = Party::new(input.kind, &input.name)?;
-        party.phone = input.phone.filter(|value| !value.trim().is_empty());
-        party.address = input.address.filter(|value| !value.trim().is_empty());
-        self.store.create_party(party)
+        party.phone = input.phone.clone().filter(|value| !value.trim().is_empty());
+        party.address = input
+            .address
+            .clone()
+            .filter(|value| !value.trim().is_empty());
+        let check = self.store.check_party_duplicates(
+            input.kind,
+            &party.name,
+            party.phone.as_deref(),
+            party.address.as_deref(),
+            None,
+        )?;
+        if let Some(exact) = check.exact.first() {
+            return Err(AppError::Conflict(format!(
+                "{} {} is already enrolled with this name and phone; use the existing party instead of enrolling again",
+                exact.party.code, exact.party.name
+            )));
+        }
+        if !check.warnings.is_empty() && !input.confirm_distinct {
+            let names = check
+                .warnings
+                .iter()
+                .map(|candidate| format!("{} {}", candidate.party.code, candidate.party.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(AppError::Conflict(format!(
+                "possible duplicate of {names}; review the match or confirm this is a different person"
+            )));
+        }
+        if input.confirm_distinct
+            && check
+                .warnings
+                .iter()
+                .any(|candidate| candidate.match_type == "same_name")
+            && party.phone.is_none()
+            && party.address.is_none()
+        {
+            return Err(AppError::Validation(
+                "a different person with the same name needs a phone number or village/address to tell them apart"
+                    .to_string(),
+            ));
+        }
+        let opening = match input
+            .opening_balance
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            Some(amount) => {
+                let amount = Money::parse(amount)?;
+                if amount == Money::zero() {
+                    None
+                } else {
+                    let date = input
+                        .business_date
+                        .clone()
+                        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+                    validate_date(&date)?;
+                    Some((amount, date))
+                }
+            }
+            None => None,
+        };
+        self.store.enroll_party(party, opening)
+    }
+
+    pub fn merge_parties(
+        &self,
+        primary_id: Uuid,
+        duplicate_id: Uuid,
+        reason: &str,
+    ) -> Result<PartyView, AppError> {
+        if primary_id == duplicate_id {
+            return Err(AppError::Validation(
+                "a party cannot be merged into itself".to_string(),
+            ));
+        }
+        self.store
+            .merge_parties(primary_id, duplicate_id, reason.trim())
     }
 
     pub fn update_party(
@@ -34,6 +121,20 @@ impl LedgerService {
     ) -> Result<PartyView, AppError> {
         if name.trim().is_empty() {
             return Err(bazar_domain::DomainError::EmptyName.into());
+        }
+        let existing = self.store.get_party(id)?;
+        let check = self.store.check_party_duplicates(
+            existing.kind,
+            name.trim(),
+            phone.as_deref(),
+            address.as_deref(),
+            Some(id),
+        )?;
+        if let Some(exact) = check.exact.first() {
+            return Err(AppError::Conflict(format!(
+                "{} {} is already enrolled with this name and phone",
+                exact.party.code, exact.party.name
+            )));
         }
         self.store
             .update_party(id, name.trim(), phone, address, active)

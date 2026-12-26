@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -212,4 +212,13 @@ DROP TABLE IF EXISTS sync_inbox;
 DROP TABLE IF EXISTS sync_conflicts;
 DROP TABLE IF EXISTS sync_checkpoints;
 DROP TABLE IF EXISTS sync_id_aliases;
+"#;
+
+pub const MIGRATION_V4: &str = r#"
+ALTER TABLE parties ADD COLUMN code TEXT;
+ALTER TABLE parties ADD COLUMN normalized_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE parties ADD COLUMN normalized_phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE parties ADD COLUMN merged_into_id TEXT REFERENCES parties(id);
+CREATE INDEX IF NOT EXISTS idx_parties_normalized
+    ON parties(kind, normalized_name, normalized_phone);
 "#;

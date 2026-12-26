@@ -1,11 +1,13 @@
-use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, SCHEMA_VERSION};
+use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, SCHEMA_VERSION};
 use bazar_application::{
-    AppError, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView, PartyView,
-    PaymentView, PriceRuleView, SaleLineView, SaleView, Store, UnitView,
+    AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
+    LedgerEntryView, PartyView, PaymentView, PriceRuleView, SaleLineView, SaleView, Store,
+    UnitView,
 };
 use bazar_domain::{
-    opening_balance_entry, payment_entry, reverse_entry, sale_entries, LedgerEntry, Money, Party,
-    PartyKind, Payment, PaymentDirection, PriceRule, Quantity, RecordStatus, Sale,
+    names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
+    reverse_entry, sale_entries, LedgerEntry, Money, Party, PartyKind, Payment, PaymentDirection,
+    PriceRule, Quantity, RecordStatus, Sale,
 };
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -103,11 +105,165 @@ impl SqliteStore {
             if current < 3 {
                 tx.execute_batch(MIGRATION_V3).map_err(storage)?;
             }
+            if current < 4 {
+                Self::apply_migration_v4(&tx)?;
+                Self::backfill_party_identity(&tx)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
         }
+        Self::ensure_party_indexes(conn)?;
         Self::seed(conn)
+    }
+
+    fn apply_migration_v4(tx: &Transaction<'_>) -> Result<(), AppError> {
+        let mut stmt = tx.prepare("PRAGMA table_info(parties)").map_err(storage)?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(storage)?;
+        let mut columns = Vec::new();
+        for row in rows {
+            columns.push(row.map_err(storage)?);
+        }
+        drop(stmt);
+        for (column, ddl) in [
+            ("code", "ALTER TABLE parties ADD COLUMN code TEXT;"),
+            (
+                "normalized_name",
+                "ALTER TABLE parties ADD COLUMN normalized_name TEXT NOT NULL DEFAULT '';",
+            ),
+            (
+                "normalized_phone",
+                "ALTER TABLE parties ADD COLUMN normalized_phone TEXT NOT NULL DEFAULT '';",
+            ),
+            (
+                "merged_into_id",
+                "ALTER TABLE parties ADD COLUMN merged_into_id TEXT REFERENCES parties(id);",
+            ),
+        ] {
+            if !columns.iter().any(|existing| existing == column) {
+                tx.execute_batch(ddl).map_err(storage)?;
+            }
+        }
+        tx.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_parties_normalized ON parties(kind, normalized_name, normalized_phone);",
+        )
+        .map_err(storage)?;
+        let _ = MIGRATION_V4;
+        Ok(())
+    }
+
+    fn backfill_party_identity(tx: &Transaction<'_>) -> Result<(), AppError> {
+        let mut stmt = tx
+            .prepare("SELECT id,kind,name,phone,code FROM parties ORDER BY kind,created_at,id")
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut parties = Vec::new();
+        for row in rows {
+            parties.push(row.map_err(storage)?);
+        }
+        drop(stmt);
+        let mut counters = std::collections::HashMap::new();
+        for party in &parties {
+            if let Some(code) = &party.4 {
+                if let Some(number) = code
+                    .split('-')
+                    .nth(1)
+                    .and_then(|value| value.parse::<i64>().ok())
+                {
+                    let counter = counters.entry(party.1.clone()).or_insert(0);
+                    *counter = (*counter).max(number);
+                }
+            }
+        }
+        for (id, kind, name, phone, code) in parties {
+            let code = match code {
+                Some(code) if !code.trim().is_empty() => code,
+                _ => {
+                    let counter = counters.entry(kind.clone()).or_insert(0);
+                    *counter += 1;
+                    format!(
+                        "{}-{:04}",
+                        if kind == "farmer" { "F" } else { "W" },
+                        counter
+                    )
+                }
+            };
+            tx.execute(
+                "UPDATE parties SET code=?1,normalized_name=?2,normalized_phone=?3 WHERE id=?4",
+                params![
+                    code,
+                    normalize_party_name(&name),
+                    normalize_phone(phone.as_deref()),
+                    id
+                ],
+            )
+            .map_err(storage)?;
+        }
+        Ok(())
+    }
+
+    fn ensure_party_indexes(conn: &Connection) -> Result<(), AppError> {
+        conn.execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_parties_code ON parties(market_id,kind,code) WHERE code IS NOT NULL;",
+        )
+        .map_err(storage)?;
+        let duplicate_groups: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM parties WHERE normalized_phone<>'' GROUP BY market_id,kind,normalized_name,normalized_phone HAVING COUNT(*)>1)",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if duplicate_groups == 0 {
+            conn.execute_batch(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_parties_exact_duplicate ON parties(market_id,kind,normalized_name,normalized_phone) WHERE normalized_phone<>'';",
+            )
+            .map_err(storage)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn next_party_code(
+        tx: &Transaction<'_>,
+        market_id: Uuid,
+        kind: PartyKind,
+    ) -> Result<String, AppError> {
+        let mut stmt = tx
+            .prepare("SELECT code FROM parties WHERE market_id=?1 AND kind=?2 AND code IS NOT NULL")
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map(params![market_id.to_string(), kind.as_str()], |row| {
+                row.get::<_, String>(0)
+            })
+            .map_err(storage)?;
+        let mut highest = 0_i64;
+        for row in rows {
+            let code = row.map_err(storage)?;
+            if let Some(number) = code
+                .split('-')
+                .nth(1)
+                .and_then(|value| value.parse::<i64>().ok())
+            {
+                highest = highest.max(number);
+            }
+        }
+        Ok(format!(
+            "{}-{:04}",
+            if kind == PartyKind::Farmer { "F" } else { "W" },
+            highest + 1
+        ))
     }
 
     fn seed(conn: &mut Connection) -> Result<(Uuid, Uuid), AppError> {
@@ -213,7 +369,7 @@ impl SqliteStore {
     fn party_view(conn: &Connection, id: Uuid) -> Result<PartyView, AppError> {
         let row = conn
             .query_row(
-                "SELECT kind,name,phone,address,active,revision FROM parties WHERE id=?1",
+                "SELECT kind,name,phone,address,active,revision,COALESCE(code,'') FROM parties WHERE id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -223,6 +379,7 @@ impl SqliteStore {
                         row.get::<_, Option<String>>(3)?,
                         row.get::<_, i64>(4)?,
                         row.get::<_, i64>(5)?,
+                        row.get::<_, String>(6)?,
                     ))
                 },
             )
@@ -231,6 +388,7 @@ impl SqliteStore {
             .ok_or_else(|| AppError::NotFound(format!("party {id}")))?;
         Ok(PartyView {
             id,
+            code: row.6,
             kind: PartyKind::parse(&row.0)
                 .ok_or_else(|| AppError::Storage("invalid party kind".to_string()))?,
             name: row.1,
@@ -452,19 +610,252 @@ impl SqliteStore {
 }
 
 impl Store for SqliteStore {
-    fn create_party(&self, party: Party) -> Result<PartyView, AppError> {
+    fn enroll_party(
+        &self,
+        party: Party,
+        opening_balance: Option<(Money, String)>,
+    ) -> Result<PartyView, AppError> {
         self.with_conn(|conn| {
             let tx = conn.transaction().map_err(storage)?;
             let ts = now();
-            tx.execute(
-                "INSERT INTO parties(id,market_id,kind,name,phone,address,active,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,1,1,?7,?7)",
-                params![party.id.to_string(), self.market_id().to_string(), party.kind.as_str(), party.name, party.phone, party.address, ts],
-            )
-            .map_err(storage)?;
-            let payload = serde_json::to_value(&party).map_err(storage)?;
-            Self::audit(&tx, "party", party.id, "created", &payload, None, self.device_id())?;
+            let code = Self::next_party_code(&tx, self.market_id(), party.kind)?;
+            let result = tx.execute(
+                "INSERT INTO parties(id,market_id,kind,code,name,normalized_name,phone,normalized_phone,address,active,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,1,1,?10,?10)",
+                params![
+                    party.id.to_string(),
+                    self.market_id().to_string(),
+                    party.kind.as_str(),
+                    code,
+                    party.name,
+                    normalize_party_name(&party.name),
+                    party.phone,
+                    normalize_phone(party.phone.as_deref()),
+                    party.address,
+                    ts
+                ],
+            );
+            if let Err(error) = result {
+                if error.to_string().contains("UNIQUE constraint failed") {
+                    return Err(AppError::Conflict(
+                        "this party is already enrolled with the same name and phone".to_string(),
+                    ));
+                }
+                return Err(storage(error));
+            }
+            let payload = serde_json::json!({
+                "id": party.id, "code": code, "kind": party.kind.as_str(),
+                "name": party.name, "phone": party.phone, "address": party.address,
+            });
+            Self::audit(&tx, "party", party.id, "enrolled", &payload, None, self.device_id())?;
+            if let Some((amount, business_date)) = opening_balance {
+                let opening_id = Uuid::new_v4();
+                tx.execute(
+                    "INSERT INTO opening_balances(id,market_id,party_kind,party_id,amount,business_date,reference,revision,device_id,created_at) VALUES(?1,?2,?3,?4,?5,?6,'enrollment',1,?7,?8)",
+                    params![
+                        opening_id.to_string(),
+                        self.market_id().to_string(),
+                        party.kind.as_str(),
+                        party.id.to_string(),
+                        amount.to_string(),
+                        business_date,
+                        self.device_id().to_string(),
+                        ts
+                    ],
+                )
+                .map_err(storage)?;
+                let entry = opening_balance_entry(party.kind, party.id, opening_id, amount)?;
+                Self::insert_ledger(&tx, self.market_id(), &entry, &business_date)?;
+                Self::audit(
+                    &tx,
+                    "opening_balance",
+                    opening_id,
+                    "created",
+                    &serde_json::json!({"party_id": party.id, "amount": amount.to_string()}),
+                    None,
+                    self.device_id(),
+                )?;
+            }
             tx.commit().map_err(storage)?;
             Self::party_view(conn, party.id)
+        })
+    }
+
+    fn check_party_duplicates(
+        &self,
+        kind: PartyKind,
+        name: &str,
+        phone: Option<&str>,
+        address: Option<&str>,
+        exclude_id: Option<Uuid>,
+    ) -> Result<DuplicateCheck, AppError> {
+        self.with_conn(|conn| {
+            let normalized_name = normalize_party_name(name);
+            let normalized_phone = normalize_phone(phone);
+            let _ = address;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id,kind,name,phone,address,normalized_name,normalized_phone FROM parties WHERE market_id=?1",
+                )
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![self.market_id().to_string()], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                    ))
+                })
+                .map_err(storage)?;
+            let mut candidates = Vec::new();
+            for row in rows {
+                candidates.push(row.map_err(storage)?);
+            }
+            drop(stmt);
+            let mut exact = Vec::new();
+            let mut warnings = Vec::new();
+            for (id, row_kind, row_name, _row_phone, _row_address, row_norm_name, row_norm_phone) in
+                candidates
+            {
+                let id = parse_uuid(&id)?;
+                if Some(id) == exclude_id {
+                    continue;
+                }
+                let same_kind = row_kind == kind.as_str();
+                let same_name = !normalized_name.is_empty() && row_norm_name == normalized_name;
+                let same_phone =
+                    !normalized_phone.is_empty() && row_norm_phone == normalized_phone;
+                let match_type = if same_kind && same_name && same_phone {
+                    Some("exact")
+                } else if same_kind && same_name {
+                    Some("same_name")
+                } else if same_kind && same_phone {
+                    Some("same_phone")
+                } else if !same_kind && same_phone {
+                    Some("other_kind_phone")
+                } else if same_kind && names_are_similar(name, &row_name) {
+                    Some("similar_name")
+                } else {
+                    None
+                };
+                if let Some(match_type) = match_type {
+                    let last_activity: Option<String> = conn
+                        .query_row(
+                            "SELECT MAX(business_date) FROM ledger_entries WHERE party_id=?1",
+                            params![id.to_string()],
+                            |row| row.get(0),
+                        )
+                        .map_err(storage)?;
+                    let candidate = DuplicateCandidate {
+                        party: Self::party_view(conn, id)?,
+                        match_type: match_type.to_string(),
+                        last_activity,
+                    };
+                    if match_type == "exact" {
+                        exact.push(candidate);
+                    } else {
+                        warnings.push(candidate);
+                    }
+                }
+            }
+            Ok(DuplicateCheck { exact, warnings })
+        })
+    }
+
+    fn merge_parties(
+        &self,
+        primary_id: Uuid,
+        duplicate_id: Uuid,
+        reason: &str,
+    ) -> Result<PartyView, AppError> {
+        self.with_conn(|conn| {
+            let primary = Self::party_view(conn, primary_id)?;
+            let duplicate = Self::party_view(conn, duplicate_id)?;
+            if primary.kind != duplicate.kind {
+                return Err(AppError::Validation(
+                    "only parties of the same kind can be merged".to_string(),
+                ));
+            }
+            let balance_before = primary.balance + duplicate.balance;
+            let tx = conn.transaction().map_err(storage)?;
+            let primary_s = primary_id.to_string();
+            let duplicate_s = duplicate_id.to_string();
+            let party_column = if primary.kind == PartyKind::Farmer {
+                "farmer_id"
+            } else {
+                "wholesaler_id"
+            };
+            tx.execute(
+                &format!("UPDATE transactions SET {party_column}=?1 WHERE {party_column}=?2"),
+                params![primary_s, duplicate_s],
+            )
+            .map_err(storage)?;
+            for table in ["payments", "opening_balances", "ledger_entries"] {
+                tx.execute(
+                    &format!("UPDATE {table} SET party_id=?1 WHERE party_id=?2"),
+                    params![primary_s, duplicate_s],
+                )
+                .map_err(storage)?;
+            }
+            if primary.kind == PartyKind::Wholesaler {
+                tx.execute(
+                    "DELETE FROM price_rules WHERE wholesaler_id=?1 AND EXISTS (SELECT 1 FROM price_rules other WHERE other.wholesaler_id=?2 AND other.item_id=price_rules.item_id AND other.unit_id=price_rules.unit_id)",
+                    params![duplicate_s, primary_s],
+                )
+                .map_err(storage)?;
+                tx.execute(
+                    "UPDATE price_rules SET wholesaler_id=?1 WHERE wholesaler_id=?2",
+                    params![primary_s, duplicate_s],
+                )
+                .map_err(storage)?;
+            }
+            tx.execute(
+                "UPDATE parties SET active=0,merged_into_id=?1,revision=revision+1,updated_at=?2 WHERE id=?3",
+                params![primary_s, now(), duplicate_s],
+            )
+            .map_err(storage)?;
+            tx.execute(
+                "UPDATE parties SET active=1,revision=revision+1,updated_at=?1 WHERE id=?2",
+                params![now(), primary_s],
+            )
+            .map_err(storage)?;
+            let payload = serde_json::json!({
+                "primary_id": primary_id, "primary_code": primary.code,
+                "duplicate_id": duplicate_id, "duplicate_code": duplicate.code,
+                "primary_balance_before": primary.balance.to_string(),
+                "duplicate_balance_before": duplicate.balance.to_string(),
+                "combined_balance": balance_before.to_string(),
+            });
+            Self::audit(
+                &tx,
+                "party",
+                primary_id,
+                "merged_duplicate",
+                &payload,
+                Some(reason),
+                self.device_id(),
+            )?;
+            Self::audit(
+                &tx,
+                "party",
+                duplicate_id,
+                "merged_into",
+                &payload,
+                Some(reason),
+                self.device_id(),
+            )?;
+            tx.commit().map_err(storage)?;
+            let merged = Self::party_view(conn, primary_id)?;
+            if merged.balance != balance_before {
+                return Err(AppError::Storage(format!(
+                    "merge balance mismatch: expected {balance_before}, got {}",
+                    merged.balance
+                )));
+            }
+            Ok(merged)
         })
     }
 
@@ -480,8 +871,8 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             let changed = tx
                 .execute(
-                    "UPDATE parties SET name=?1,phone=?2,address=?3,active=?4,revision=revision+1,updated_at=?5 WHERE id=?6",
-                    params![name, phone, address, i64::from(active), now(), id.to_string()],
+                    "UPDATE parties SET name=?1,normalized_name=?2,phone=?3,normalized_phone=?4,address=?5,active=?6,revision=revision+1,updated_at=?7 WHERE id=?8",
+                    params![name, normalize_party_name(name), phone, normalize_phone(phone.as_deref()), address, i64::from(active), now(), id.to_string()],
                 )
                 .map_err(storage)?;
             if changed == 0 {
@@ -505,7 +896,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let pattern = format!("%{}%", search.to_lowercase());
             let mut stmt = conn
-                .prepare("SELECT id FROM parties WHERE (?1 IS NULL OR kind=?1) AND lower(name) LIKE ?2 ORDER BY active DESC, name")
+                .prepare("SELECT id FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 OR lower(COALESCE(code,'')) LIKE ?2 OR COALESCE(phone,'') LIKE ?2) ORDER BY active DESC, name")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![kind.map(|k| k.as_str()), pattern], |row| row.get::<_, String>(0))

@@ -1,6 +1,7 @@
 use crate::schema::SCHEMA_VERSION;
 use crate::store::{now, storage, SqliteStore};
 use bazar_application::AppError;
+use bazar_domain::{normalize_party_name, normalize_phone};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -192,6 +193,7 @@ pub struct BackupPreview {
     pub farmer_payable: String,
     pub wholesaler_outstanding: String,
     pub sales_total: String,
+    pub duplicate_party_groups: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -246,6 +248,33 @@ fn sum_money(conn: &Connection, sql: &str) -> Result<String, AppError> {
     Ok(format!("{total:.2}"))
 }
 
+fn duplicate_party_groups(conn: &Connection) -> Result<i64, AppError> {
+    let mut stmt = conn
+        .prepare("SELECT kind,name,phone FROM parties")
+        .map_err(storage)?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        })
+        .map_err(storage)?;
+    let mut groups = std::collections::HashMap::new();
+    for row in rows {
+        let (kind, name, phone) = row.map_err(storage)?;
+        let normalized_phone = normalize_phone(phone.as_deref());
+        if normalized_phone.is_empty() {
+            continue;
+        }
+        *groups
+            .entry((kind, normalize_party_name(&name), normalized_phone))
+            .or_insert(0_i64) += 1;
+    }
+    Ok(groups.values().filter(|count| **count > 1).count() as i64)
+}
+
 fn preview_from_snapshot(
     path: &Path,
     snapshot: &Path,
@@ -275,6 +304,7 @@ fn preview_from_snapshot(
             &conn,
             "SELECT total FROM transactions WHERE status='posted'",
         )?,
+        duplicate_party_groups: duplicate_party_groups(&conn)?,
     })
 }
 

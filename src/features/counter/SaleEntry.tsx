@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { Enrollment } from "../master-data/Enrollment";
+import type { PartyKind } from "../../shared/api/client";
 
 interface LineDraft {
   itemId: string;
@@ -29,6 +31,7 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
   const [wholesalerId, setWholesalerId] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [quickEnroll, setQuickEnroll] = useState<PartyKind | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([
     { itemId: "", unitId: "", quantity: "", unitPrice: "" },
   ]);
@@ -145,10 +148,13 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         options={farmers.filter((party) => party.active).map((party) => ({
           value: party.id,
           label: party.name,
-          subtitle: formatMoney(party.balance),
+          subtitle: `${party.code} · ${formatMoney(party.balance)}`,
         }))}
         onChange={setFarmerId}
       />
+      <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("farmer")}>
+        + {t.enrollFarmer}
+      </button>
       <SearchableSelect
         label={t.wholesaler}
         value={wholesalerId}
@@ -157,10 +163,13 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
         options={wholesalers.filter((party) => party.active).map((party) => ({
           value: party.id,
           label: party.name,
-          subtitle: formatMoney(party.balance),
+          subtitle: `${party.code} · ${formatMoney(party.balance)}`,
         }))}
         onChange={setWholesalerId}
       />
+      <button type="button" className="ghost quick-enroll" onClick={() => setQuickEnroll("wholesaler")}>
+        + {t.enrollWholesaler}
+      </button>
       {lines.map((line, index) => (
         <fieldset key={index} className="line">
           <legend>
@@ -219,6 +228,41 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
       <button className="primary" disabled={saving} type="submit">
         {editing ? t.edit : t.saveSale}
       </button>
+      {quickEnroll && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setQuickEnroll(null)}>
+          <div
+            className="modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={quickEnroll === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-head">
+              <h2>{quickEnroll === "farmer" ? `🌾 ${t.enrollFarmer}` : `🏪 ${t.enrollWholesaler}`}</h2>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                onClick={() => setQuickEnroll(null)}
+              >
+                ×
+              </button>
+            </div>
+            <Enrollment
+              t={t}
+              kind={quickEnroll}
+              notify={notify}
+              autoFocus
+              onEnrolled={async (party) => {
+                if (party.kind === "farmer") setFarmerId(party.id);
+                else setWholesalerId(party.id);
+                setQuickEnroll(null);
+                await onSaved();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </form>
   );
 }

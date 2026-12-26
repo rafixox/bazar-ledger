@@ -5,6 +5,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PartyView {
     pub id: Uuid,
+    pub code: String,
     pub kind: PartyKind,
     pub name: String,
     pub phone: Option<String>,
@@ -20,6 +21,25 @@ pub struct CreateParty {
     pub name: String,
     pub phone: Option<String>,
     pub address: Option<String>,
+    #[serde(default)]
+    pub confirm_distinct: bool,
+    #[serde(default)]
+    pub opening_balance: Option<String>,
+    #[serde(default)]
+    pub business_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DuplicateCandidate {
+    pub party: PartyView,
+    pub match_type: String,
+    pub last_activity: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DuplicateCheck {
+    pub exact: Vec<DuplicateCandidate>,
+    pub warnings: Vec<DuplicateCandidate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

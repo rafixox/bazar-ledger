@@ -1,12 +1,30 @@
 use crate::{
-    AppError, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView, PartyView,
-    PaymentView, PriceRuleView, SaleView, UnitView,
+    AppError, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView,
+    PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
 
 pub trait Store: Send + Sync {
-    fn create_party(&self, party: Party) -> Result<PartyView, AppError>;
+    fn enroll_party(
+        &self,
+        party: Party,
+        opening_balance: Option<(Money, String)>,
+    ) -> Result<PartyView, AppError>;
+    fn check_party_duplicates(
+        &self,
+        kind: PartyKind,
+        name: &str,
+        phone: Option<&str>,
+        address: Option<&str>,
+        exclude_id: Option<Uuid>,
+    ) -> Result<DuplicateCheck, AppError>;
+    fn merge_parties(
+        &self,
+        primary_id: Uuid,
+        duplicate_id: Uuid,
+        reason: &str,
+    ) -> Result<PartyView, AppError>;
     fn update_party(
         &self,
         id: Uuid,

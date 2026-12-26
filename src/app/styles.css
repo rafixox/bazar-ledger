@@ -280,3 +280,27 @@ footer {
   .counter-layout.mode-ledger .counter-slot { display: flex; }
   .header-controls { margin-left: 0; }
 }
+.enroll-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.enroll-tabs .nav { flex: 1; padding: 9px; font-weight: 700; }
+.enroll-actions { display: flex; gap: 8px; align-items: center; }
+.enroll-actions .primary { flex: 1; }
+.duplicate-warning {
+  border: 1px solid var(--danger); border-radius: 10px; padding: 10px 12px;
+  margin: 8px 0; background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+.duplicate-warning .rows { margin: 6px 0; }
+.duplicate-card { gap: 8px; }
+.quick-enroll { padding: 3px 8px; margin: -2px 0 8px; font-size: 13px; }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.45); padding: 18px;
+}
+.modal-panel {
+  width: min(460px, 94vw); max-height: 92vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
