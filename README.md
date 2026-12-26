@@ -17,7 +17,7 @@ you can carry on editing and back up again.
 
 ## Screenshots
 
-Version 0.2.3. The names and numbers below are made up for the
+Version 0.2.4. The names and numbers below are made up for the
 screenshots. No real customer data is in this repository.
 
 ### Counter

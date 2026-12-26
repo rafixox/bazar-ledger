@@ -113,3 +113,11 @@ Xvfb with fictional data: counter-light (4px radius), farmer-profile,
 wholesaler-profile, farmer-profile-empty. Temporary screenshot seed and
 initial-state patch reverted and verified absent; original app data
 restored.
+
+
+## v0.2.4 (2026-12-26)
+
+Spacing system, redesigned backup import/restore preview, date format
+setting (12 Dec 26 default), picker ID beside name with due/advance
+labels and right-side Add, counter form fixes, button hierarchy and
+selected states, profile sub tabs with filter tables.

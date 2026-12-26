@@ -201,3 +201,17 @@ committed; dummy file not committed). 30 business days
 237 posted sales, 254 posted payments/receipts, turnover
 BDT 2,562,846. Verified by preview, import into a fresh store,
 diagnostics healthy, totals reconcile, and export round trip.
+
+
+## 2026-12-26 polish round v0.2.4
+
+Owner Mac feedback rounds combined into one release: spacing tokens and
+whole-UI gap audit, import/restore preview redesign with labeled counts
+and current vs after-import money comparison, date format setting
+(default 12 Dec 26), picker code beside name with due/advance labels and
+right-side Add button, counter form rhythm, button hierarchy and
+selected states, plain profile name links, profile sub tabs with filter
+tables and staggered overview. Cargo 51 passed, pnpm 80 passed,
+lint/typecheck/build/clippy/fmt green. Screenshots refreshed from the
+real app with fictional dummy data. Detail:
+project-management/phase-reports/2026-12-26-polish-round.md

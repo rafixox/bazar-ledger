@@ -224,6 +224,10 @@ For each substantial task, add or link a detail section:
   warning dialog, readable segmented pagination app-wide, default 25
   per page, hidden at zero rows. Commits `c90b9be`, `ddd20a1`,
   `230f7a6`, `cffb162`, `aca56b8`. Cargo 51, pnpm 56 passed.
+- [x] TASK-437 `DONE` - Polish round v0.2.4: spacing tokens, import
+  preview, date format setting, picker ID/due/Add, counter form rhythm,
+  button states, profile sub tabs and plain names. Evidence in
+  phase-reports/2026-12-26-polish-round.md.
 - [ ] TASK-422..436 `NOT_STARTED` - Smart feature backlog, 15 items in
   three tiers, awaiting owner go-ahead per item. Full detail in
   `project-management/BACKLOG.md`. Do not implement without go-ahead.
