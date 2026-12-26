@@ -18,7 +18,13 @@ import {
   todayIso,
   type Locale,
 } from "../shared/i18n/messages";
-import { applyTheme, storedTheme, type ThemePreference } from "../shared/theme/theme";
+import { CustomTheme } from "../shared/theme/CustomTheme";
+import {
+  applyTheme,
+  storedCustomColor,
+  storedTheme,
+  type ThemePreference,
+} from "../shared/theme/theme";
 import { SaleEntry } from "../features/counter/SaleEntry";
 import { LiveLedger } from "../features/ledger/LiveLedger";
 import { MasterData } from "../features/master-data/MasterData";
@@ -77,6 +83,7 @@ export function App() {
     () => (localStorage.getItem("bazar-ledger-locale") === "bn" ? "bn" : "en"),
   );
   const [theme, setTheme] = useState<ThemePreference>(storedTheme);
+  const [customColor, setCustomColor] = useState<string | null>(storedCustomColor);
   const [date, setDate] = useState(todayIso());
   const [farmers, setFarmers] = useState<Party[]>([]);
   const [wholesalers, setWholesalers] = useState<Party[]>([]);
@@ -201,14 +208,14 @@ export function App() {
   }, [date, locale, notify]);
 
   useEffect(() => {
-    applyTheme(theme);
+    applyTheme(theme, customColor);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const listener = () => {
-      if (theme === "system") applyTheme("system");
+      if (theme === "system") applyTheme("system", customColor);
     };
     media.addEventListener("change", listener);
     return () => media.removeEventListener("change", listener);
-  }, [theme]);
+  }, [theme, customColor]);
 
   useEffect(() => {
     localStorage.setItem("bazar-ledger-locale", locale);
@@ -392,6 +399,7 @@ export function App() {
               ]}
               onChange={(value) => setTheme(value as ThemePreference)}
             />
+            <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} />
             <button
               type="button"
               className="ghost density-toggle"
@@ -621,8 +629,8 @@ export function App() {
         <span>{t.turnover}: <strong>{formatMoney(dashboard?.turnover)}</strong></span>
         <span>{t.received}: <strong>{formatMoney(dashboard?.received)}</strong></span>
         <span>{t.paid}: <strong>{formatMoney(dashboard?.paid)}</strong></span>
-        <span>{t.farmerPayable}: <strong>{formatMoney(dashboard?.farmer_payable)}</strong></span>
-        <span>{t.wholesalerOutstanding}: <strong>{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
+        <span>{t.farmerPayable}: <strong className="farmer-amount">{formatMoney(dashboard?.farmer_payable)}</strong></span>
+        <span>{t.wholesalerOutstanding}: <strong className="wholesaler-amount">{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
       </footer>
       </div>
     </div>
