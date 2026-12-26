@@ -1,0 +1,142 @@
+# Bazar Ledger - Accounting Rules
+
+## 1. Purpose
+
+This document defines the accounting behavior that every UI, local service, API, report, and test must follow. If a business rule is unclear, do not guess. Record an owner decision.
+
+## 2. Parties and balances
+
+### Farmer
+A farmer sells goods. The farmer's payable balance represents the amount owed to the farmer.
+
+### Wholesaler
+A wholesaler buys goods. The wholesaler's receivable balance represents the amount the operator/market expects to receive from the wholesaler.
+
+### Operator
+The operator records transactions and payments. Whether the operator physically holds all funds or only records direct settlements must be confirmed by the owner.
+
+## 3. Sale posting
+
+For each posted sale:
+- Increase farmer payable by the sale amount.
+- Increase wholesaler receivable by the sale amount.
+- Record one sale transaction.
+- Do not count it twice in market turnover.
+
+For a line:
+`line_total = quantity × unit_price`
+
+For a transaction:
+`transaction_total = sum(line_total)`
+
+Use decimal-safe arithmetic and a documented currency rounding policy.
+
+## 4. Payment directions
+
+Two explicit payment directions exist:
+
+### Payment to farmer
+- Reduces farmer payable.
+- Is recorded as a separate payment event.
+- Does not reduce wholesaler receivable automatically.
+
+### Receipt from wholesaler
+- Reduces wholesaler receivable.
+- Is recorded as a separate receipt event.
+- Does not increase farmer payment automatically.
+
+If the operator transfers money from a wholesaler receipt to a farmer, record both events. If the business requires a formal settlement/commission workflow, define it separately.
+
+## 5. Partial payment example
+
+Sale:
+- 10 bags of potatoes.
+- Rate: ৳400/bag.
+- Total: ৳4,000.
+
+Posting:
+- Farmer payable increases by ৳4,000.
+- Wholesaler receivable increases by ৳4,000.
+
+Wholesaler pays ৳2,500:
+- Wholesaler outstanding becomes ৳1,500.
+
+Operator pays farmer ৳3,000:
+- Farmer payable becomes ৳1,000.
+
+The two payment events are independent.
+
+## 6. Opening balances
+
+Opening balances must be explicit ledger movements with:
+- Party.
+- Balance direction.
+- Amount.
+- Effective date.
+- Source/reference.
+- Created timestamp.
+- Operator.
+- Audit history.
+
+Never silently initialize a balance without a ledger entry.
+
+## 7. Editing a posted sale
+
+An edit must be atomic:
+
+1. Preserve the prior transaction version.
+2. Reverse the prior financial effects.
+3. Apply the corrected transaction effects.
+4. Record audit details.
+5. Queue sync event(s).
+6. Commit all changes together.
+
+If any operation fails, roll back the entire edit.
+
+## 8. Voiding
+
+- A posted transaction is voided, not hard-deleted.
+- A reversal negates the original financial effect exactly once.
+- The original remains visible in history.
+- The reason, actor, and timestamp are recorded.
+- Reports exclude voided amounts from normal totals while retaining them in audit views.
+
+The same principles apply to payments.
+
+## 9. Units and quantities
+
+- Quantities are meaningful only with their unit.
+- Do not combine kg, bag, palla, crate, piece, or maund into one total unless a confirmed conversion exists.
+- Conversion factors are item/market-configurable where needed.
+- Historical transaction unit labels and conversion context must be preserved.
+
+## 10. Price rules
+
+Price selection:
+1. Wholesaler-specific item/unit price, if configured.
+2. General item/unit default price.
+3. Manual entry if no default exists.
+
+A transaction stores the actual agreed price. Later changes to default prices do not alter historical transactions.
+
+## 11. Reports
+
+Always distinguish:
+- Transaction turnover.
+- Money received from wholesalers.
+- Money paid to farmers.
+- Wholesaler outstanding.
+- Farmer payable.
+- Operator cash balance, only if the cash custody model is confirmed and implemented.
+
+Do not label turnover as cash collected.
+
+## 12. Reconciliation invariants
+
+Tests and diagnostics must verify:
+- Every posted sale has corresponding farmer and wholesaler ledger effects.
+- Every payment has exactly one appropriate party-balance effect.
+- Every reversal negates its source effect exactly once.
+- Party balance equals opening balance plus signed ledger movements.
+- Report totals reconcile with source records.
+- Replaying a sync event does not change totals after the first successful application.

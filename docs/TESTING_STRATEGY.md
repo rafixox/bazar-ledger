@@ -1,0 +1,112 @@
+# Bazar Ledger - Testing Strategy
+
+## 1. Testing principles
+
+- Financial correctness is release-critical.
+- Test domain rules independently of UI.
+- Test offline behavior as a first-class requirement.
+- Test recovery, retries, and interrupted operations.
+- Never mark unexecuted tests as passed.
+- Keep reproducible commands and results in task records.
+
+## 2. Unit tests
+
+### Pricing and transactions
+- General item/unit default.
+- Wholesaler-specific override.
+- Manual transaction price override.
+- Multiple units for one item.
+- Quantity x unit price.
+- Multiple transaction lines.
+- Decimal rounding.
+- Invalid/zero/negative inputs according to approved rules.
+
+### Accounting
+- Sale increases farmer payable.
+- Sale increases wholesaler receivable.
+- Wholesaler receipt reduces receivable.
+- Farmer payment reduces payable.
+- Partial settlement.
+- Full settlement.
+- Opening balances.
+- Transaction edit reverses old and applies new effect.
+- Void reverses exactly once.
+- Payment reversal.
+- Reconciliation.
+
+## 3. Database integration tests
+
+- Local persistence after restart.
+- Foreign-key behavior.
+- Atomic sale + ledger posting.
+- Atomic payment + ledger posting.
+- Rollback on failure.
+- Migration from prior schema.
+- Backup and restore.
+- Corruption/invalid database handling.
+
+## 4. Synchronization tests
+
+- Outbox event creation in same transaction as local write.
+- Server accepts event.
+- Duplicate event is idempotent.
+- Retry after timeout.
+- Reconnect after offline period.
+- Partial batch result.
+- Stale revision conflict.
+- Conflict resolution audit.
+- Client checkpoint is not advanced before local apply succeeds.
+
+## 5. Offline end-to-end tests
+
+1. Disable internet.
+2. Launch application.
+3. Create farmer and wholesaler.
+4. Create item, units, and price.
+5. Record sale.
+6. Edit sale.
+7. Record partial payment.
+8. View ledgers and daily report.
+9. Close and reopen application.
+10. Confirm all data remains.
+11. Re-enable internet.
+12. Sync.
+13. Retry the same event where possible.
+14. Confirm no duplicate records or financial effects.
+
+## 6. Desktop platform tests
+
+On each supported OS, test:
+- Fresh installation.
+- Launch.
+- Data directory.
+- Keyboard navigation.
+- Font rendering.
+- Backup/restore.
+- Upgrade.
+- Uninstall/reinstall behavior.
+- Application permissions.
+- Installer integrity.
+
+## 7. Performance tests
+
+Measure:
+- Startup time.
+- Local save latency.
+- Ledger refresh latency.
+- Search with large local datasets.
+- Report generation.
+- UI responsiveness during sync.
+
+Use the targets in `PRD.md` as goals and record actual results on documented test hardware.
+
+## 8. Release gate
+
+Do not release with:
+- Any known critical financial calculation defect.
+- Data loss or unrecoverable migration issue.
+- Duplicate sync financial effects.
+- Silent financial overwrite.
+- Core workflow requiring internet.
+- Failed backup/restore validation.
+- Unverified platform installer.

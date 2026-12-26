@@ -1,0 +1,128 @@
+# Bazar Ledger - Core Agent Rules
+
+**Purpose:** Permanent instructions for every AI coding agent working on this repository.
+
+## 1. Source of truth and startup
+
+Before changing code, read these files in order:
+
+1. `PRD.md`
+2. `AGENTS.md`
+3. `project-management/CURRENT_STATE.md`
+4. `project-management/PROGRESS.md`
+5. `project-management/TASKS.md`
+6. `project-management/NEXT_STEPS.md`
+7. `project-management/BLOCKERS.md`
+8. Relevant documents under `docs/`
+
+Then inspect the repository, current branch, latest commit, and Git working tree. Verify previous progress against actual code and tests. Chat history is not the source of truth.
+
+## 2. Product rules
+
+- The PRD defines product scope and acceptance criteria.
+- The product is an offline-first native desktop application for macOS, Windows, and Linux.
+- Daily transaction entry, party management, payments, ledgers, reports, backup, and restore must work offline.
+- The user must not need a browser, online registration, or technical setup to use the desktop app.
+- Keep the main workflow minimal-click and suitable for a market counter.
+- Mobile is optional and must not delay the desktop MVP.
+- Do not add features outside the approved scope without recording a decision.
+
+## 3. Engineering rules
+
+- Keep business rules in a shared, testable domain/service layer.
+- Do not duplicate accounting calculations in UI and server implementations.
+- Use decimal-safe arithmetic for all monetary values. Never use binary floating point for money.
+- Use stable UUIDs for entities shared between devices/server.
+- Use database constraints and transactions to protect financial consistency.
+- Do not use a mutable cached balance as the only source of truth.
+- Preserve historical item/unit/price snapshots on transaction lines.
+- Do not hard-delete posted financial records. Use audited void/reversal operations.
+- A financial edit must preserve the old version and record the actor, timestamp, reason where required, and resulting changes.
+- A local business write and its sync outbox event must commit atomically.
+- Sync operations must be idempotent.
+- Never silently overwrite a concurrent update.
+- A network failure must never prevent local work.
+- Do not introduce a dependency without explaining why it is needed.
+- Follow existing repository conventions unless there is a documented reason to change them.
+- Keep changes focused. Avoid unrelated refactoring.
+
+## 4. Data and security rules
+
+- Never delete or reset user, production, or business data without explicit authorization.
+- Never overwrite uncommitted user changes.
+- Never commit secrets, credentials, tokens, private keys, or real customer data.
+- Do not place secrets in desktop client code.
+- Use TLS for remote communication.
+- Validate inputs in the Rust/domain/API layer, not only in the UI.
+- Keep diagnostics free of sensitive business and personal data by default.
+- Back up before risky migrations or destructive maintenance.
+- Document any data migration and recovery strategy.
+
+## 5. Implementation workflow
+
+For each task:
+
+1. Read the task and its dependencies.
+2. Inspect relevant code before editing.
+3. State the intended implementation briefly.
+4. Implement one logical task at a time.
+5. Add/update tests.
+6. Run relevant tests, formatting, linting, and builds.
+7. Inspect the final diff.
+8. Record exact commands and actual results.
+9. Update all applicable project-management files.
+10. Commit only when appropriate and safe.
+
+Do not mark work `DONE` unless acceptance criteria are met and evidence is recorded.
+
+## 6. Task status vocabulary
+
+Use only:
+
+- `NOT_STARTED`
+- `IN_PROGRESS`
+- `BLOCKED`
+- `IN_REVIEW`
+- `DONE`
+- `DEFERRED`
+
+A checkbox is not proof of completion. Link each completed task to implementation evidence, tests, or a commit where possible.
+
+## 7. Session and handoff rules
+
+Before stopping for any reason, including token limits:
+
+- Update `PROGRESS.md`.
+- Update `CURRENT_STATE.md`.
+- Update `TASKS.md`.
+- Update `NEXT_STEPS.md`.
+- Update `BLOCKERS.md` if blockers exist.
+- Update relevant phase report and decision/change logs.
+- Record uncommitted changes and exact unfinished work.
+- Leave the repository in a safe state.
+
+If work is incomplete, do not disguise it as complete. The next agent must be able to continue without asking the previous agent what happened.
+
+## 8. When to ask the owner
+
+Ask for owner input only when:
+- A product/accounting decision is genuinely ambiguous.
+- Two requirements conflict.
+- A destructive or irreversible operation is requested.
+- Required credentials, permissions, or external access are missing.
+- A decision materially changes architecture, cost, privacy, or user workflow.
+
+Do not ask for approval for routine, reversible implementation choices that follow the PRD and established conventions. Record assumptions and decisions.
+
+## 9. Final response after a work session
+
+Report:
+- Task IDs completed.
+- Files/modules changed.
+- Tests and commands actually run.
+- Pass/fail results.
+- Known issues and blockers.
+- Current branch/commit and working-tree state.
+- Exact next task ID.
+
+Never claim a build, test, deployment, sync, or migration succeeded unless it was actually verified.
