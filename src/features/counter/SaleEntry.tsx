@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Item, type Party, type Sale, type Unit } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -21,9 +21,10 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
   editing: Sale | null;
   onCancelEdit: () => void;
+  headerAction?: ReactNode;
 }
 
-export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify, editing, onCancelEdit }: Props) {
+export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved, notify, editing, onCancelEdit, headerAction }: Props) {
   const [farmerId, setFarmerId] = useState("");
   const [wholesalerId, setWholesalerId] = useState("");
   const [note, setNote] = useState("");
@@ -123,7 +124,13 @@ export function SaleEntry({ t, date, farmers, wholesalers, items, units, onSaved
 
   return (
     <form className="panel entry" onSubmit={submit}>
-      <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
+      <div className="panel-head">
+        <h2>{editing ? `${t.edit}: ${editing.id.slice(0, 8)}` : t.counter}</h2>
+        {headerAction}
+      </div>
+      {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) && !editing && (
+        <p className="hint setup-hint">{t.setupHint}</p>
+      )}
       {editing && (
         <button type="button" className="ghost" onClick={onCancelEdit}>
           {t.cancelEdit}

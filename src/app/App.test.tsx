@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
@@ -39,5 +40,67 @@ describe("first run", () => {
     expect(document.documentElement.lang).toBe("bn");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(screen.getByRole("heading", { name: "বাজার লেজার" })).toBeTruthy();
+  });
+});
+
+describe("resizable counter and ledger panels", () => {
+  it("resizes by keyboard, presets, and double-click reset, and persists", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const divider = screen.getByRole("separator", { name: /Resize counter/ });
+    expect(divider.getAttribute("aria-valuenow")).toBe("42");
+    divider.focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(divider.getAttribute("aria-valuenow")).toBe("46");
+    await user.keyboard("{Home}");
+    expect(divider.getAttribute("aria-valuenow")).toBe("25");
+    await user.keyboard("{End}");
+    expect(divider.getAttribute("aria-valuenow")).toBe("70");
+    await user.keyboard("2");
+    expect(divider.getAttribute("aria-valuenow")).toBe("42");
+    await user.keyboard("{ArrowLeft}");
+    expect(divider.getAttribute("aria-valuenow")).toBe("40");
+    fireEvent.doubleClick(divider);
+    expect(divider.getAttribute("aria-valuenow")).toBe("42");
+    expect(JSON.parse(localStorage.getItem("bazar-ledger-counter-layout") ?? "{}")).toEqual({
+      ratio: 42,
+      mode: "split",
+    });
+  });
+
+  it("maximizes each panel, restores via rail and Escape, and preserves the sale form", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const quantity = screen.getByLabelText(/Quantity/);
+    await user.type(quantity, "12");
+    const note = screen.getByLabelText(/Note/);
+    await user.type(note, "keep me");
+
+    const maximizeButtons = screen.getAllByRole("button", { name: "Maximize panel" });
+    expect(maximizeButtons).toHaveLength(2);
+    await user.click(maximizeButtons[1] as HTMLElement);
+    expect(screen.getByRole("button", { name: /Counter — Restore/ })).toBeTruthy();
+    expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12");
+    await user.click(screen.getByRole("button", { name: /Counter — Restore/ }));
+    expect(screen.getByRole("separator", { name: /Resize counter/ })).toBeTruthy();
+    expect((screen.getByLabelText(/Note/) as HTMLInputElement).value).toBe("keep me");
+
+    await user.click(screen.getAllByRole("button", { name: "Maximize panel" })[0] as HTMLElement);
+    expect(screen.getByRole("button", { name: /Live ledger — Restore/ })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("separator", { name: /Resize counter/ })).toBeTruthy();
+    expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12");
+  });
+
+  it("restores persisted layout and density on launch", () => {
+    localStorage.setItem(
+      "bazar-ledger-counter-layout",
+      JSON.stringify({ ratio: 60, mode: "ledger" }),
+    );
+    localStorage.setItem("bazar-ledger-density", "compact");
+    const { container } = render(<App />);
+    expect(screen.getByRole("button", { name: /Counter — Restore/ })).toBeTruthy();
+    expect(container.querySelector(".density-compact")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Density: Compact/ })).toBeTruthy();
   });
 });

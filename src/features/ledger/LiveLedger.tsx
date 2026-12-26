@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type Sale } from "../../shared/api/client";
 import { formatMoney, type MessageKey } from "../../shared/i18n/messages";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -9,9 +9,10 @@ interface Props {
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
   onEdit: (sale: Sale) => void;
+  headerAction?: ReactNode;
 }
 
-export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
+export function LiveLedger({ t, sales, onChanged, notify, onEdit, headerAction }: Props) {
   const [search, setSearch] = useState("");
   const filtered = sales.filter((sale) => {
     const haystack = `${sale.farmer_name} ${sale.wholesaler_name} ${sale.lines.map((line) => line.item_name).join(" ")}`.toLowerCase();
@@ -35,6 +36,7 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
       <div className="panel-head">
         <h2>{t.liveLedger}</h2>
         <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
+        {headerAction}
       </div>
       <div className="table-wrap">
         <table>
@@ -57,8 +59,8 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
                 <td>
                   {sale.status === "posted" && (
                     <>
-                      <button className="ghost" onClick={() => onEdit(sale)}>{t.edit}</button>
-                      <button className="ghost danger" onClick={() => void voidSale(sale)}>{t.void}</button>
+                      <button className="ghost compact-action" onClick={() => onEdit(sale)}>{t.edit}</button>
+                      <button className="ghost danger compact-action" onClick={() => void voidSale(sale)}>{t.void}</button>
                     </>
                   )}
                 </td>
@@ -66,7 +68,7 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit }: Props) {
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <p className="empty">—</p>}
+        {filtered.length === 0 && <p className="empty">{t.noSalesYet}</p>}
       </div>
     </section>
   );

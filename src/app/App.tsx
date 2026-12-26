@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   isDesktop,
@@ -22,6 +22,30 @@ import { DatePicker } from "../shared/ui/DatePicker";
 import { SearchableSelect } from "../shared/ui/SearchableSelect";
 
 type View = "counter" | "master" | "payments" | "reports";
+type PanelMode = "split" | "counter" | "ledger";
+type Density = "comfortable" | "compact";
+
+const DEFAULT_RATIO = 42;
+const MIN_RATIO = 25;
+const MAX_RATIO = 70;
+
+function storedLayout(): { ratio: number; mode: PanelMode } {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("bazar-ledger-counter-layout") ?? "{}") as {
+      ratio?: unknown;
+      mode?: unknown;
+    };
+    const ratio =
+      typeof parsed.ratio === "number" && Number.isFinite(parsed.ratio)
+        ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, Math.round(parsed.ratio)))
+        : DEFAULT_RATIO;
+    const mode =
+      parsed.mode === "counter" || parsed.mode === "ledger" ? parsed.mode : "split";
+    return { ratio, mode };
+  } catch {
+    return { ratio: DEFAULT_RATIO, mode: "split" };
+  }
+}
 
 export function App() {
   const [view, setView] = useState<View>("counter");
@@ -41,7 +65,45 @@ export function App() {
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
+  const [layout, setLayout] = useState(storedLayout);
+  const [density, setDensity] = useState<Density>(() =>
+    localStorage.getItem("bazar-ledger-density") === "compact" ? "compact" : "comfortable",
+  );
+  const counterLayoutRef = useRef<HTMLDivElement>(null);
   const t = useMemo(() => messages(locale), [locale]);
+
+  useEffect(() => {
+    localStorage.setItem("bazar-ledger-counter-layout", JSON.stringify(layout));
+  }, [layout]);
+
+  useEffect(() => {
+    localStorage.setItem("bazar-ledger-density", density);
+  }, [density]);
+
+  const setRatio = useCallback((ratio: number) => {
+    setLayout((current) => ({
+      ...current,
+      mode: "split",
+      ratio: Math.min(MAX_RATIO, Math.max(MIN_RATIO, Math.round(ratio))),
+    }));
+  }, []);
+
+  const panelButton = (panel: "counter" | "ledger") => {
+    const maximized = layout.mode === panel;
+    return (
+      <button
+        type="button"
+        className="ghost icon-action"
+        aria-label={maximized ? t.restorePanel : t.maximize}
+        title={maximized ? t.restorePanel : t.maximize}
+        onClick={() =>
+          setLayout((current) => ({ ...current, mode: maximized ? "split" : panel }))
+        }
+      >
+        {maximized ? "⤡" : "⛶"}
+      </button>
+    );
+  };
 
   const notify = useCallback((text: string, error = false) => {
     setNotice({ text, error });
@@ -97,6 +159,14 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        layout.mode !== "split" &&
+        !document.querySelector(".picker-popover")
+      ) {
+        setLayout((current) => ({ ...current, mode: "split" }));
+        return;
+      }
       if (!event.altKey) return;
       const views: View[] = ["counter", "master", "payments", "reports"];
       const index = Number(event.key) - 1;
@@ -107,7 +177,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [layout.mode]);
 
   const nav: Array<[View, string]> = [
     ["counter", t.counter],
@@ -117,15 +187,24 @@ export function App() {
   ];
 
   return (
-    <div className="shell">
+    <div className={`shell density-${density}`}>
       <header>
-        <div>
+        <div className="brand">
           <h1>{t.appName}</h1>
-          <small>
-            {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}
-            {" · "}v{diagnostics?.app_version ?? "0.1.0"}
-          </small>
+          <span
+            className={`status-dot ${diagnostics?.database_healthy ? "ok" : "bad"}`}
+            title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.1.0"}`}
+            aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
+          />
+          <small>v{diagnostics?.app_version ?? "0.1.0"}</small>
         </div>
+        <nav aria-label="Primary">
+          {nav.map(([key, label]) => (
+            <button key={key} className={view === key ? "nav active" : "nav"} onClick={() => setView(key)}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <div className="header-controls">
           <DatePicker label={t.date} value={date} onChange={setDate} locale={locale} todayLabel={t.today} />
           <SearchableSelect
@@ -149,16 +228,17 @@ export function App() {
             ]}
             onChange={(value) => setTheme(value as ThemePreference)}
           />
+          <button
+            type="button"
+            className="ghost density-toggle"
+            aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
+            title={t.density}
+            onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+          >
+            {density === "compact" ? t.compact : t.comfortable}
+          </button>
         </div>
       </header>
-
-      <nav aria-label="Primary">
-        {nav.map(([key, label]) => (
-          <button key={key} className={view === key ? "nav active" : "nav"} onClick={() => setView(key)}>
-            {label}
-          </button>
-        ))}
-      </nav>
 
       {!isDesktop() && <div className="notice error" role="alert">{t.desktopRequired}</div>}
       {notice && (
@@ -170,20 +250,89 @@ export function App() {
 
       <main>
         {view === "counter" && (
-          <div className="counter-layout">
-            <SaleEntry
-              t={t}
-              date={date}
-              farmers={farmers}
-              wholesalers={wholesalers}
-              items={items}
-              units={units}
-              onSaved={refresh}
-              notify={notify}
-              editing={editingSale}
-              onCancelEdit={() => setEditingSale(null)}
-            />
-            <LiveLedger t={t} sales={sales} onChanged={refresh} notify={notify} onEdit={setEditingSale} />
+          <div className={`counter-layout mode-${layout.mode}`} ref={counterLayoutRef}>
+            <div
+              className="panel-slot counter-slot"
+              style={layout.mode === "split" ? { flexBasis: `calc(${layout.ratio}% - 5px)` } : undefined}
+            >
+              <SaleEntry
+                t={t}
+                date={date}
+                farmers={farmers}
+                wholesalers={wholesalers}
+                items={items}
+                units={units}
+                onSaved={refresh}
+                notify={notify}
+                editing={editingSale}
+                onCancelEdit={() => setEditingSale(null)}
+                headerAction={panelButton("counter")}
+              />
+            </div>
+            {layout.mode === "split" ? (
+              <div
+                className="split-divider"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t.resizePanels}
+                aria-valuemin={MIN_RATIO}
+                aria-valuemax={MAX_RATIO}
+                aria-valuenow={layout.ratio}
+                aria-valuetext={`${layout.ratio}% ${t.counter}`}
+                tabIndex={0}
+                title={t.resizePanels}
+                onDoubleClick={() => setRatio(DEFAULT_RATIO)}
+                onKeyDown={(event) => {
+                  const step = event.shiftKey ? 10 : 2;
+                  if (event.key === "ArrowLeft") { event.preventDefault(); setRatio(layout.ratio - step); }
+                  else if (event.key === "ArrowRight") { event.preventDefault(); setRatio(layout.ratio + step); }
+                  else if (event.key === "Home") { event.preventDefault(); setRatio(MIN_RATIO); }
+                  else if (event.key === "End") { event.preventDefault(); setRatio(MAX_RATIO); }
+                  else if (event.key === "1") setRatio(33);
+                  else if (event.key === "2") setRatio(DEFAULT_RATIO);
+                  else if (event.key === "3") setRatio(58);
+                }}
+                onPointerDown={(event) => {
+                  const container = counterLayoutRef.current;
+                  if (!container) return;
+                  event.preventDefault();
+                  const target = event.currentTarget;
+                  target.setPointerCapture(event.pointerId);
+                  const move = (moveEvent: PointerEvent) => {
+                    const rect = container.getBoundingClientRect();
+                    if (rect.width > 0) setRatio(((moveEvent.clientX - rect.left) / rect.width) * 100);
+                  };
+                  const up = () => {
+                    target.removeEventListener("pointermove", move);
+                    target.removeEventListener("pointerup", up);
+                  };
+                  target.addEventListener("pointermove", move);
+                  target.addEventListener("pointerup", up);
+                }}
+              >
+                <span className="split-grip" aria-hidden="true" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="restore-rail"
+                aria-label={`${layout.mode === "counter" ? t.liveLedger : t.counter} — ${t.restorePanel}`}
+                title={t.restorePanel}
+                onClick={() => setLayout((current) => ({ ...current, mode: "split" }))}
+              >
+                <span>{layout.mode === "counter" ? t.liveLedger : t.counter}</span>
+              </button>
+            )}
+            <div className="panel-slot ledger-slot">
+              <LiveLedger
+                t={t}
+                sales={sales}
+                onChanged={refresh}
+                notify={notify}
+                onEdit={setEditingSale}
+                headerAction={panelButton("ledger")}
+              />
+            </div>
           </div>
         )}
         {view === "master" && (

@@ -202,3 +202,81 @@ footer strong { color: var(--text); }
 .search-input input { border: none; outline: none; padding: 7px 0; min-height: 36px; background: transparent; }
 .search-input input:focus { outline: none; }
 .panel-head .search-input { max-width: 300px; flex: 1; }
+
+/* Minimal space-efficient shell + resizable counter/ledger split */
+.shell { height: 100vh; }
+header { padding: 6px 14px; gap: 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 8px; }
+header h1 { font-size: 18px; white-space: nowrap; }
+.status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex: none; }
+.status-dot.ok { background: var(--accent); }
+nav { display: flex; gap: 4px; padding: 0; flex-wrap: wrap; }
+.nav { padding: 6px 11px; border-color: transparent; }
+.header-controls { gap: 8px; align-items: end; margin-left: auto; }
+.header-controls .field { min-width: 128px; }
+.header-controls .field-label { font-size: 12px; color: var(--muted); }
+.density-toggle { min-height: 38px; padding: 6px 10px; }
+main { padding: 10px 14px; overflow: auto; }
+.panel { padding: 12px; border-radius: 12px; }
+.panel h2 { margin: 0 0 8px; font-size: 16px; }
+.panel-head { margin-bottom: 4px; }
+.panel-head h2 { margin: 0; }
+label, .field { margin-bottom: 7px; gap: 4px; }
+input, .picker-button, .search-input { min-height: 35px; }
+.primary { min-height: 40px; margin: 4px 0 8px; }
+fieldset.line { padding: 9px; margin-bottom: 8px; }
+.total-row { padding: 8px 0; font-size: 18px; }
+.setup-hint { margin: 0 0 8px; font-size: 13px; }
+th, td { padding: 6px 7px; }
+.compact-action { padding: 3px 8px; }
+.panel-head .search-input { max-width: 230px; }
+.rows li { padding: 6px 0; }
+.empty { padding: 14px; }
+.notice { margin: 8px 14px 0; padding: 8px 12px; }
+footer {
+  flex-wrap: nowrap; overflow-x: auto; white-space: nowrap;
+  gap: 18px; padding: 6px 14px; font-size: 13px;
+}
+.counter-layout { display: flex; align-items: stretch; min-height: 0; }
+.panel-slot { min-width: 0; display: flex; }
+.counter-slot { flex: 0 0 calc(42% - 5px); }
+.ledger-slot { flex: 1 1 0; }
+.panel-slot > .panel { flex: 1; min-width: 0; overflow: auto; max-height: calc(100vh - 132px); }
+.split-divider {
+  flex: 0 0 10px; cursor: col-resize; display: grid; place-items: center;
+  border-radius: 6px; touch-action: none; user-select: none;
+}
+.split-grip {
+  width: 4px; height: 56px; border-radius: 4px; background: var(--border);
+  transition: background 120ms ease, height 120ms ease;
+}
+.split-divider:hover .split-grip, .split-divider:active .split-grip,
+.split-divider:focus-visible .split-grip { background: var(--accent); height: 84px; }
+.icon-action { padding: 4px 9px; font-size: 16px; line-height: 1.2; flex: none; }
+.restore-rail {
+  flex: 0 0 34px; margin: 0 3px; border-radius: 10px; background: var(--surface-muted);
+  display: grid; place-items: center; padding: 8px 0;
+}
+.restore-rail span { writing-mode: vertical-rl; font-weight: 700; font-size: 13px; }
+.restore-rail:hover { border-color: var(--accent); color: var(--accent); }
+.counter-layout.mode-counter .ledger-slot,
+.counter-layout.mode-ledger .counter-slot { display: none; }
+.counter-layout.mode-counter .counter-slot,
+.counter-layout.mode-ledger .ledger-slot { flex: 1 1 0; }
+.table-wrap { max-height: calc(100vh - 230px); }
+.density-compact { font-size: 14px; }
+.density-compact .panel { padding: 9px; }
+.density-compact label, .density-compact .field { margin-bottom: 5px; }
+.density-compact input, .density-compact .picker-button,
+.density-compact .search-input { min-height: 32px; }
+.density-compact th, .density-compact td { padding: 4px 6px; }
+.density-compact .rows li { padding: 4px 0; }
+@media (max-width: 1100px) {
+  .counter-layout { flex-direction: column; gap: 10px; }
+  .counter-slot, .ledger-slot { flex: none; }
+  .panel-slot > .panel { max-height: none; }
+  .split-divider, .restore-rail { display: none; }
+  .counter-layout.mode-counter .ledger-slot,
+  .counter-layout.mode-ledger .counter-slot { display: flex; }
+  .header-controls { margin-left: 0; }
+}

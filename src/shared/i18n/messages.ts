@@ -89,6 +89,14 @@ const en = {
   today: "Today",
   showInactive: "Show inactive",
   importUnderstand: "I understand current data will be replaced",
+  maximize: "Maximize panel",
+  restorePanel: "Restore split view",
+  resizePanels: "Resize counter and ledger panels",
+  density: "Density",
+  compact: "Compact",
+  comfortable: "Comfortable",
+  noSalesYet: "No sales yet — save the first sale from the counter.",
+  setupHint: "Add farmers, wholesalers, and items in Master data to start selling.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -182,6 +190,14 @@ const bn: Record<MessageKey, string> = {
   today: "আজ",
   showInactive: "নিষ্ক্রিয় দেখান",
   importUnderstand: "আমি বুঝি বর্তমান ডেটা বদলে যাবে",
+  maximize: "প্যানেল বড় করুন",
+  restorePanel: "ভাগ করা দৃশ্যে ফিরুন",
+  resizePanels: "কাউন্টার ও লেজার প্যানেলের আকার বদলান",
+  density: "ঘনত্ব",
+  compact: "কমপ্যাক্ট",
+  comfortable: "আরামদায়ক",
+  noSalesYet: "এখনো বিক্রয় নেই — কাউন্টার থেকে প্রথম বিক্রয় সংরক্ষণ করুন।",
+  setupHint: "বিক্রয় শুরু করতে মাস্টার ডেটায় কৃষক, পাইকার ও পণ্য যোগ করুন।",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {
