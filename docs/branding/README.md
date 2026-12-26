@@ -2,7 +2,7 @@
 
 The Bazar Ledger mark is a balance scale (the দাঁড়িপাল্লা on every market
 counter) standing on an open ledger book. Produce sits in one pan, a
-weight in the other. Bottle green, cream, marigold, paddy green produce, and a brick weight, matching the khata palette in `docs/BRAND.md`. No gradients, no stock
+weight in the other. Deep green, cream, and amber. No gradients, no stock
 art, no AI-generated image. It is drawn by hand as vector paths so it
 stays readable at 32px and prints cleanly on a receipt or signboard.
 

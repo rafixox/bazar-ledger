@@ -74,17 +74,8 @@ fn render_pdf(title: &str, lines: &[String]) -> Vec<u8> {
             )
             .into_bytes(),
         );
-        // Khata brand band: bottle green header, marigold rule, ink body.
-        // Colors match docs/BRAND.md (brand #0e4d31, marigold #df9a26).
-        let mut content = String::from(
-            "0.055 0.302 0.192 rg 0 772 595 70 re f \
-             0.875 0.604 0.149 rg 0 768 595 4 re f \
-             BT 0.984 0.961 0.902 rg /F1 16 Tf 48 800 Td ",
-        );
-        content.push_str(&format!(
-            "({}) Tj 0.122 0.165 0.110 rg /F1 10 Tf 0 -48 Td ",
-            pdf_text(title)
-        ));
+        let mut content = String::from("BT /F1 16 Tf 48 794 Td ");
+        content.push_str(&format!("({}) Tj /F1 10 Tf 0 -26 Td ", pdf_text(title)));
         for line in page_lines.iter() {
             content.push_str(&format!("({}) Tj 0 -15 Td ", pdf_text(line)));
         }

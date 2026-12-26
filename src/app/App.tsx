@@ -622,10 +622,10 @@ export function App() {
 
       <footer>
         <span>{t.turnover}: <strong>{formatMoney(dashboard?.turnover)}</strong></span>
-        <span className="money-in">{t.received}: <strong>{formatMoney(dashboard?.received)}</strong></span>
-        <span className="money-out">{t.paid}: <strong>{formatMoney(dashboard?.paid)}</strong></span>
-        <span className="money-payable">{t.farmerPayable}: <strong>{formatMoney(dashboard?.farmer_payable)}</strong></span>
-        <span className="money-receivable">{t.wholesalerOutstanding}: <strong>{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
+        <span>{t.received}: <strong>{formatMoney(dashboard?.received)}</strong></span>
+        <span>{t.paid}: <strong>{formatMoney(dashboard?.paid)}</strong></span>
+        <span>{t.farmerPayable}: <strong>{formatMoney(dashboard?.farmer_payable)}</strong></span>
+        <span>{t.wholesalerOutstanding}: <strong>{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
       </footer>
       </div>
     </div>
