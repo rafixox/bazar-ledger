@@ -112,7 +112,7 @@ running. Press Ctrl+C in the terminal to stop.
 Where the data lives on the Mac:
 
 - Database and automatic backups:
-  `~/Library/Application Support/com.rafixox.bazarledger/`
+  `~/Library/Application Support/com.bazarledger.app/`
 - The dev run and the installed app use the same folder, so data you
   enter while testing is still there after you install a build.
 
@@ -120,7 +120,7 @@ To reset development data safely: quit the app first, then rename the
 folder instead of deleting it, for example:
 
 ```sh
-mv ~/Library/Application Support/com.rafixox.bazarledger ~/Library/Application Support/com.rafixox.bazarledger-backup
+mv ~/Library/Application Support/com.bazarledger.app ~/Library/Application Support/com.bazarledger.app-backup
 ```
 The next launch starts fresh. Rename it back to restore. Never delete
 a folder that may hold real business data. Take a backup file from
@@ -265,7 +265,7 @@ is about to be pushed.
   `dist`, run `pnpm install --frozen-lockfile` again.
 - App will not open after install: Gatekeeper steps in Step 5.
 - Data looks wrong or empty: check you are looking at
-  `~/Library/Application Support/com.rafixox.bazarledger/`. Restore
+  `~/Library/Application Support/com.bazarledger.app/`. Restore
   from a `.bazarledger` backup file through Reports and backup.
   Automatic daily backups (last 7) are in the same app data folder.
 - Update check fails: the Mac needs internet for the check. The app

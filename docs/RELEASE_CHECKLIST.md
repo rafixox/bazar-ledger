@@ -71,7 +71,7 @@ artifact + result:
 
 ### macOS
 - [ ] Install the universal `.dmg` on a clean user account; first launch
-      creates `~/Library/Application Support/com.rafixox.bazarledger/`.
+      creates `~/Library/Application Support/com.bazarledger.app/`.
 - [ ] Enroll a farmer and wholesaler, record a sale and payment, quit,
       relaunch, balances unchanged.
 - [ ] Backup to file, delete the app-data folder, relaunch (fresh state),
@@ -82,7 +82,7 @@ artifact + result:
 
 ### Windows
 - [ ] Install the `.msi`/NSIS setup on a clean user account; first launch
-      creates `%APPDATA%\com.rafixox.bazarledger\`.
+      creates `%APPDATA%\com.bazarledger.app\`.
 - [ ] Same enroll → sale → payment → relaunch checks as macOS.
 - [ ] Backup → remove app data → import round-trip.
 - [ ] Upgrade install over the previous version; data preserved.
@@ -90,7 +90,7 @@ artifact + result:
 
 ### Linux
 - [ ] Install the `.deb` (or run the AppImage) on a clean user account;
-      first launch creates `~/.local/share/com.rafixox.bazarledger/`.
+      first launch creates `~/.local/share/com.bazarledger.app/`.
 - [ ] Same enroll → sale → payment → relaunch checks as macOS.
 - [ ] Backup → remove app data → import round-trip.
 - [ ] Upgrade the package; data preserved.

@@ -166,3 +166,9 @@ Timezone: Asia/Dhaka
   value visible, and opening one closes the others. Drawer no longer
   scrolls sideways. Release v0.2.0 published with latest.json and
   signed updater bundles for Linux, macOS, and Windows.
+- DEC-013: package name changed back to com.bazarledger.app for all
+  platforms by Sebastian's explicit decision, despite the Tauri .app
+  suffix warning. Data from the com.rafixox.bazarledger test build
+  does not carry over automatically; export a .bazarledger backup and
+  import it, or start fresh. One manual install is needed for this
+  identifier change; in-app updates work after that.

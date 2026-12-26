@@ -137,3 +137,21 @@ Owner rule: use pnpm, never npm, for this project. `package.json` pins
 `pnpm-lock.yaml`, and CI, the release workflow, Tauri before-dev and
 before-build commands, README, and docs all use pnpm. Install with
 `pnpm install --frozen-lockfile`.
+
+## DEC-013: Package name is com.bazarledger.app (owner decision, 2026-12-26)
+
+Sebastian explicitly chose `com.bazarledger.app` as the package name
+for all platforms. Tauri warns that an identifier ending in `.app` is
+not recommended on macOS because it can conflict with the app bundle
+extension. The owner decision stands despite the warning. Nobody
+changes this identifier again without Sebastian.
+
+Consequence: the app data folder follows the identifier. Data created
+by the short-lived `com.rafixox.bazarledger` test build (v0.2.0) does
+not appear in builds with `com.bazarledger.app`. Move data by exporting
+a `.bazarledger` backup file from the old build and importing it in
+the new build, or start fresh for testing. The in-app updater
+signature does not depend on the identifier, but macOS treats a
+changed bundle identifier as a different app, so the first move to
+this identifier needs one manual install. Updates after that work
+inside the app as normal.
