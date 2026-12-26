@@ -18,6 +18,7 @@ import { LiveLedger } from "../features/ledger/LiveLedger";
 import { MasterData } from "../features/master-data/MasterData";
 import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
+import { PartyProfile } from "../features/profile/PartyProfile";
 import { DatePicker } from "../shared/ui/DatePicker";
 import { SearchableSelect } from "../shared/ui/SearchableSelect";
 import {
@@ -90,6 +91,15 @@ export function App() {
     () => localStorage.getItem("bazar-ledger-drawer") !== "collapsed",
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [profileReturn, setProfileReturn] = useState<View>("counter");
+  const openProfile = useCallback(
+    (partyId: string) => {
+      setProfileReturn((current) => (profileId ? current : view));
+      setProfileId(partyId);
+    },
+    [profileId, view],
+  );
   const counterLayoutRef = useRef<HTMLDivElement>(null);
   const t = useMemo(() => messages(locale), [locale]);
 
@@ -182,6 +192,8 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -202,6 +214,7 @@ export function App() {
       const index = Number(event.key) - 1;
       if (views[index]) {
         event.preventDefault();
+        setProfileId(null);
         setView(views[index]);
       }
     };
@@ -223,7 +236,7 @@ export function App() {
       icon: <ScaleIcon />,
       active: view === "counter",
       shortcut: "Alt+1",
-      onClick: () => setView("counter"),
+      onClick: () => { setProfileId(null); setView("counter"); },
     },
     {
       key: "master",
@@ -231,7 +244,7 @@ export function App() {
       icon: <BookIcon />,
       active: view === "master",
       shortcut: "Alt+2",
-      onClick: () => setView("master"),
+      onClick: () => { setProfileId(null); setView("master"); },
     },
     {
       key: "enroll-farmer",
@@ -239,6 +252,7 @@ export function App() {
       icon: <LeafIcon />,
       active: view === "master" && enrollKind === "farmer",
       onClick: () => {
+        setProfileId(null);
         setEnrollKind("farmer");
         setView("master");
       },
@@ -249,6 +263,7 @@ export function App() {
       icon: <StoreIcon />,
       active: view === "master" && enrollKind === "wholesaler",
       onClick: () => {
+        setProfileId(null);
         setEnrollKind("wholesaler");
         setView("master");
       },
@@ -259,7 +274,7 @@ export function App() {
       icon: <WalletIcon />,
       active: view === "payments",
       shortcut: "Alt+3",
-      onClick: () => setView("payments"),
+      onClick: () => { setProfileId(null); setView("payments"); },
     },
     {
       key: "reports",
@@ -267,11 +282,17 @@ export function App() {
       icon: <ChartIcon />,
       active: view === "reports",
       shortcut: "Alt+4",
-      onClick: () => setView("reports"),
+      onClick: () => { setProfileId(null); setView("reports"); },
     },
   ];
-  const viewTitle =
-    view === "counter"
+  const profileParty = profileId
+    ? [...farmers, ...wholesalers].find((party) => party.id === profileId)
+    : undefined;
+  const viewTitle = profileId
+    ? profileParty?.kind === "wholesaler"
+      ? t.wholesalerProfile
+      : t.farmerProfile
+    : view === "counter"
       ? t.counter
       : view === "master"
         ? t.masterData
@@ -346,7 +367,7 @@ export function App() {
             >
               {t.density}: {density === "compact" ? t.compact : t.comfortable}
             </button>
-            <button type="button" className="ghost" onClick={() => setView("reports")}>
+            <button type="button" className="ghost" onClick={() => { setProfileId(null); setView("reports"); }}>
               <DownloadIcon size={14} /> {t.backupToFile}
             </button>
             <p className="drawer-status">
@@ -365,7 +386,7 @@ export function App() {
               className="nav"
               title={t.backupToFile}
               aria-label={t.backupToFile}
-              onClick={() => setView("reports")}
+              onClick={() => { setProfileId(null); setView("reports"); }}
             >
               <DownloadIcon />
             </button>
@@ -406,7 +427,23 @@ export function App() {
       )}
 
       <main>
-        {view === "counter" && (
+        {profileId ? (
+          <PartyProfile
+            key={profileId}
+            t={t}
+            locale={locale}
+            partyId={profileId}
+            date={date}
+            sameKindParties={profileParty?.kind === "wholesaler" ? wholesalers : farmers}
+            onBack={() => {
+              setProfileId(null);
+              setView(profileReturn);
+            }}
+            onOpenProfile={openProfile}
+            onChanged={refresh}
+            notify={notify}
+          />
+        ) : view === "counter" ? (
           <div className={`counter-layout mode-${layout.mode}`} ref={counterLayoutRef}>
             <div
               className="panel-slot counter-slot"
@@ -487,12 +524,12 @@ export function App() {
                 onChanged={refresh}
                 notify={notify}
                 onEdit={setEditingSale}
+                onOpenProfile={openProfile}
                 headerAction={panelButton("ledger")}
               />
             </div>
           </div>
-        )}
-        {view === "master" && (
+        ) : view === "master" ? (
           <MasterData
             t={t}
             farmers={farmers}
@@ -504,30 +541,31 @@ export function App() {
             notify={notify}
             partyKind={enrollKind}
             onPartyKindChange={setEnrollKind}
+            onOpenProfile={openProfile}
           />
-        )}
-        {view === "payments" && (
+        ) : view === "payments" ? (
           <Payments
             t={t}
             date={date}
             farmers={farmers}
             wholesalers={wholesalers}
             payments={payments}
+            onOpenProfile={openProfile}
             onChanged={refresh}
             notify={notify}
           />
-        )}
-        {view === "reports" && (
+        ) : view === "reports" ? (
           <Reports
             t={t}
             locale={locale}
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
+            onOpenProfile={openProfile}
             onChanged={refresh}
             notify={notify}
           />
-        )}
+        ) : null}
       </main>
 
       <footer>

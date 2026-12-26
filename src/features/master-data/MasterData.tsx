@@ -25,9 +25,10 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
   partyKind: PartyKind;
   onPartyKindChange: (kind: PartyKind) => void;
+  onOpenProfile: (partyId: string) => void;
 }
 
-export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind }: Props) {
+export function MasterData({ t, farmers, wholesalers, items, units, priceRules, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
@@ -106,7 +107,7 @@ export function MasterData({ t, farmers, wholesalers, items, units, priceRules, 
           {parties.map((party) => (
             <li key={party.id}>
               <span>
-                <strong>{party.code} {party.name}</strong>{" "}
+                <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(party.id)}>{party.code} {party.name}</button>{" "}
                 <small>{party.kind === "farmer" ? t.farmer : t.wholesaler} · {party.active ? t.active : t.inactive}</small>
                 <br />
                 <small>{t.balance}: {formatMoney(party.balance)}{party.phone ? ` · ${party.phone}` : ""}</small>

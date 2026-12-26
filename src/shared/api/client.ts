@@ -69,6 +69,21 @@ export interface ItemActivity {
   item_name: string; unit_name: string; quantity: string; total: string; sale_count: number;
 }
 
+export interface ProfileTotals {
+  sales_total: string; payments_total: string; opening_total: string;
+  current_balance: string; sale_count: number; payment_count: number;
+  last_activity: string | null;
+}
+export interface ProfilePriceRule {
+  item_name: string; unit_name: string; price: string; wholesaler_specific: boolean;
+}
+export interface PartyProfile {
+  party: Party; enrolled_at: string; totals: ProfileTotals;
+  sales: Sale[]; payments: Payment[]; ledger: LedgerEntry[];
+  item_summary: ItemActivity[]; price_rules: ProfilePriceRule[];
+  has_more_sales: boolean; has_more_payments: boolean; has_more_ledger: boolean;
+}
+
 export function isDesktop(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
@@ -135,6 +150,14 @@ export const api = {
   openingBalance: (partyId: string, amount: string, businessDate: string, reference: string) =>
     call<LedgerEntry>("opening_balance", { partyId, amount, businessDate, reference }),
   partyLedger: (partyId: string) => call<LedgerEntry[]>("party_ledger", { partyId }),
+  partyProfile: (
+    partyId: string,
+    from: string | null,
+    to: string | null,
+    search: string,
+    limit: number,
+    offset: number,
+  ) => call<PartyProfile>("party_profile", { partyId, from, to, search, limit, offset }),
   dashboard: (businessDate: string) => call<Dashboard>("dashboard", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),

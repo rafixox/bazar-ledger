@@ -9,11 +9,12 @@ interface Props {
   farmers: Party[];
   wholesalers: Party[];
   payments: Payment[];
+  onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Payments({ t, date, farmers, wholesalers, payments, onChanged, notify }: Props) {
+export function Payments({ t, date, farmers, wholesalers, payments, onOpenProfile, onChanged, notify }: Props) {
   const [partyId, setPartyId] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
@@ -125,7 +126,7 @@ export function Payments({ t, date, farmers, wholesalers, payments, onChanged, n
           {payments.map((payment) => (
             <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
               <span>
-                <strong>{payment.party_name}</strong>
+                <button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(payment.party_id)}>{payment.party_name}</button>
                 <br /><small>{payment.business_date} · {payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler} · {payment.method} · {payment.status === "voided" ? t.voided : t.posted}</small>
               </span>
               <span>

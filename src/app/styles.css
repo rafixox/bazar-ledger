@@ -385,3 +385,20 @@ footer { flex: none; }
 .drawer.collapsed .nav { width: 42px; }
 .ledger-slot td:last-child .compact-action { width: 100%; margin-bottom: 3px; }
 .ledger-slot .compact-action svg { width: 11px; height: 11px; }
+
+.profile { display: grid; gap: 10px; min-height: 0; overflow: auto; }
+.profile-head { display: grid; gap: 8px; }
+.profile-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.profile-title h2 { margin: 0; font-size: 20px; }
+.profile-kind { color: var(--accent); display: grid; place-items: center; }
+.profile-balance { margin-left: auto; text-align: right; display: grid; }
+.profile-balance strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.profile-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.profile-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+.profile-form label, .profile-form .field { flex: 1 1 180px; margin-bottom: 0; }
+.profile-form .primary { width: auto; margin: 0; padding: 8px 18px; }
+.profile-filters { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 8px; }
+.profile-filters .field { margin-bottom: 0; }
+.profile-filters .search-input { flex: 1 1 200px; }
+.profile-grid { align-items: start; }
+.party-link { padding: 2px 6px; font-weight: 700; text-align: left; }

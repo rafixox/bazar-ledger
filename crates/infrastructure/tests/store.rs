@@ -451,3 +451,94 @@ fn legacy_sqlite_backup_preview_and_import() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn party_profile_totals_exclude_voided_and_empty_sections_stay_empty() {
+    let (_store, service, farmer, wholesaler, item, unit) = seeded();
+    let empty = service
+        .party_profile(farmer, None, None, "", 20, 0)
+        .expect("empty profile");
+    assert!(empty.sales.is_empty());
+    assert!(empty.payments.is_empty());
+    assert!(empty.ledger.is_empty());
+    assert!(empty.item_summary.is_empty());
+    assert!(empty.price_rules.is_empty());
+    assert_eq!(empty.totals.sales_total.to_string(), "0.00");
+    assert_eq!(empty.totals.current_balance.to_string(), "0.00");
+
+    service
+        .set_price_rule(SetPriceRule {
+            item_id: item,
+            unit_id: unit,
+            wholesaler_id: Some(wholesaler),
+            price: "390".to_string(),
+        })
+        .expect("wholesaler price");
+    service
+        .opening_balance(farmer, "500", "2026-12-25", "brought forward")
+        .expect("opening");
+    let sale = record_sale(&service, farmer, wholesaler, item, unit);
+    let voided = record_sale(&service, farmer, wholesaler, item, unit);
+    service
+        .void_sale(voided.id, "wrong entry")
+        .expect("void sale");
+    let payment = service
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: "3000".to_string(),
+            method: "cash".to_string(),
+            reference: None,
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("payment");
+    let voided_payment = service
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: "700".to_string(),
+            method: "cash".to_string(),
+            reference: None,
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("voided payment");
+    service
+        .void_payment(voided_payment.id, "wrong amount")
+        .expect("void payment");
+    let _ = (sale, payment);
+
+    let profile = service
+        .party_profile(farmer, None, None, "", 20, 0)
+        .expect("farmer profile");
+    assert_eq!(profile.party.code, "F-0001");
+    assert_eq!(profile.totals.sales_total.to_string(), "3900.00");
+    assert_eq!(profile.totals.payments_total.to_string(), "3000.00");
+    assert_eq!(profile.totals.opening_total.to_string(), "500.00");
+    assert_eq!(profile.totals.current_balance.to_string(), "1400.00");
+    assert_eq!(profile.totals.sale_count, 1);
+    assert_eq!(profile.totals.payment_count, 1);
+    assert_eq!(profile.sales.len(), 2);
+    assert_eq!(profile.item_summary.len(), 1);
+    assert_eq!(profile.item_summary[0].quantity, "10");
+    assert_eq!(profile.item_summary[0].total.to_string(), "3900.00");
+
+    let wholesaler_profile = service
+        .party_profile(wholesaler, None, None, "", 20, 0)
+        .expect("wholesaler profile");
+    assert_eq!(wholesaler_profile.totals.sales_total.to_string(), "3900.00");
+    assert_eq!(wholesaler_profile.price_rules.len(), 1);
+    assert!(wholesaler_profile.price_rules[0].wholesaler_specific);
+    assert_eq!(
+        wholesaler_profile.price_rules[0].price.to_string(),
+        "390.00"
+    );
+
+    let ranged = service
+        .party_profile(farmer, Some("2026-12-27"), Some("2026-12-31"), "", 20, 0)
+        .expect("ranged profile");
+    assert_eq!(ranged.totals.sales_total.to_string(), "0.00");
+    assert_eq!(ranged.totals.current_balance.to_string(), "1400.00");
+    assert!(ranged.sales.is_empty());
+}

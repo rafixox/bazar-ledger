@@ -48,6 +48,19 @@ book, the app says so before you create a second entry.
 
 ![Bazar Ledger farmer enrollment](docs/screenshots/enrollment-light.png)
 
+### Farmer and wholesaler profiles
+
+Click a name anywhere, in the live ledger, master data, payments, or
+reports, and the profile opens. A farmer profile shows selling history,
+payments paid to the farmer, the full ledger, items sold, and what is
+still payable. A wholesaler profile shows buying history, receipts,
+items bought, price rules, and the outstanding balance. Empty sections
+say so plainly and point to the next step.
+
+![Bazar Ledger farmer profile](docs/screenshots/farmer-profile.png)
+
+![Bazar Ledger wholesaler profile](docs/screenshots/wholesaler-profile.png)
+
 ### Payments and receipts
 
 Money paid to a farmer and money received from a wholesaler are recorded

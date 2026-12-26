@@ -1,6 +1,7 @@
 use bazar_application::{
     AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, LedgerService, PartyView, PaymentView, PriceRuleView, RecordPayment,
+    LedgerEntryView, LedgerService, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    RecordPayment,
     RecordSale, SaleView, SetPriceRule, UnitView,
 };
 use bazar_domain::PartyKind;
@@ -254,6 +255,22 @@ fn party_ledger(
 }
 
 #[tauri::command]
+fn party_profile(
+    state: State<'_, AppState>,
+    party_id: Uuid,
+    from: Option<String>,
+    to: Option<String>,
+    search: String,
+    limit: i64,
+    offset: i64,
+) -> Result<PartyProfile, String> {
+    state
+        .service
+        .party_profile(party_id, from.as_deref(), to.as_deref(), &search, limit, offset)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn dashboard(state: State<'_, AppState>, business_date: String) -> Result<Dashboard, String> {
     state.service.dashboard(&business_date).map_err(map_error)
 }
@@ -499,6 +516,7 @@ pub fn run() {
             edit_payment,
             opening_balance,
             party_ledger,
+            party_profile,
             dashboard,
             item_activity,
             diagnostics,

@@ -74,3 +74,30 @@ Verification: cargo fmt/clippy/test (31 passed), npm lint/typecheck/test
 real Tauri app under Xvfb with fictional data; temporary initial-state
 patch reverted and verified absent from the tree. Details in
 `phase-reports/2026-12-26-session-3.md`.
+
+## 2026-12-26 radius rule and party profiles
+
+- `4abe466` style: cap corner radius at 4px across the UI (DEC-011,
+  TASK-411). Tokens `--radius-sm: 2px` and `--radius: 4px` used for every
+  border-radius; status dot no longer a circle; in-app logo mark corner
+  at most 4px at display size; guard test `src/app/styles.test.ts` fails
+  on any radius above 4px or percentage radius. npm test 26 passed at
+  that stage.
+- Party profiles (TASK-412): farmer profile (overview, selling history,
+  payments to farmer, ledger, items sold, details) and wholesaler
+  profile (overview, buying history, receipts, ledger, items bought,
+  price rules, details), every section present with a plain empty state,
+  totals from the Rust `party_profile` query (voided excluded, date range
+  and search, paginated histories), in-place edit/payment/receipt/
+  opening balance/merge/deactivate/PDF actions, entry by clicking names
+  in master data, live ledger, and payments, plus View profile in
+  reports. Back returns to the origin view.
+
+Verification: cargo fmt --check, clippy -D warnings, cargo test
+--workspace 32 passed, src-tauri cargo check, npm lint/typecheck/test
+(28 passed)/build, grep proof for native controls, em dashes, and
+tokenized radius. Screenshots refreshed from the real Tauri app under
+Xvfb with fictional data: counter-light (4px radius), farmer-profile,
+wholesaler-profile, farmer-profile-empty. Temporary screenshot seed and
+initial-state patch reverted and verified absent; original app data
+restored.

@@ -1,6 +1,6 @@
 use crate::{
     AppError, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView,
-    PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
+    PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -107,6 +107,15 @@ pub trait Store: Send + Sync {
         reference: &str,
     ) -> Result<LedgerEntryView, AppError>;
     fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError>;
+    fn party_profile(
+        &self,
+        party_id: Uuid,
+        from: Option<&str>,
+        to: Option<&str>,
+        search: &str,
+        limit: i64,
+        offset: i64,
+    ) -> Result<PartyProfile, AppError>;
     fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError>;
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
     fn diagnostics(&self) -> Result<Diagnostics, AppError>;

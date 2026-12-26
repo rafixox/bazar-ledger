@@ -1,0 +1,542 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  api,
+  isDesktop,
+  type Party,
+  type PartyProfile as Profile,
+} from "../../shared/api/client";
+import { formatMoney, todayIso, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { Checkbox } from "../../shared/ui/Checkbox";
+import { DatePicker } from "../../shared/ui/DatePicker";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { SearchInput } from "../../shared/ui/SearchInput";
+import { ChevronLeftIcon, FileTextIcon, LeafIcon, StoreIcon } from "../../shared/ui/icons";
+
+interface Props {
+  t: Record<MessageKey, string>;
+  locale: Locale;
+  partyId: string;
+  date: string;
+  sameKindParties: Party[];
+  onBack: () => void;
+  onOpenProfile: (partyId: string) => void;
+  onChanged: () => Promise<void>;
+  notify: (message: string, error?: boolean) => void;
+}
+
+const PAGE = 20;
+
+export function PartyProfile({
+  t,
+  locale,
+  partyId,
+  date,
+  sameKindParties,
+  onBack,
+  onOpenProfile,
+  onChanged,
+  notify,
+}: Props) {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [allDates, setAllDates] = useState(true);
+  const [from, setFrom] = useState(todayIso());
+  const [to, setTo] = useState(todayIso());
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [reference, setReference] = useState("");
+  const [mergeDuplicate, setMergeDuplicate] = useState("");
+  const [mergeConfirmed, setMergeConfirmed] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const load = useCallback(async () => {
+    if (!isDesktop()) return;
+    try {
+      setProfile(
+        await api.partyProfile(
+          partyId,
+          allDates ? null : from,
+          allDates ? null : to,
+          debouncedSearch,
+          limit,
+          0,
+        ),
+      );
+    } catch (error) {
+      notify(String(error), true);
+    }
+  }, [partyId, allDates, from, to, debouncedSearch, limit, notify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(action: () => Promise<unknown>, message: string) {
+    try {
+      await action();
+      notify(message);
+      setPanel("none");
+      setAmount("");
+      setReference("");
+      await onChanged();
+      await load();
+    } catch (error) {
+      notify(String(error), true);
+    }
+  }
+
+  if (!profile) {
+    return (
+      <section className="panel">
+        <button type="button" className="ghost" onClick={onBack}>
+          <ChevronLeftIcon size={14} /> {t.back}
+        </button>
+        <p className="empty">{t.unavailable}</p>
+      </section>
+    );
+  }
+
+  const party = profile.party;
+  const farmer = party.kind === "farmer";
+  const totals = profile.totals;
+
+  return (
+    <div className="profile">
+      <section className="panel profile-head">
+        <div className="profile-title">
+          <button type="button" className="ghost" onClick={onBack} autoFocus>
+            <ChevronLeftIcon size={14} /> {t.back}
+          </button>
+          <span className="profile-kind" aria-hidden="true">
+            {farmer ? <LeafIcon size={22} /> : <StoreIcon size={22} />}
+          </span>
+          <div>
+            <h2>
+              {party.name} <small>{party.code}</small>
+            </h2>
+            <small>
+              {farmer ? t.farmerProfile : t.wholesalerProfile} ·{" "}
+              {party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
+              {profile.enrolled_at.slice(0, 10)}
+              {party.phone ? ` · ${party.phone}` : ""}
+              {party.address ? ` · ${party.address}` : ""}
+            </small>
+          </div>
+          <div className="profile-balance">
+            <small>{farmer ? t.currentPayable : t.outstandingBalance}</small>
+            <strong>{formatMoney(totals.current_balance)}</strong>
+          </div>
+        </div>
+        <div className="profile-actions">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              setEditName(party.name);
+              setEditPhone(party.phone ?? "");
+              setEditAddress(party.address ?? "");
+              setPanel(panel === "edit" ? "none" : "edit");
+            }}
+          >
+            {t.editDetails}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setPanel(panel === "payment" ? "none" : "payment")}
+          >
+            {farmer ? t.recordPaymentFor : t.recordReceiptFor}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setPanel(panel === "opening" ? "none" : "opening")}
+          >
+            {t.addOpeningBalance}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setPanel(panel === "merge" ? "none" : "merge")}
+          >
+            {t.merge}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() =>
+              void run(
+                () => api.updateParty(party, !party.active),
+                party.active ? t.deactivate : t.activate,
+              )
+            }
+          >
+            {party.active ? t.deactivate : t.activate}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() =>
+              void (async () => {
+                try {
+                  const path = await api.exportPartyLedgerPdf(party.id);
+                  notify(path ? `${t.exportPdfLedger}: ${path}` : t.cancel);
+                } catch (error) {
+                  notify(String(error), true);
+                }
+              })()
+            }
+          >
+            <FileTextIcon size={14} /> {t.exportPdfLedger}
+          </button>
+        </div>
+
+        {panel === "edit" && (
+          <form
+            className="profile-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(
+                () =>
+                  api.updateParty(
+                    { ...party, name: editName, phone: editPhone || null, address: editAddress || null },
+                    party.active,
+                  ),
+                t.editDetails,
+              );
+            }}
+          >
+            <label>
+              {t.name}
+              <input required value={editName} onChange={(event) => setEditName(event.target.value)} />
+            </label>
+            <label>
+              {t.phone}
+              <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} />
+            </label>
+            <label>
+              {t.villageAddress}
+              <input value={editAddress} onChange={(event) => setEditAddress(event.target.value)} />
+            </label>
+            <button className="primary" type="submit">
+              {t.save}
+            </button>
+          </form>
+        )}
+
+        {(panel === "payment" || panel === "opening") && (
+          <form
+            className="profile-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (panel === "payment") {
+                void run(
+                  () =>
+                    api.recordPayment({
+                      party_kind: party.kind,
+                      party_id: party.id,
+                      direction: farmer ? "paid_to_farmer" : "received_from_wholesaler",
+                      amount,
+                      method,
+                      reference: reference || null,
+                      business_date: date,
+                    }),
+                  farmer ? t.recordPaymentFor : t.recordReceiptFor,
+                );
+              } else {
+                void run(
+                  () => api.openingBalance(party.id, amount, date, reference),
+                  t.addOpeningBalance,
+                );
+              }
+            }}
+          >
+            <label>
+              {t.amount}
+              <input
+                required
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+            </label>
+            {panel === "payment" && (
+              <SearchableSelect
+                label={t.method}
+                value={method}
+                searchable={false}
+                options={[
+                  { value: "cash", label: "Cash" },
+                  { value: "bank", label: "Bank" },
+                  { value: "mobile_banking", label: "Mobile banking" },
+                  { value: "cheque", label: "Cheque" },
+                ]}
+                onChange={setMethod}
+              />
+            )}
+            <label>
+              {t.reference}
+              <input value={reference} onChange={(event) => setReference(event.target.value)} />
+            </label>
+            <button className="primary" type="submit">
+              {t.save}
+            </button>
+          </form>
+        )}
+
+        {panel === "merge" && (
+          <div className="profile-form">
+            <SearchableSelect
+              label={t.mergeDuplicateInto}
+              value={mergeDuplicate}
+              clearable
+              placeholder={t.search}
+              options={sameKindParties
+                .filter((candidate) => candidate.id !== party.id)
+                .map((candidate) => ({
+                  value: candidate.id,
+                  label: `${candidate.code} ${candidate.name}`,
+                  subtitle: formatMoney(candidate.balance),
+                }))}
+              onChange={setMergeDuplicate}
+            />
+            <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} onChange={setMergeConfirmed} />
+            <button
+              type="button"
+              className="primary"
+              disabled={!mergeDuplicate || !mergeConfirmed}
+              onClick={() =>
+                void run(async () => {
+                  await api.mergeParties(party.id, mergeDuplicate, "duplicate enrollment");
+                  setMergeDuplicate("");
+                  setMergeConfirmed(false);
+                }, t.merge)
+              }
+            >
+              {t.merge}
+            </button>
+          </div>
+        )}
+
+        <div className="profile-filters">
+          <Checkbox label={t.allDates} checked={allDates} onChange={setAllDates} />
+          {!allDates && (
+            <>
+              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} todayLabel={t.today} max={to} />
+              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} todayLabel={t.today} min={from} />
+            </>
+          )}
+          <SearchInput label={t.search} placeholder={t.search} value={search} onChange={setSearch} />
+        </div>
+      </section>
+
+      <div className="grid two profile-grid">
+        <section className="panel" aria-label={t.overview}>
+          <h2>{t.overview}</h2>
+          <dl className="stats">
+            <div>
+              <dt>{farmer ? t.totalSold : t.totalBought}</dt>
+              <dd>{formatMoney(totals.sales_total)}</dd>
+            </div>
+            <div>
+              <dt>{farmer ? t.totalPaid : t.totalReceived}</dt>
+              <dd>{formatMoney(totals.payments_total)}</dd>
+            </div>
+            <div>
+              <dt>{t.openingBalance}</dt>
+              <dd>{formatMoney(totals.opening_total)}</dd>
+            </div>
+            <div>
+              <dt>{farmer ? t.currentPayable : t.outstandingBalance}</dt>
+              <dd>{formatMoney(totals.current_balance)}</dd>
+            </div>
+            <div>
+              <dt>{t.salesCount}</dt>
+              <dd>{totals.sale_count}</dd>
+            </div>
+            <div>
+              <dt>{farmer ? t.paymentsCount : t.receiptsCount}</dt>
+              <dd>{totals.payment_count}</dd>
+            </div>
+            <div>
+              <dt>{t.lastActivity}</dt>
+              <dd>{totals.last_activity ?? "-"}</dd>
+            </div>
+          </dl>
+          <h3>{t.details}</h3>
+          <dl className="stats">
+            <div>
+              <dt>{t.name}</dt>
+              <dd>{party.name}</dd>
+            </div>
+            <div>
+              <dt>{t.phone}</dt>
+              <dd>{party.phone ?? "-"}</dd>
+            </div>
+            <div>
+              <dt>{t.villageAddress}</dt>
+              <dd>{party.address ?? "-"}</dd>
+            </div>
+            <div>
+              <dt>{t.enrolledOn}</dt>
+              <dd>{profile.enrolled_at.slice(0, 10)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
+          <h2>{farmer ? t.sellingHistory : t.buyingHistory}</h2>
+          {profile.sales.length === 0 ? (
+            <p className="empty">{farmer ? t.noSellingYet : t.noBuyingYet}</p>
+          ) : (
+            <ul className="rows">
+              {profile.sales.map((sale) => (
+                <li key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
+                  <span>
+                    <button
+                      type="button"
+                      className="ghost compact-action"
+                      onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}
+                    >
+                      {farmer ? sale.wholesaler_name : sale.farmer_name}
+                    </button>
+                    <br />
+                    <small>
+                      {sale.business_date} ·{" "}
+                      {sale.lines
+                        .map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`)
+                        .join(", ")}
+                    </small>{" "}
+                    <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
+                      {sale.status === "voided" ? t.voided : t.posted}
+                    </small>
+                  </span>
+                  <strong>{formatMoney(sale.total)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {profile.has_more_sales && (
+            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
+              {t.loadMore}
+            </button>
+          )}
+        </section>
+
+        <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
+          <h2>{farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}</h2>
+          {profile.payments.length === 0 ? (
+            <p className="empty">{farmer ? t.noPaymentsYet : t.noReceiptsYet}</p>
+          ) : (
+            <ul className="rows">
+              {profile.payments.map((payment) => (
+                <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
+                  <span>
+                    {payment.business_date}
+                    <br />
+                    <small>
+                      {payment.method} · {payment.status === "voided" ? t.voided : t.posted}
+                    </small>
+                  </span>
+                  <strong>{formatMoney(payment.amount)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {profile.has_more_payments && (
+            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
+              {t.loadMore}
+            </button>
+          )}
+        </section>
+
+        <section className="panel" aria-label={t.ledger}>
+          <h2>{t.ledger}</h2>
+          {profile.ledger.length === 0 ? (
+            <p className="empty">{t.noLedgerYet}</p>
+          ) : (
+            <ul className="rows">
+              {profile.ledger.map((entry) => (
+                <li key={entry.id}>
+                  <span>
+                    {entry.business_date}
+                    <br />
+                    <small>
+                      {entry.movement_type} · {entry.source_type}
+                    </small>
+                  </span>
+                  <span>
+                    <strong>{formatMoney(entry.amount)}</strong>
+                    <br />
+                    <small>
+                      {t.balance}: {formatMoney(entry.running_balance)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {profile.has_more_ledger && (
+            <button type="button" className="ghost" onClick={() => setLimit(limit + PAGE)}>
+              {t.loadMore}
+            </button>
+          )}
+        </section>
+
+        <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
+          <h2>{farmer ? t.itemsSold : t.itemsBought}</h2>
+          {profile.item_summary.length === 0 ? (
+            <p className="empty">{t.noItemsYet}</p>
+          ) : (
+            <ul className="rows">
+              {profile.item_summary.map((row) => (
+                <li key={`${row.item_name}-${row.unit_name}`}>
+                  <span>
+                    {row.item_name}
+                    <br />
+                    <small>
+                      {row.quantity} {row.unit_name} · {row.sale_count}
+                    </small>
+                  </span>
+                  <strong>{formatMoney(row.total)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {!farmer && (
+          <section className="panel" aria-label={t.priceRules}>
+            <h2>{t.priceRules}</h2>
+            {profile.price_rules.length === 0 ? (
+              <p className="empty">{t.noPriceRulesYet}</p>
+            ) : (
+              <ul className="rows">
+                {profile.price_rules.map((rule) => (
+                  <li key={`${rule.item_name}-${rule.unit_name}-${rule.wholesaler_specific}`}>
+                    <span>
+                      {rule.item_name} / {rule.unit_name}
+                      <br />
+                      <small>{rule.wholesaler_specific ? t.forThisWholesaler : t.generalDefault}</small>
+                    </span>
+                    <strong>{formatMoney(rule.price)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

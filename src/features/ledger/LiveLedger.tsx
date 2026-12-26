@@ -10,10 +10,11 @@ interface Props {
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
   onEdit: (sale: Sale) => void;
+  onOpenProfile: (partyId: string) => void;
   headerAction?: ReactNode;
 }
 
-export function LiveLedger({ t, sales, onChanged, notify, onEdit, headerAction }: Props) {
+export function LiveLedger({ t, sales, onChanged, notify, onEdit, onOpenProfile, headerAction }: Props) {
   const [search, setSearch] = useState("");
   const filtered = sales.filter((sale) => {
     const haystack = `${sale.farmer_name} ${sale.wholesaler_name} ${sale.lines.map((line) => line.item_name).join(" ")}`.toLowerCase();
@@ -51,8 +52,8 @@ export function LiveLedger({ t, sales, onChanged, notify, onEdit, headerAction }
             {filtered.map((sale) => (
               <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                 <td>{sale.business_date}<br /><small>{new Date(sale.created_at).toLocaleTimeString()}</small></td>
-                <td>{sale.farmer_name}</td>
-                <td>{sale.wholesaler_name}</td>
+                <td><button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(sale.farmer_id)}>{sale.farmer_name}</button></td>
+                <td><button type="button" className="ghost party-link" title={t.viewProfile} onClick={() => onOpenProfile(sale.wholesaler_id)}>{sale.wholesaler_name}</button></td>
                 <td>{sale.lines.map((line) => line.item_name).join(", ")}</td>
                 <td>{sale.lines.map((line) => `${line.quantity} ${line.unit_name}`).join(", ")}</td>
                 <td>{sale.lines.map((line) => formatMoney(line.unit_price)).join(", ")}</td>

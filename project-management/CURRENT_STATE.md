@@ -1,6 +1,6 @@
 # Current Project State
 
-Last updated: 2026-12-26 (session 2)
+Last updated: 2026-12-26 (radius rule + party profiles)
 
 ## Repository
 
@@ -112,3 +112,14 @@ Evidence in `phase-reports/2026-12-26-session-3.md`.
 Read `NEXT_STEPS.md` and `BLOCKERS.md`. Exact next task: BLK-009
 reconciliation when the owner shares PRD.md. Until then, BLK-012 signing
 secrets and the manual per-OS smoke checklist are the open items.
+
+## Latest state (2026-12-26)
+
+- DEC-011: maximum border radius 4px across the whole UI
+  (`--radius-sm: 2px`, `--radius: 4px`, guard test). Commit `4abe466`.
+- TASK-412 DONE: farmer and wholesaler profile pages with all sections,
+  empty states, Rust-computed totals, and in-place actions. Totals come
+  from the `party_profile` service query, never UI sums. Notes are not
+  stored in the schema, so profiles show a Details section only.
+- Open blockers unchanged: BLK-009 (PRD.md missing), BLK-012 (signing
+  certificates from the owner), TASK-1005/1006 manual OS smoke.

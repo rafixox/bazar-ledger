@@ -191,3 +191,37 @@ pub struct ItemActivity {
     pub total: Money,
     pub sale_count: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileTotals {
+    pub sales_total: Money,
+    pub payments_total: Money,
+    pub opening_total: Money,
+    pub current_balance: Money,
+    pub sale_count: i64,
+    pub payment_count: i64,
+    pub last_activity: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfilePriceRule {
+    pub item_name: String,
+    pub unit_name: String,
+    pub price: Money,
+    pub wholesaler_specific: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartyProfile {
+    pub party: PartyView,
+    pub enrolled_at: String,
+    pub totals: ProfileTotals,
+    pub sales: Vec<SaleView>,
+    pub payments: Vec<PaymentView>,
+    pub ledger: Vec<LedgerEntryView>,
+    pub item_summary: Vec<ItemActivity>,
+    pub price_rules: Vec<ProfilePriceRule>,
+    pub has_more_sales: bool,
+    pub has_more_payments: bool,
+    pub has_more_ledger: bool,
+}

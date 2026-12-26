@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages } from "../../shared/i18n/messages";
+import { PartyProfile } from "./PartyProfile";
+
+const partyProfile = vi.fn();
+
+vi.mock("../../shared/api/client", () => ({
+  isDesktop: () => true,
+  api: {
+    partyProfile: (...args: unknown[]) => partyProfile(...args),
+    updateParty: vi.fn(),
+    recordPayment: vi.fn(),
+    openingBalance: vi.fn(),
+    mergeParties: vi.fn(),
+    exportPartyLedgerPdf: vi.fn(),
+  },
+}));
+
+const farmer = {
+  id: "farmer-1",
+  code: "F-0001",
+  kind: "farmer" as const,
+  name: "Rahim Uddin",
+  phone: "01712345678",
+  address: "Charpara",
+  active: true,
+  balance: "1500.00",
+  revision: 1,
+};
+
+function profileWith(overrides: Record<string, unknown>) {
+  return {
+    party: farmer,
+    enrolled_at: "2026-12-01T10:00:00Z",
+    totals: {
+      sales_total: "0.00",
+      payments_total: "0.00",
+      opening_total: "0.00",
+      current_balance: "0.00",
+      sale_count: 0,
+      payment_count: 0,
+      last_activity: null,
+    },
+    sales: [],
+    payments: [],
+    ledger: [],
+    item_summary: [],
+    price_rules: [],
+    has_more_sales: false,
+    has_more_payments: false,
+    has_more_ledger: false,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  partyProfile.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("PartyProfile", () => {
+  it("shows every farmer section with empty states and back navigation", async () => {
+    partyProfile.mockResolvedValue(profileWith({}));
+    const onBack = vi.fn();
+    render(
+      <PartyProfile
+        t={messages("en")}
+        locale="en"
+        partyId="farmer-1"
+        date="2026-12-26"
+        sameKindParties={[farmer]}
+        onBack={onBack}
+        onOpenProfile={vi.fn()}
+        onChanged={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+      />,
+    );
+    expect((await screen.findAllByText("Rahim Uddin")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Overview")).toBeTruthy();
+    expect(screen.getByText("Selling history")).toBeTruthy();
+    expect(screen.getByText(/No selling yet/)).toBeTruthy();
+    expect(screen.getByText("Payments to farmer")).toBeTruthy();
+    expect(screen.getByText(/No payments yet/)).toBeTruthy();
+    expect(screen.getByText("Ledger")).toBeTruthy();
+    expect(screen.getByText(/No ledger entries yet/)).toBeTruthy();
+    expect(screen.getByText("Items sold")).toBeTruthy();
+    expect(screen.getByText(/No items yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("shows wholesaler buying, receipts, and price rules", async () => {
+    partyProfile.mockResolvedValue(
+      profileWith({
+        party: { ...farmer, id: "wholesaler-1", code: "W-0001", kind: "wholesaler", name: "Karim Traders" },
+        totals: {
+          sales_total: "3900.00",
+          payments_total: "2500.00",
+          opening_total: "0.00",
+          current_balance: "1400.00",
+          sale_count: 1,
+          payment_count: 1,
+          last_activity: "2026-12-26",
+        },
+        price_rules: [
+          { item_name: "Potato", unit_name: "bag", price: "390.00", wholesaler_specific: true },
+        ],
+      }),
+    );
+    render(
+      <PartyProfile
+        t={messages("en")}
+        locale="en"
+        partyId="wholesaler-1"
+        date="2026-12-26"
+        sameKindParties={[]}
+        onBack={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onChanged={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+      />,
+    );
+    expect((await screen.findAllByText("Karim Traders")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Buying history")).toBeTruthy();
+    expect(screen.getByText("Receipts from wholesaler")).toBeTruthy();
+    expect(screen.getByText("Items bought")).toBeTruthy();
+    expect(screen.getByText("Price rules")).toBeTruthy();
+    expect(screen.getByText(/Potato \/ bag/)).toBeTruthy();
+    expect(screen.getByText("For this wholesaler")).toBeTruthy();
+  });
+});

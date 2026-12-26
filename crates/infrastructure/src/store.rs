@@ -1,8 +1,8 @@
 use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, SCHEMA_VERSION};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, PartyView, PaymentView, PriceRuleView, SaleLineView, SaleView, Store,
-    UnitView,
+    LedgerEntryView, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule,
+    ProfileTotals, SaleLineView, SaleView, Store, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -1528,6 +1528,247 @@ impl Store for SqliteStore {
                 });
             }
             Ok(views)
+        })
+    }
+
+    fn party_profile(
+        &self,
+        party_id: Uuid,
+        from: Option<&str>,
+        to: Option<&str>,
+        search: &str,
+        limit: i64,
+        offset: i64,
+    ) -> Result<PartyProfile, AppError> {
+        self.with_conn(|conn| {
+            let party = Self::party_view(conn, party_id)?;
+            let enrolled_at: String = conn
+                .query_row(
+                    "SELECT created_at FROM parties WHERE id=?1",
+                    params![party_id.to_string()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            let pattern = format!("%{}%", search.to_lowercase());
+            let sum_rows = |sql: &str| -> Result<(Money, i64), AppError> {
+                let mut stmt = conn.prepare(sql).map_err(storage)?;
+                let rows = stmt
+                    .query_map(params![party_id.to_string(), from, to], |row| {
+                        row.get::<_, String>(0)
+                    })
+                    .map_err(storage)?;
+                let mut total = Money::zero();
+                let mut count = 0i64;
+                for row in rows {
+                    total = total + parse_money(&row.map_err(storage)?)?;
+                    count += 1;
+                }
+                Ok((total, count))
+            };
+            let party_column = if party.kind == PartyKind::Farmer {
+                "farmer_id"
+            } else {
+                "wholesaler_id"
+            };
+            let (sales_total, sale_count) = sum_rows(&format!(
+                "SELECT total FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"
+            ))?;
+            let (payments_total, payment_count) = sum_rows(
+                "SELECT amount FROM payments WHERE party_id=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)",
+            )?;
+            let (opening_total, _) = sum_rows(
+                "SELECT amount FROM opening_balances WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)",
+            )?;
+            let last_activity: Option<String> = conn
+                .query_row(
+                    "SELECT MAX(business_date) FROM ledger_entries WHERE party_id=?1",
+                    params![party_id.to_string()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+
+            let fetch_ids = |sql: &str| -> Result<Vec<Uuid>, AppError> {
+                let mut stmt = conn.prepare(sql).map_err(storage)?;
+                let rows = stmt
+                    .query_map(
+                        params![party_id.to_string(), from, to, pattern, limit + 1, offset],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .map_err(storage)?;
+                let mut ids = Vec::new();
+                for row in rows {
+                    ids.push(parse_uuid(&row.map_err(storage)?)?);
+                }
+                Ok(ids)
+            };
+            let mut sale_ids = fetch_ids(&format!(
+                "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 OR lower(pw.name) LIKE ?4 OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4)) ORDER BY t.created_at DESC LIMIT ?5 OFFSET ?6"
+            ))?;
+            let has_more_sales = sale_ids.len() as i64 > limit;
+            sale_ids.truncate(limit as usize);
+            let sales = sale_ids
+                .into_iter()
+                .map(|id| Self::sale_view(conn, id))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            let mut payment_ids = fetch_ids(
+                "SELECT id FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 OR lower(direction) LIKE ?4) ORDER BY created_at DESC LIMIT ?5 OFFSET ?6",
+            )?;
+            let has_more_payments = payment_ids.len() as i64 > limit;
+            payment_ids.truncate(limit as usize);
+            let payments = payment_ids
+                .into_iter()
+                .map(|id| Self::payment_view(conn, id))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            let mut stmt = conn
+                .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY created_at,id")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![party_id.to_string()], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, Option<String>>(8)?,
+                    ))
+                })
+                .map_err(storage)?;
+            let mut running = Money::zero();
+            let mut ledger_all = Vec::new();
+            for row in rows {
+                let row = row.map_err(storage)?;
+                let amount = parse_money(&row.5)?;
+                running = running + amount;
+                ledger_all.push(LedgerEntryView {
+                    id: parse_uuid(&row.0)?,
+                    party_kind: PartyKind::parse(&row.1)
+                        .ok_or_else(|| AppError::Storage("invalid party kind".to_string()))?,
+                    party_id,
+                    source_type: row.2,
+                    source_id: parse_uuid(&row.3)?,
+                    movement_type: row.4,
+                    amount,
+                    business_date: row.6,
+                    created_at: row.7,
+                    reversal_of: row.8.as_deref().map(parse_uuid).transpose()?,
+                    running_balance: running,
+                });
+            }
+            drop(stmt);
+            let needle = search.to_lowercase();
+            let mut ledger: Vec<LedgerEntryView> = ledger_all
+                .into_iter()
+                .filter(|entry| {
+                    from.is_none_or(|from| entry.business_date.as_str() >= from)
+                        && to.is_none_or(|to| entry.business_date.as_str() <= to)
+                        && (needle.is_empty()
+                            || entry.movement_type.to_lowercase().contains(&needle)
+                            || entry.source_type.to_lowercase().contains(&needle))
+                })
+                .collect();
+            ledger.reverse();
+            let has_more_ledger = ledger.len() as i64 > offset + limit;
+            let ledger: Vec<LedgerEntryView> = ledger
+                .into_iter()
+                .skip(offset as usize)
+                .take(limit as usize)
+                .collect();
+
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
+                ))
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![party_id.to_string(), from, to], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                    ))
+                })
+                .map_err(storage)?;
+            let mut grouped: std::collections::BTreeMap<(String, String), (Decimal, Money, i64)> =
+                std::collections::BTreeMap::new();
+            for row in rows {
+                let row = row.map_err(storage)?;
+                let quantity = Decimal::from_str(&row.2).map_err(storage)?;
+                let entry = grouped
+                    .entry((row.0, row.1))
+                    .or_insert((Decimal::ZERO, Money::zero(), 0));
+                entry.0 += quantity;
+                entry.1 = entry.1 + parse_money(&row.3)?;
+                entry.2 += 1;
+            }
+            drop(stmt);
+            let item_summary = grouped
+                .into_iter()
+                .map(|((item_name, unit_name), (quantity, total, sale_count))| ItemActivity {
+                    item_name,
+                    unit_name,
+                    quantity: quantity.normalize().to_string(),
+                    total,
+                    sale_count,
+                })
+                .collect();
+
+            let price_rules = if party.kind == PartyKind::Wholesaler {
+                let mut stmt = conn
+                    .prepare("SELECT i.name,u.name,r.price,r.wholesaler_id FROM price_rules r JOIN items i ON i.id=r.item_id JOIN units u ON u.id=r.unit_id WHERE r.wholesaler_id IS NULL OR r.wholesaler_id=?1 ORDER BY r.wholesaler_id IS NULL, i.name, u.name")
+                    .map_err(storage)?;
+                let rows = stmt
+                    .query_map(params![party_id.to_string()], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                            row.get::<_, Option<String>>(3)?,
+                        ))
+                    })
+                    .map_err(storage)?;
+                let mut rules = Vec::new();
+                for row in rows {
+                    let row = row.map_err(storage)?;
+                    rules.push(ProfilePriceRule {
+                        item_name: row.0,
+                        unit_name: row.1,
+                        price: parse_money(&row.2)?,
+                        wholesaler_specific: row.3.is_some(),
+                    });
+                }
+                rules
+            } else {
+                Vec::new()
+            };
+
+            Ok(PartyProfile {
+                totals: ProfileTotals {
+                    sales_total,
+                    payments_total,
+                    opening_total,
+                    current_balance: party.balance,
+                    sale_count,
+                    payment_count,
+                    last_activity,
+                },
+                party,
+                enrolled_at,
+                sales,
+                payments,
+                ledger,
+                item_summary,
+                price_rules,
+                has_more_sales,
+                has_more_payments,
+                has_more_ledger,
+            })
         })
     }
 

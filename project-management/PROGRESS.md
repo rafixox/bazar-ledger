@@ -63,6 +63,17 @@ Timezone: Asia/Dhaka
   Release dispatch 51917961196 success on all three platforms unsigned.
 - Details: `phase-reports/2026-12-26-session-3.md`.
 
+## 2026-12-26 radius rule and party profiles
+
+- DEC-011/TASK-411 DONE: max 4px corner radius everywhere, tokens
+  `--radius-sm: 2px` / `--radius: 4px`, guard test. Commit `4abe466`.
+- TASK-412 DONE: farmer and wholesaler profile pages, all sections with
+  empty states, Rust `party_profile` totals (voided excluded), date
+  range, search, load more, in-place actions, name-click entry points.
+- Cargo 32 tests, npm 28 tests, fmt/clippy/lint/typecheck/build passed.
+  Screenshots: counter-light, farmer-profile, wholesaler-profile,
+  farmer-profile-empty (fictional data, real Tauri app under Xvfb).
+
 ## Next action
 
 1. BLK-009: reconcile when owner shares PRD.md.

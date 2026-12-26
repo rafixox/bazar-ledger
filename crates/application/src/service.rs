@@ -1,8 +1,8 @@
 use crate::ports::Store;
 use crate::{
     AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView,
-    SetPriceRule, UnitView,
+    LedgerEntryView, PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment,
+    RecordSale, SaleView, SetPriceRule, UnitView,
 };
 use bazar_domain::{resolve_price, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine};
 use std::sync::Arc;
@@ -375,6 +375,31 @@ impl LedgerService {
 
     pub fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError> {
         self.store.party_ledger(party_id)
+    }
+
+    pub fn party_profile(
+        &self,
+        party_id: Uuid,
+        from: Option<&str>,
+        to: Option<&str>,
+        search: &str,
+        limit: i64,
+        offset: i64,
+    ) -> Result<PartyProfile, AppError> {
+        if let Some(from) = from {
+            validate_date(from)?;
+        }
+        if let Some(to) = to {
+            validate_date(to)?;
+        }
+        self.store.party_profile(
+            party_id,
+            from,
+            to,
+            search.trim(),
+            limit.clamp(1, 200),
+            offset.max(0),
+        )
     }
 
     pub fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError> {

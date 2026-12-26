@@ -22,11 +22,12 @@ interface Props {
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
+  onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
 }
 
-export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged, notify }: Props) {
+export function Reports({ t, locale, dashboard, diagnostics, parties, onOpenProfile, onChanged, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -140,6 +141,13 @@ export function Reports({ t, locale, dashboard, diagnostics, parties, onChanged,
           }
         >
           {t.partyLedger}
+        </button>
+        <button
+          className="ghost"
+          disabled={!ledgerParty}
+          onClick={() => onOpenProfile(ledgerParty)}
+        >
+          {t.viewProfile}
         </button>
         <button
           className="ghost"

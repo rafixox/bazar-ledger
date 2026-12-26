@@ -70,6 +70,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-409 `DONE` - Keyboard workflow and duplicate-submit prevention (Alt+1..4, picker keyboard, guard; `dbc7daf`).
 - [x] TASK-410 `DONE` - Transaction workflow tests.
 - [x] TASK-411 `DONE` - Maximum 4px corner radius across the UI (DEC-011, radius tokens + guard test).
+- [x] TASK-412 `DONE` - Farmer and wholesaler profile pages: overview, selling/buying history, payments/receipts, ledger, item summary, wholesaler price rules, details, empty states, in-place actions, entry from master data, live ledger, payments, and reports.
 
 ## Phase 05 - Accounting and party ledgers
 
