@@ -15,6 +15,9 @@ Before changing code, read these files in order:
 7. `project-management/BLOCKERS.md`
 8. Relevant documents under `docs/`
 
+To run, test, or build locally (especially on a Mac), follow
+`HOW_TO_RUN_LOCAL.md` at the repository root. Docker is not used.
+
 Then inspect the repository, current branch, latest commit, and Git working tree. Verify previous progress against actual code and tests. Chat history is not the source of truth.
 
 ## 2. Product rules

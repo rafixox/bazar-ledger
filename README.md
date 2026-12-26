@@ -153,6 +153,9 @@ data-file location, and last backup under Reports.
 
 ## Development
 
+Running or building on a Mac, step by step with expected output:
+see [HOW_TO_RUN_LOCAL.md](HOW_TO_RUN_LOCAL.md). Docker is not needed.
+
 You need the latest stable Rust (rustup), Node.js 24, pnpm 10.15.0
 (the pinned package manager for this project), and the Tauri 2 system
 libraries for your OS.
