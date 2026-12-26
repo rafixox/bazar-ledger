@@ -30,18 +30,18 @@ Then inspect the repository, current branch, latest commit, and Git working tree
 ## 3. Engineering rules
 
 - Keep business rules in a shared, testable domain/service layer.
-- Do not duplicate accounting calculations in UI and server implementations.
+- Do not duplicate accounting calculations in the UI; the Rust domain layer owns them.
 - Use decimal-safe arithmetic for all monetary values. Never use binary floating point for money.
-- Use stable UUIDs for entities shared between devices/server.
+- Use stable UUIDs for entities (backup files move between computers).
 - Use database constraints and transactions to protect financial consistency.
 - Do not use a mutable cached balance as the only source of truth.
 - Preserve historical item/unit/price snapshots on transaction lines.
 - Do not hard-delete posted financial records. Use audited void/reversal operations.
 - A financial edit must preserve the old version and record the actor, timestamp, reason where required, and resulting changes.
-- A local business write and its sync outbox event must commit atomically.
-- Sync operations must be idempotent.
-- Never silently overwrite a concurrent update.
-- A network failure must never prevent local work.
+- A local business write, its ledger entries, and its audit record must commit atomically.
+- Backup import must be validated and atomic; a failed import leaves live data untouched.
+- Never silently overwrite current data on import; preview, confirm, and save a safety backup first.
+- The app is standalone (DEC-007): no server, hosted database, or network dependency may be introduced.
 - Do not introduce a dependency without explaining why it is needed.
 - Follow existing repository conventions unless there is a documented reason to change them.
 - Keep changes focused. Avoid unrelated refactoring.
@@ -51,8 +51,7 @@ Then inspect the repository, current branch, latest commit, and Git working tree
 - Never delete or reset user, production, or business data without explicit authorization.
 - Never overwrite uncommitted user changes.
 - Never commit secrets, credentials, tokens, private keys, or real customer data.
-- Do not place secrets in desktop client code.
-- Use TLS for remote communication.
+- Do not place secrets in desktop client code. There is no server or token.
 - Validate inputs in the Rust/domain/API layer, not only in the UI.
 - Keep diagnostics free of sensitive business and personal data by default.
 - Back up before risky migrations or destructive maintenance.

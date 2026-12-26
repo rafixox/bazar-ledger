@@ -23,9 +23,9 @@
 
 - [ ] Core workflows tested without internet.
 - [ ] Local data persists after restart.
-- [ ] Outbox persists after restart.
-- [ ] Interrupted sync recovers.
-- [ ] Duplicate sync event does not duplicate effects.
+- [ ] Backup file export/import round-trip verified.
+- [ ] Corrupt backup import leaves live data untouched.
+- [ ] Safety backup exists before import replaces data.
 - [ ] Backup succeeds.
 - [ ] Restore succeeds from generated backup.
 - [ ] Migration recovery tested.

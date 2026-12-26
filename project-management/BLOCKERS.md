@@ -26,7 +26,7 @@ Status: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `DEFERRED`.
 - Status: OPEN
 - Question: Will more than one computer record transactions for the same shop/market at the same time?
 - Why it matters: Determines device setup, synchronization conflicts, and concurrent editing scope.
-- Safe interim approach: Design stable IDs and sync metadata, but validate single-device MVP first.
+- Safe interim approach: Standalone single-device app (DEC-007); stable UUIDs keep backup files portable between computers. No sync.
 - Owner answer:
 - Decision reference:
 
@@ -109,5 +109,5 @@ Do not use this file as a general idea backlog. Feature ideas belong in the PRD 
 - Description: Pulled remote events are recorded in `sync_inbox` and stale revisions become conflicts, but events are not yet applied into local business tables. The Axum server's PostgreSQL store passed the CI postgres-sync job against a live PostgreSQL 17 service container (run 51912125785), but has not run against a production PostgreSQL; the Postgres connection currently uses NoTls, so TLS must be configured before production use. Bearer token auth exists; per-device credentials are not yet issued.
 - Impact: Single-device MVP is the supported mode; multi-device sync is not yet safe to enable for financial records.
 - Evidence: `crates/infrastructure/src/sync.rs` apply_remote_event; `apps/server/src/lib.rs` PgSyncStore.
-- Required owner action: Decide sync hosting/auth model when enabling Phase 09 fully.
-- Resolution and date:
+- Required owner action: None.
+- Resolution and date: Resolved 2026-12-26 out-of-scope by DEC-007 (owner: standalone app, no server). Sync code removed in `6857904`; schema v3 dropped sync tables preserving data.

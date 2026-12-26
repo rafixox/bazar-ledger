@@ -1,48 +1,59 @@
 # Project Progress
 
-Last updated: 2026-12-26
+Last updated: 2026-12-26 (session 2)
 Timezone: Asia/Dhaka
 
 ## Overall status
 
-- Current phase: Phase 01-09 first full implementation; Phase 10 release readiness next
-- Current task: TASK-108 (desktop build) and BLK-011 (sync materialization)
+- Current phase: standalone local app complete for MVP scope; Phase 10 release readiness
+- Current task: BLK-009 PRD reconciliation (waiting on owner); TASK-1005 next
 - Overall status: `IN_PROGRESS`
-- Repository: public `rafixox/bazar-ledger` (made public 2026-12-26 after secret scan), branch `main`
-- CI run 51912125785 passed all jobs: rust, frontend, tauri-linux, postgres-sync
+- Repository: public `rafixox/bazar-ledger`, branch `main`
+- Product shape: **standalone, no server** (DEC-007). Backup-file portability.
 
 ## Phase summary
 
 | Phase | Name | Status | Evidence |
 |---|---|---|---|
 | 00 | Discovery and product decisions | IN_PROGRESS | Interim decisions DEC-006; PRD missing BLK-009 |
-| 01 | Repository and desktop foundation | IN_PROGRESS | Tauri 2 + React/TS + Rust workspace scaffolded; native Linux check needs system libs (BLK-010), CI covers it |
-| 02 | Local database foundation | DONE | SQLite migrations, WAL/FULL sync, FKs, backup-before-migration, persistence tests |
-| 03 | Master data | IN_PROGRESS | Parties/items/units/price rules wired; item/unit edit UI pending |
-| 04 | Transaction entry and live ledger | IN_PROGRESS | Two-panel counter, multi-line sale, searchable selectors, live ledger, void; keyboard polish pending |
+| 01 | Repository and desktop foundation | DONE | Tauri 2 + React/TS + Rust workspace; installer workflow verified per platform (TASK-108) |
+| 02 | Local database foundation | DONE | SQLite schema v3, WAL/FULL, FKs, backup-before-migration, migration tests |
+| 03 | Master data | DONE | Parties/items/units/price rules + item/unit edit UI (`dbc7daf`) |
+| 04 | Transaction entry and live ledger | DONE | Two-panel counter, multi-line sale, custom searchable pickers, Alt+1..4, duplicate-submit guard |
 | 05 | Accounting and party ledgers | DONE | Domain + DB tests reconcile sale/payment/partial/opening/void |
-| 06 | Editing, reversals, and audit | DONE | Edit = preserve prior version in audit, reverse active ledger effects, repost, revision++; void/reversal tested |
-| 07 | Dashboard and reports | DONE | Dashboard, item activity by unit, party ledger, CSV export; PDF deferred |
-| 08 | Backup, restore, and portability | DONE | Manual + automatic daily backup (7 retained, verified) + safe restore with safety copy |
-| 09 | Server and PostgreSQL synchronization | IN_PROGRESS | Axum push/pull, idempotency, conflicts, outbox, diagnostics; remote materialization + live PG verification pending (BLK-011) |
-| 10 | Cross-platform release readiness | NOT_STARTED | Release workflow configured; installers unverified |
+| 06 | Editing, reversals, and audit | DONE | Edit = preserve prior version, reverse ledger effects, repost, revision++ |
+| 07 | Dashboard and reports | DONE | Dashboard, item activity by unit, party ledger, CSV export; PDF deferred TASK-707 |
+| 08 | Backup, restore, and portability | DONE | `.bazarledger` export/import with manifest+SHA-256, preview, safety backup; auto daily backup (7) |
+| 09 | Server synchronization | DEFERRED (out of scope) | DEC-007: owner removed server; sync code deleted `6857904`, BLK-011 closed |
+| 10 | Cross-platform release readiness | IN_PROGRESS | Release workflow builds Linux/macOS/Windows installers; unsigned; upgrade/install tests pending |
 | 11 | Post-MVP enhancements | DEFERRED | Post-MVP |
 
-## Verified this session (2026-12-26)
+## Verified session 2 (2026-12-26)
 
-- `rustc 1.101.0`, `cargo 1.101.0` (latest stable via rustup).
-- `cargo test --workspace`: 14 passed, 0 failed (7 domain accounting, 5 infrastructure store/backup/sync, 2 server sync/auth).
-- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
-- `cargo fmt --all`: applied.
-- `npm run build` (tsc + vite): passed. `npm test`: 2 passed. `npm run lint`: passed.
-- Feature commits pushed after each feature; see CHANGE_LOG.md.
+- Commits: `25d68d7` sync materialization (history, superseded by DEC-007),
+  `6857904` standalone pivot (server/contracts/sync removed, schema v3),
+  `80ecc95` clippy fix, `4925a48` backup-file export/import,
+  `dbc7daf` custom design-system controls + item/unit edit,
+  `024f3ee` installer verification workflow, `9b39d4c` Windows/macOS icons,
+  `11f1fbe` diagnostics wrap fix. Docs/PM/screenshots commit follows.
+- Server hardening (per-device credentials/TLS) was implemented locally then
+  discarded uncommitted per DEC-007; it is not product scope.
+- `cargo fmt --all --check`, clippy `-D warnings`: passed.
+- `cargo test --workspace`: 16 passed (7 domain, 9 infrastructure).
+- `npm run lint`, `npm test` (11 passed), `npm run build`: passed.
+- Grep: no native controls in `src/`; no server URL/token/pending-sync UI.
+- CI green: runs 51914336544, 51914683071, 51914953822, 51914969455, 51915923224.
+- Release dispatch 51914971464: Linux + macOS built, Windows failed
+  (missing icon.ico) → fixed `9b39d4c`; re-dispatch 51915926982:
+  **all three installer jobs success** with artifacts. TASK-108 DONE.
+- Screenshots refreshed from real Tauri app (Xvfb, fictional data, demo patch reverted).
 
 ## Blockers
 
-- BLK-009 PRD.md missing. BLK-010 Tauri Linux system libraries in sandbox. BLK-011 remote sync materialization + PostgreSQL TLS/live verification.
+- BLK-009 PRD.md missing (owner action). BLK-001..008 open interim decisions.
+- BLK-010 resolved. BLK-011 resolved out-of-scope (DEC-007).
 
 ## Next action
 
-1. TASK-108: verify Tauri desktop build (CI `tauri-linux` job / local libs), then `npm run tauri build` on Linux.
-2. TASK-602/604: sale and payment edit workflows with reversal + repost + audit.
-3. BLK-011: materialize pulled remote events into local tables with conflict UI.
+1. BLK-009: reconcile when owner shares PRD.md.
+2. TASK-1005/1006 upgrade + fresh-install tests; TASK-707 PDF decision.

@@ -8,7 +8,15 @@
 4. `project-management/PROGRESS.md`
 5. `project-management/TASKS.md`
 6. `project-management/BLOCKERS.md`
-7. `docs/ARCHITECTURE.md`, `docs/ACCOUNTING_RULES.md`, `docs/DECISIONS.md`
+7. `docs/ARCHITECTURE.md`, `docs/ACCOUNTING_RULES.md`, `docs/DECISIONS.md`,
+   `docs/BACKUP_FORMAT.md`
+
+## Product shape (do not regress)
+
+Standalone local desktop app (DEC-007): no server, no hosted DB, no sync, no
+server URL/token anywhere. Local SQLite is the only store; portability is the
+`.bazarledger` backup file. Custom design-system controls only — no native
+dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 
 ## Startup checklist
 
@@ -18,21 +26,17 @@
 
 ## Next task
 
-**TASK-108 - Verify development build and platform build strategy.**
+**BLK-009 reconciliation when the owner shares PRD.md** — compare interim
+assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
+Until then, in order:
 
-- Confirm CI `tauri-linux` and `postgres-sync` jobs pass on the latest push.
-- With Tauri system libraries installed, run `cargo check --manifest-path src-tauri/Cargo.toml`,
-  then `npm run tauri build` on Linux and record the artifact.
-- Record macOS/Windows installer status honestly (release workflow exists, unverified).
-
-## Then
-
-1. TASK-602/604: sale/payment edit = preserve prior version, reverse ledger effects,
-   repost corrected record, audit with reason, enqueue sync events, all atomic + tests.
-2. BLK-011: materialize pulled remote events into local tables; conflict resolution UI;
-   PostgreSQL TLS configuration for the server.
-3. TASK-802 automatic backup with retention; item/unit edit + deactivate UI.
-4. Phase 10: tagged release via `.github/workflows/release.yml`, installer smoke tests.
+1. TASK-1005: upgrade/migration tests (install older schema DB, open with
+   current build, data preserved; backup-before-migration verified).
+2. TASK-1006: fresh install + uninstall/reinstall smoke test per platform
+   (needs real macOS/Windows machines or CI artifacts run manually).
+3. TASK-707: PDF/print reports — only if owner approves scope.
+4. Code signing for installers (macOS notarization, Windows certificate)
+   before public distribution; currently unsigned.
 
 ## Handoff requirements
 

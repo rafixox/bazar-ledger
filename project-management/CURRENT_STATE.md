@@ -1,6 +1,6 @@
 # Current Project State
 
-Last updated: 2026-12-26
+Last updated: 2026-12-26 (session 2)
 
 ## Repository
 
@@ -10,53 +10,93 @@ Last updated: 2026-12-26
 - Application version: 0.1.0
 - PRD: **missing** (BLK-009); interim decisions in `docs/DECISIONS.md` DEC-006
 
+## Product shape (DEC-007, owner decision 2026-12-26)
+
+Standalone local desktop app. **No server, no hosted database, no sync, no
+online registration.** Local SQLite inside the installed Tauri app is the only
+data store. Portability is file-based: one-click backup to a
+`.bazarledger` file the owner keeps, import that file later (preview,
+confirm, safety backup first), edit, and re-backup. Do not reintroduce a
+server/sync without a new owner decision.
+
 ## Architecture
 
 - Rust workspace: `crates/domain` (pure accounting, decimal-safe money/quantity),
-  `crates/contracts` (versioned sync DTOs), `crates/application` (use cases + Store port),
-  `crates/infrastructure` (SQLite, backup/restore, sync client/outbox),
-  `apps/server` (Axum sync API, PostgreSQL event store, in-memory dev store),
+  `crates/application` (use cases + Store port),
+  `crates/infrastructure` (SQLite, backup-file export/import, auto backup),
   `src-tauri` (Tauri 2 desktop shell + typed commands, excluded from workspace so
   headless CI can test the core without GUI libraries).
 - Frontend: feature-sliced React + TypeScript (`src/features/*`, `src/shared/*`),
   dark/light/system themes, Bangla/English i18n, two-panel counter layout.
-- No accounting logic in UI or server; both go through the domain/application layer
-  (server stores sync events only).
+- Custom design-system controls only (`src/shared/ui/`): SearchableSelect,
+  DatePicker, TimePicker, Checkbox, SearchInput. No native/browser/OS
+  dropdowns, date/time pickers, checkboxes, or search components anywhere
+  (owner requirement). OS file dialogs for backup/import/CSV are allowed.
+- No accounting logic in UI; the domain/application layer owns it.
 
 ## Verified implementation
 
 - Master data: farmers, wholesalers, items, units (seeded kg/bag/crate/piece/maund/palla),
-  general + wholesaler-specific price rules with documented precedence.
-- Sales: header + multi-line, snapshots, atomic sale + 2 ledger entries + audit + outbox.
+  general + wholesaler-specific price rules with documented precedence;
+  item/unit edit + active toggle with revision/audit.
+- Sales: header + multi-line, snapshots, atomic sale + 2 ledger entries + audit.
 - Payments/receipts: separate explicit events, partial settlement, void with reversal.
+- Audited sale/payment edits: prior version preserved, ledger effects reversed,
+  reposted, revision++.
 - Opening balances, party ledgers with running balance, dashboard, item activity
   grouped by unit (incompatible units never combined), CSV export.
-- Backup: VACUUM INTO + integrity verification; restore verifies, takes safety copy first.
-- Sync: durable outbox, idempotent push (event id + idempotency key), checkpoint pull,
-  stale-revision conflicts recorded, bearer-token auth on server when configured,
-  compact DB/sync/backup/version status in UI header/footer + diagnostics screen.
-- CI: Rust fmt/clippy/test, frontend lint/test/build, Tauri Linux check, PostgreSQL smoke.
+- Backup file: `bazar-ledger-backup-YYYY-MM-DD-HHMM.bazarledger` (zip with
+  `database.sqlite` snapshot + `manifest.json` counts/versions + SHA-256),
+  atomic temp+rename write. Import validates manifest/checksum/integrity/schema,
+  previews counts/totals, requires confirmation, saves a safety backup of
+  current data first, replaces atomically; corrupt/wrong-version files fail
+  clearly with live data untouched. Legacy plain `.db` backups import through
+  the same flow. Replace-only; no merge. See `docs/BACKUP_FORMAT.md`.
+- Automatic daily local backup with retention (7), restore from those files.
+- Diagnostics: database health, data file path, schema/app version, last backup.
+  No sync/server fields anywhere.
+- Keyboard: Alt+1..4 view shortcuts, full picker keyboard support,
+  duplicate-submit guard, farmer picker autofocus on counter.
 
 ## Database
 
-- Local: SQLite, schema version 1 (`PRAGMA user_version`), WAL, synchronous=FULL, FKs on.
-- Central: PostgreSQL `sync_events`/`sync_conflicts` (apps/server/migrations/0001_sync.sql).
+- Local only: SQLite, schema version 3 (`PRAGMA user_version`), WAL,
+  synchronous=FULL, FKs on. Schema v3 dropped the former sync tables
+  (DEC-007) while preserving business data; backup-before-migration retained.
 
-## Tests (2026-12-26, actually run)
+## Tests (2026-12-26 session 2, actually run)
 
-- `cargo test --workspace`: 14 passed, 0 failed.
+- `cargo fmt --all --check`: passed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
-- `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
-- CI run 51912125785: all 4 jobs passed (rust, frontend, tauri-linux, postgres-sync
-  with live PostgreSQL service container). macOS/Windows installers: not verified here.
+- `cargo test --workspace`: **16 passed** (7 domain, 9 infrastructure incl.
+  backup round-trip, corrupt-import, safety-backup, legacy `.db`, schema-v3
+  migration preserving data), 0 failed.
+- `npm run lint`, `npm test` (**11 passed**: 2 i18n + 9 custom-controls),
+  `npm run build`: passed.
+- Grep proof: `src/` contains no `<select`, `type="date"`, `type="time"`,
+  `type="checkbox"`, or `type="search"`.
+- CI green on `6857904` (after clippy fix `80ecc95`), `4925a48` (run
+  51914683071), `dbc7daf` (run 51914953822), `024f3ee` (run 51914969455),
+  `9b39d4c` (run 51915923224).
+- Installer verification (TASK-108): release workflow dispatch run
+  51914971464 built Linux + macOS (universal) installers; Windows failed on
+  missing `icons/icon.ico`, fixed in `9b39d4c` (full icon set generated).
+  Re-dispatch run 51915926982: **all three jobs success**, installer
+  artifacts uploaded for Linux/macOS/Windows (unsigned). Details in
+  `phase-reports/2026-12-26-session-2-standalone.md`.
+- README screenshots refreshed from the real Tauri app under Xvfb with
+  fictional sample data only (temporary demo patch reverted, not committed).
 
 ## Known gaps
 
-- Pulled remote events are inbox-recorded and conflict-checked but not yet
-  materialized into local business tables (BLK-011). Single-device MVP is the
-  supported mode until then. Repository is public: never commit secrets or real data.
-- Automatic backup (TASK-802), item/unit edit UI, PDF reports (deferred).
+- PRD.md missing (BLK-009) — owner to share; reconcile interim assumptions then.
+- BLK-001..008 product questions open with safe interim approaches.
+- PDF reports deferred (TASK-707). Merge-import intentionally not implemented.
+- Installers are unsigned; OS Gatekeeper/SmartScreen warnings expected until
+  code signing is set up.
 
 ## Handoff
 
-Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: TASK-108, then BLK-011.
+Read `NEXT_STEPS.md` and `BLOCKERS.md`. Next task: reconcile PRD when shared
+(BLK-009); otherwise TASK-1005/1006 upgrade + fresh-install tests, then
+TASK-707 PDF decision.

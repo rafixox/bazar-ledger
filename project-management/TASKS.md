@@ -32,7 +32,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-105 `DONE` - Add application logging and error handling.
 - [x] TASK-106 `DONE` - Configure formatting, linting, and tests.
 - [x] TASK-107 `DONE` - Add developer setup documentation.
-- [ ] TASK-108 `IN_PROGRESS` - Verify development build and platform build strategy.
+- [x] TASK-108 `DONE` - Verify development build and platform build strategy (release run 51915926982: Linux/macOS/Windows installers built).
 
 ## Phase 02 - Local database foundation
 
@@ -51,8 +51,8 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-303 `DONE` - Wholesaler model and repository.
 - [x] TASK-304 `DONE` - Wholesaler management UI.
 - [x] TASK-305 `DONE` - Item model and repository.
-- [ ] TASK-306 `IN_PROGRESS` - Item management UI and quick-create flow.
-- [ ] TASK-307 `IN_PROGRESS` - Unit and item-unit configuration.
+- [x] TASK-306 `DONE` - Item management UI and quick-create flow (edit + active toggle, `dbc7daf`).
+- [x] TASK-307 `DONE` - Unit and item-unit configuration (edit + active toggle, `dbc7daf`).
 - [x] TASK-308 `DONE` - Default item/unit pricing.
 - [x] TASK-309 `DONE` - Wholesaler-specific price rules.
 - [x] TASK-310 `DONE` - Master data validation and tests.
@@ -67,7 +67,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-406 `DONE` - Quantity, suggested price, and override inputs.
 - [x] TASK-407 `DONE` - Local transaction save.
 - [x] TASK-408 `DONE` - Live recent-transaction ledger.
-- [ ] TASK-409 `IN_PROGRESS` - Keyboard workflow and duplicate-submit prevention.
+- [x] TASK-409 `DONE` - Keyboard workflow and duplicate-submit prevention (Alt+1..4, picker keyboard, guard; `dbc7daf`).
 - [x] TASK-410 `DONE` - Transaction workflow tests.
 
 ## Phase 05 - Accounting and party ledgers
@@ -89,7 +89,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-603 `DONE` - Transaction void/reversal workflow.
 - [x] TASK-604 `DONE` - Payment edit workflow.
 - [x] TASK-605 `DONE` - Payment void/reversal workflow.
-- [ ] TASK-606 `IN_PROGRESS` - Atomic recalculation and rollback tests.
+- [x] TASK-606 `DONE` - Atomic recalculation and rollback tests (edit/void reversal tests in infrastructure suite).
 - [x] TASK-607 `DONE` - Revision metadata and conflict groundwork.
 
 ## Phase 07 - Dashboard and reports
@@ -112,24 +112,21 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`,
 - [x] TASK-805 `DONE` - Full data export.
 - [x] TASK-806 `DONE` - Backup/restore integration tests.
 
-## Phase 09 - Server and PostgreSQL synchronization
+## Phase 09 - Server synchronization (OUT OF SCOPE, DEC-007)
 
-- [x] TASK-901 `DONE` - Rust API service foundation.
-- [x] TASK-902 `DONE` - PostgreSQL schema and migrations.
-- [ ] TASK-903 `IN_PROGRESS` - Device identity and registration strategy.
-- [x] TASK-904 `DONE` - Local sync outbox.
-- [x] TASK-905 `DONE` - Idempotent push endpoint.
-- [x] TASK-906 `DONE` - Pull/checkpoint endpoint.
-- [x] TASK-907 `DONE` - Retry and backoff.
-- [x] TASK-908 `DONE` - Conflict detection and resolution.
-- [x] TASK-909 `DONE` - Sync status and diagnostics UI.
-- [ ] TASK-910 `IN_PROGRESS` - Offline/reconnect/duplicate-sync tests.
+Owner decision 2026-12-26: standalone local app, no server/hosted DB/sync.
+Sync server, contracts, client, and outbox were removed in `6857904`; schema
+v3 dropped sync tables preserving business data. Earlier sync work
+(`25d68d7` materialization) is history only. Do not reintroduce without a
+new owner decision. Portability is the `.bazarledger` backup file (Phase 08).
+
+- TASK-901..910 `DEFERRED` (out of scope per DEC-007).
 
 ## Phase 10 - Cross-platform release readiness
 
-- [ ] TASK-1001 `NOT_STARTED` - macOS build and installer.
-- [ ] TASK-1002 `NOT_STARTED` - Windows build and installer.
-- [ ] TASK-1003 `NOT_STARTED` - Linux build and package.
+- [x] TASK-1001 `DONE` - macOS build and installer (universal, run 51915926982; unsigned).
+- [x] TASK-1002 `DONE` - Windows build and installer (run 51915926982; unsigned).
+- [x] TASK-1003 `DONE` - Linux build and package (run 51915926982).
 - [ ] TASK-1004 `IN_PROGRESS` - Versioning and release notes.
 - [ ] TASK-1005 `NOT_STARTED` - Upgrade and migration tests.
 - [ ] TASK-1006 `NOT_STARTED` - Fresh install and uninstall/reinstall tests.
@@ -164,3 +161,17 @@ For each substantial task, add or link a detail section:
 - `npm run build`, `npm test` (2 passed), `npm run lint`: passed.
 - CI run 51912125785: rust, frontend, tauri-linux, and postgres-sync (live PostgreSQL) jobs all passed.
 - Remaining known gaps: PRD.md missing (BLK-009), automatic backup (TASK-802), remote sync events are recorded/conflict-checked locally but not yet materialized into local business tables (BLK-011), PostgreSQL live check only in CI, macOS/Windows installers unverified.
+
+## Session 2 evidence (2026-12-26, standalone pivot)
+
+- `25d68d7` feat: materialize pulled sync events into local ledger (superseded by DEC-007; history only).
+- `6857904` refactor: make Bazar Ledger a standalone local app without server sync (schema v3, sync tables dropped, data preserved; migration test).
+- `80ecc95` fix: clear clippy warnings after sync removal (CI 51914336544 success).
+- `4925a48` feat: add self-contained backup file export and import (CI 51914683071 success).
+- `dbc7daf` feat: replace native controls with custom design-system pickers (CI 51914953822 success; TASK-306/307/409).
+- `024f3ee` ci: verify desktop installers on manual release runs (CI 51914969455 success).
+- `9b39d4c` fix: add Windows and macOS app icons for installers (CI 51915923224 success; also carried the staged `docs/API_SPECIFICATION.md` deletion from the standalone docs sweep).
+- `11f1fbe` fix: wrap long diagnostics values inside the panel.
+- Tests: `cargo test --workspace` 16 passed; clippy `-D warnings` passed; `npm run lint`/`npm test` (11)/`npm run build` passed; grep proof no native controls in `src/`.
+- Installers: release dispatch 51914971464 built Linux + macOS, Windows failed on missing `icon.ico` (fixed `9b39d4c`); re-dispatch 51915926982 all three jobs success with artifacts (TASK-108/1001/1002/1003 DONE, unsigned).
+- Screenshots refreshed from the real Tauri app under Xvfb (fictional data; temporary demo patch reverted, never committed).

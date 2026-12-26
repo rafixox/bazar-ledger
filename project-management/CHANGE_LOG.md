@@ -33,3 +33,26 @@ tauri-linux, postgres-sync). A local release binary build
 (`npm run tauri build -- --no-bundle`) was started but stopped after ~7 minutes
 under LTO before completion, so no local release binary is claimed; installer
 verification remains Phase 10 / TASK-108.
+
+## 2026-12-26 - Session 2: standalone pivot, backup file, custom controls
+
+Owner decisions: standalone local app with no server/hosted DB/sync
+(DEC-007, BLK-011 closed out-of-scope); custom design-system controls only,
+no native dropdown/date/time/checkbox/search components.
+
+- `25d68d7` feat: materialize pulled sync events into local ledger (superseded by DEC-007; history only)
+- `6857904` refactor: make Bazar Ledger a standalone local app without server sync (schema v3)
+- `80ecc95` fix: clear clippy warnings after sync removal
+- `4925a48` feat: add self-contained backup file export and import (`.bazarledger`, manifest + SHA-256)
+- `dbc7daf` feat: replace native controls with custom design-system pickers (+ item/unit edit, Alt+1..4)
+- `024f3ee` ci: verify desktop installers on manual release runs
+- `9b39d4c` fix: add Windows and macOS app icons for installers
+- `11f1fbe` fix: wrap long diagnostics values inside the panel
+- docs: standalone README/docs, refreshed screenshots, PM evidence
+
+Verification: `cargo fmt --check` passed; clippy `-D warnings` passed;
+`cargo test --workspace` 16 passed; `npm run lint` passed; `npm test` 11
+passed; `npm run build` passed; grep proof no native controls in `src/`.
+CI green runs 51914336544, 51914683071, 51914953822, 51914969455,
+51915923224. Installer evidence in
+`phase-reports/2026-12-26-session-2-standalone.md`.

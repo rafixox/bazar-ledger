@@ -9,8 +9,8 @@ The app is a market-counter tool. The operator may use it repeatedly during a bu
 Primary desktop layout:
 - Left: transaction entry.
 - Right: recent/live ledger.
-- Compact header: market/date, local status, sync state.
-- Compact footer/summary: daily turnover, received, paid, outstanding, pending sync.
+- Compact header: market/date, local database status.
+- Compact footer/summary: daily turnover, received, paid, outstanding.
 
 Target proportions:
 - Entry panel: approximately 40-45%.
@@ -96,3 +96,13 @@ Avoid hard-coded UI strings.
 ## 9. Usability validation
 
 Test with someone unfamiliar with the app. Ask them to enroll parties, add an item/unit, enter a sale, edit it, record a partial payment, and find a balance. Measure completion time, clicks, and mistakes. Record findings and resulting changes.
+
+## Custom controls (owner requirement, 2026-12-26)
+
+Never use native/browser/OS dropdowns, date or time pickers, checkboxes,
+or browser search components; they feel low-quality. Use the custom
+design-system components in `src/shared/ui/` (SearchableSelect,
+DatePicker, TimePicker, Checkbox, SearchInput), matching dark/light
+themes, keyboard-first, accessible, Bangla/English. The searchable
+picker itself is the search; do not duplicate a separate search box next
+to a dropdown.

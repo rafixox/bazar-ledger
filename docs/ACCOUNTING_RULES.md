@@ -88,7 +88,7 @@ An edit must be atomic:
 2. Reverse the prior financial effects.
 3. Apply the corrected transaction effects.
 4. Record audit details.
-5. Queue sync event(s).
+5. Record the audit entry.
 6. Commit all changes together.
 
 If any operation fails, roll back the entire edit.
@@ -139,4 +139,4 @@ Tests and diagnostics must verify:
 - Every reversal negates its source effect exactly once.
 - Party balance equals opening balance plus signed ledger movements.
 - Report totals reconcile with source records.
-- Replaying a sync event does not change totals after the first successful application.
+- Importing a backup replaces data atomically after validation; a corrupt file changes nothing.

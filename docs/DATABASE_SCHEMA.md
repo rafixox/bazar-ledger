@@ -2,7 +2,7 @@
 
 ## 1. General conventions
 
-- Use UUID primary keys for records shared between desktop and server.
+- Use UUID primary keys for records (backup files move between computers).
 - Store timestamps in UTC; display using the configured market timezone.
 - Store business date separately where needed.
 - Use decimal-safe types for quantity and money.
@@ -29,8 +29,6 @@
 | payments | Farmer payments and wholesaler receipts |
 | ledger_entries | Financial movements |
 | audit_logs | Change history |
-| sync_outbox | Pending local events |
-| sync_checkpoints | Pull/push progress |
 | app_settings | Local preferences |
 
 ## 3. Suggested transaction fields
@@ -109,22 +107,12 @@ An audit record should capture:
 - Reason where required.
 - Related command/event ID.
 
-## 7. Sync fields
+## 7. Standalone note (DEC-007)
 
-Each sync event should contain:
-- Event ID.
-- Entity ID.
-- Entity type.
-- Event type.
-- Device ID.
-- Market ID.
-- Entity revision.
-- Payload version.
-- Created timestamp.
-- Retry count.
-- Last error code.
-- Acknowledgement timestamp.
-
+There is no sync or server. Schema v3 dropped the former sync tables
+(`sync_outbox`, `sync_inbox`, `sync_conflicts`, `sync_checkpoints`,
+`sync_id_aliases`) while preserving all business data. Portability is the
+`.bazarledger` backup file; see `docs/BACKUP_FORMAT.md`.
 ## 8. Indexes to evaluate
 
 - Transactions by business date and time.
@@ -133,7 +121,5 @@ Each sync event should contain:
 - Transaction lines by item and date.
 - Payments by party and date.
 - Ledger entries by party and business time.
-- Outbox by status and creation time.
-- Unique event/idempotency key.
 
 This is a schema plan, not executable migration SQL. Final migrations must be based on approved accounting decisions and repository conventions.

@@ -175,25 +175,13 @@ Exit criteria:
 - Restore creates a safety copy first.
 - Data integrity checks pass after restore.
 
-## Phase 09 - Server and PostgreSQL synchronization
+## Phase 09 - Server synchronization (OUT OF SCOPE, DEC-007)
 
-**Goal:** Add an online central copy without making the desktop dependent on it.
-
-Deliverables:
-- Rust API service.
-- PostgreSQL schema/migrations.
-- Device identity.
-- Sync outbox and checkpoints.
-- Push/pull APIs.
-- Idempotency and retry logic.
-- Conflict detection.
-- Sync diagnostics.
-
-Exit criteria:
-- Offline changes sync after reconnection.
-- Repeated events do not duplicate records.
-- Failed sync does not block local operations.
-- Conflict behavior is tested and documented.
+The owner decided the app is standalone: no server, no hosted database, no
+sync. Portability is the `.bazarledger` backup file (export, keep the file,
+import, edit, re-backup). Former sync code was removed in `6857904`; schema
+v3 dropped the sync tables while preserving business data. This phase is
+closed and must not be reintroduced without a new owner decision.
 
 ## Phase 10 - Cross-platform release readiness
 
@@ -245,7 +233,7 @@ Dashboard + reports
        |
 Backup + restore
        |
-API + PostgreSQL sync
+Backup file portability
        |
 Cross-platform release
        |

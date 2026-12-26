@@ -5,7 +5,7 @@
 "Observable" has two meanings in this project:
 
 1. **Development observability:** Any AI agent or developer can see exactly what has been completed, what is in progress, what remains, and what is blocked.
-2. **Application observability:** The operator can see local database health, sync state, backup state, and useful diagnostics.
+2. **Application observability:** The operator can see local database health, backup state, and useful diagnostics.
 
 This document defines both. The project-management files are the durable source of development progress.
 
@@ -74,11 +74,7 @@ If any answer is missing, improve the handoff files before stopping.
 
 Show in the desktop app:
 - Local database: healthy / warning / unavailable.
-- Internet: online / offline / unknown.
-- Sync: idle / syncing / pending / failed.
-- Pending event count.
-- Failed event count.
-- Last successful sync timestamp.
+- Data-file location.
 - Last backup timestamp and result.
 - App version.
 - Database schema version where useful.
@@ -103,7 +99,6 @@ Allow an operator to export a support bundle containing:
 - App version and OS.
 - Schema version.
 - Recent safe application errors.
-- Sync event IDs and safe error codes.
 - Backup status.
 - Relevant timestamps.
 
@@ -114,7 +109,7 @@ Clearly warn before exporting. Business records and personal details should be e
 Track internally:
 - Local transaction save failures.
 - Database open/migration failures.
-- Sync success/failure counts.
+- Backup export/import success/failure counts.
 - Retry counts.
 - Conflict counts.
 - Backup failures.

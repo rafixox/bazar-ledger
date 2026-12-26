@@ -45,17 +45,14 @@
 - Backup and restore.
 - Corruption/invalid database handling.
 
-## 4. Synchronization tests
+## 4. Backup file tests (standalone, DEC-007)
 
-- Outbox event creation in same transaction as local write.
-- Server accepts event.
-- Duplicate event is idempotent.
-- Retry after timeout.
-- Reconnect after offline period.
-- Partial batch result.
-- Stale revision conflict.
-- Conflict resolution audit.
-- Client checkpoint is not advanced before local apply succeeds.
+- Export produces a verifiable `.bazarledger` file (manifest + SHA-256).
+- Import round-trip: parties, items, sales, payments, and balances survive.
+- Corrupt or wrong-version file fails clearly; live data untouched.
+- Safety backup of current data exists before import replaces it.
+- Legacy plain `.db` backups preview and import through the same flow.
+- Older schema backups migrate on restore; newer schema is rejected.
 
 ## 5. Offline end-to-end tests
 
