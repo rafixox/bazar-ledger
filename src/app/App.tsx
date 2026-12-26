@@ -107,7 +107,6 @@ export function App() {
           <h1>{t.appName}</h1>
           <small>
             {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}
-            {" · "}{t.pendingSync}: {diagnostics?.pending_sync ?? "—"}
             {" · "}v{diagnostics?.app_version ?? "0.1.0"}
           </small>
         </div>
@@ -209,7 +208,6 @@ export function App() {
         <span>{t.paid}: <strong>{formatMoney(dashboard?.paid)}</strong></span>
         <span>{t.farmerPayable}: <strong>{formatMoney(dashboard?.farmer_payable)}</strong></span>
         <span>{t.wholesalerOutstanding}: <strong>{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
-        <span>{t.pendingSync}: <strong>{dashboard?.pending_sync ?? "—"}</strong></span>
       </footer>
     </div>
   );

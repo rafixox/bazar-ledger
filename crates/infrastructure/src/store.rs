@@ -1,9 +1,8 @@
-use crate::schema::{MIGRATION_V1, MIGRATION_V2, SCHEMA_VERSION};
+use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, SCHEMA_VERSION};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, ItemActivity, ItemView, LedgerEntryView, PartyView,
     PaymentView, PriceRuleView, SaleLineView, SaleView, Store, UnitView,
 };
-use bazar_contracts::{SyncEvent, PAYLOAD_VERSION};
 use bazar_domain::{
     opening_balance_entry, payment_entry, reverse_entry, sale_entries, LedgerEntry, Money, Party,
     PartyKind, Payment, PaymentDirection, PriceRule, Quantity, RecordStatus, Sale,
@@ -93,6 +92,9 @@ impl SqliteStore {
             if current < 2 {
                 tx.execute_batch(MIGRATION_V2).map_err(storage)?;
             }
+            if current < 3 {
+                tx.execute_batch(MIGRATION_V3).map_err(storage)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
@@ -144,11 +146,6 @@ impl SqliteStore {
             )
             .map_err(storage)?;
         }
-        tx.execute(
-            "INSERT OR IGNORE INTO sync_checkpoints(id,pull_checkpoint) VALUES(1,0)",
-            [],
-        )
-        .map_err(storage)?;
         tx.commit().map_err(storage)?;
         Ok((market_id, device_id))
     }
@@ -270,50 +267,6 @@ impl SqliteStore {
         )
         .map_err(storage)?;
         Ok(())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn enqueue(
-        tx: &Transaction<'_>,
-        market_id: Uuid,
-        device_id: Uuid,
-        entity_type: &str,
-        entity_id: Uuid,
-        event_type: &str,
-        revision: i64,
-        payload: serde_json::Value,
-    ) -> Result<SyncEvent, AppError> {
-        let event = SyncEvent {
-            event_id: Uuid::new_v4(),
-            entity_type: entity_type.to_string(),
-            entity_id,
-            market_id,
-            device_id,
-            event_type: event_type.to_string(),
-            revision,
-            payload_version: PAYLOAD_VERSION,
-            payload,
-            created_at: now(),
-            idempotency_key: format!("{entity_type}:{entity_id}:{revision}:{event_type}"),
-        };
-        tx.execute(
-            "INSERT INTO sync_outbox(event_id,entity_type,entity_id,market_id,device_id,event_type,revision,payload_version,payload_json,idempotency_key,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
-            params![
-                event.event_id.to_string(),
-                event.entity_type,
-                event.entity_id.to_string(),
-                market_id.to_string(),
-                device_id.to_string(),
-                event.event_type,
-                revision,
-                PAYLOAD_VERSION,
-                serde_json::to_string(&event).map_err(storage)?,
-                event.idempotency_key,
-                event.created_at
-            ],
-        )
-        .map_err(storage)?;
-        Ok(event)
     }
 
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
@@ -485,7 +438,6 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             let payload = serde_json::to_value(&party).map_err(storage)?;
             Self::audit(&tx, "party", party.id, "created", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "party", party.id, "party_created", 1, payload)?;
             tx.commit().map_err(storage)?;
             Self::party_view(conn, party.id)
         })
@@ -515,7 +467,6 @@ impl Store for SqliteStore {
                 .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "kind": kind, "name": name, "phone": phone, "address": address, "active": active, "revision": revision});
             Self::audit(&tx, "party", id, "updated", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "party", id, "party_updated", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::party_view(conn, id)
         })
@@ -558,16 +509,6 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "revision": 1});
             Self::audit(&tx, "item", id, "created", &payload, None, self.device_id)?;
-            Self::enqueue(
-                &tx,
-                self.market_id,
-                self.device_id,
-                "item",
-                id,
-                "item_created",
-                1,
-                payload,
-            )?;
             tx.commit().map_err(storage)?;
             Ok(ItemView {
                 id,
@@ -609,7 +550,6 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "revision": 1});
             Self::audit(&tx, "unit", id, "created", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "unit", id, "unit_created", 1, payload)?;
             tx.commit().map_err(storage)?;
             Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true })
         })
@@ -688,7 +628,6 @@ impl Store for SqliteStore {
             };
             let payload = serde_json::json!({"id": id, "item_id": item_id, "unit_id": unit_id, "wholesaler_id": wholesaler_id, "price": price.to_string(), "revision": revision});
             Self::audit(&tx, "price_rule", id, "set", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "price_rule", id, "price_rule_set", revision, payload)?;
             tx.commit().map_err(storage)?;
             Ok(PriceRuleView { id, item_id, unit_id, wholesaler_id, price })
         })
@@ -796,8 +735,6 @@ impl Store for SqliteStore {
             }
             let payload = serde_json::to_value(&sale).map_err(storage)?;
             Self::audit(&tx, "sale", sale.id, "posted", &payload, None, self.device_id)?;
-            let event_payload = serde_json::json!({"sale": payload, "business_date": business_date, "note": note});
-            Self::enqueue(&tx, self.market_id, self.device_id, "sale", sale.id, "sale_posted", 1, event_payload)?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, sale.id)
         })
@@ -856,7 +793,6 @@ impl Store for SqliteStore {
             }
             let payload = serde_json::json!({"id": id, "status": "voided", "reason": reason, "revision": revision});
             Self::audit(&tx, "sale", id, "voided", &payload, Some(reason), self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "sale", id, "sale_voided", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, id)
         })
@@ -921,7 +857,6 @@ impl Store for SqliteStore {
                 ],
             )
             .map_err(storage)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "sale", sale.id, "sale_edited", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::sale_view(conn, sale.id)
         })
@@ -938,8 +873,6 @@ impl Store for SqliteStore {
             Self::insert_ledger(&tx, self.market_id, &payment_entry(&payment), business_date)?;
             let payload = serde_json::to_value(&payment).map_err(storage)?;
             Self::audit(&tx, "payment", payment.id, "posted", &payload, None, self.device_id)?;
-            let event_payload = serde_json::json!({"payment": payload, "business_date": business_date});
-            Self::enqueue(&tx, self.market_id, self.device_id, "payment", payment.id, "payment_posted", 1, event_payload)?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, payment.id)
         })
@@ -994,7 +927,6 @@ impl Store for SqliteStore {
             }
             let payload = serde_json::json!({"id": id, "status": "voided", "reason": reason, "revision": revision});
             Self::audit(&tx, "payment", id, "voided", &payload, Some(reason), self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "payment", id, "payment_voided", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, id)
         })
@@ -1057,7 +989,6 @@ impl Store for SqliteStore {
                 ],
             )
             .map_err(storage)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "payment", id, "payment_edited", revision, payload)?;
             tx.commit().map_err(storage)?;
             Self::payment_view(conn, id)
         })
@@ -1083,7 +1014,6 @@ impl Store for SqliteStore {
             Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
             let payload = serde_json::json!({"id": source_id, "party_id": party_id, "party_kind": party_kind, "amount": amount.to_string(), "business_date": business_date, "reference": reference, "revision": 1});
             Self::audit(&tx, "opening_balance", source_id, "posted", &payload, None, self.device_id)?;
-            Self::enqueue(&tx, self.market_id, self.device_id, "opening_balance", source_id, "opening_balance_posted", 1, payload)?;
             tx.commit().map_err(storage)?;
             Ok(LedgerEntryView {
                 id: entry.id,
@@ -1182,12 +1112,6 @@ impl Store for SqliteStore {
                     |row| row.get(0),
                 )
                 .map_err(storage)?;
-            let pending_sync: i64 = conn
-                .query_row("SELECT COUNT(*) FROM sync_outbox WHERE status='pending'", [], |row| row.get(0))
-                .map_err(storage)?;
-            let failed_sync: i64 = conn
-                .query_row("SELECT COUNT(*) FROM sync_outbox WHERE status IN ('failed','conflict')", [], |row| row.get(0))
-                .map_err(storage)?;
             Ok(Dashboard {
                 business_date: business_date.to_string(),
                 turnover,
@@ -1196,8 +1120,6 @@ impl Store for SqliteStore {
                 farmer_payable: balance_for("farmer")?,
                 wholesaler_outstanding: balance_for("wholesaler")?,
                 sale_count,
-                pending_sync,
-                failed_sync,
             })
         })
     }
@@ -1262,25 +1184,10 @@ impl Store for SqliteStore {
                 .optional()
                 .map_err(storage)
             };
-            let last_sync_at: Option<String> = conn
-                .query_row(
-                    "SELECT last_sync_at FROM sync_checkpoints WHERE id=1",
-                    [],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(storage)?
-                .flatten();
             Ok(Diagnostics {
                 database_healthy: integrity == "ok",
                 schema_version,
-                pending_sync: count("SELECT COUNT(*) FROM sync_outbox WHERE status='pending'")?,
-                failed_sync: count("SELECT COUNT(*) FROM sync_outbox WHERE status='failed'")?,
-                conflict_count: count(
-                    "SELECT COUNT(*) FROM sync_conflicts WHERE resolved_at IS NULL",
-                )?,
                 last_backup_at: setting("last_backup_at")?,
-                last_sync_at,
                 app_version: env!("CARGO_PKG_VERSION").to_string(),
                 market_id: self.market_id,
                 device_id: self.device_id,

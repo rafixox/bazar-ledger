@@ -149,19 +149,13 @@ pub struct Dashboard {
     pub farmer_payable: Money,
     pub wholesaler_outstanding: Money,
     pub sale_count: i64,
-    pub pending_sync: i64,
-    pub failed_sync: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Diagnostics {
     pub database_healthy: bool,
     pub schema_version: i64,
-    pub pending_sync: i64,
-    pub failed_sync: i64,
-    pub conflict_count: i64,
     pub last_backup_at: Option<String>,
-    pub last_sync_at: Option<String>,
     pub app_version: String,
     pub market_id: Uuid,
     pub device_id: Uuid,

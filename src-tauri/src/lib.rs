@@ -246,29 +246,6 @@ fn export_sales_csv(
     Ok(destination)
 }
 
-#[tauri::command]
-fn sync_now(
-    state: State<'_, AppState>,
-    base_url: String,
-    token: Option<String>,
-) -> Result<serde_json::Value, String> {
-    let pushed = state
-        .store
-        .push_to_server(&base_url, token.as_deref())
-        .map_err(map_error)?;
-    let pulled = state
-        .store
-        .pull_from_server(&base_url, token.as_deref())
-        .map_err(map_error)?;
-    Ok(serde_json::json!({
-        "accepted": pushed.accepted.len(),
-        "duplicates": pushed.duplicates.len(),
-        "conflicts": pushed.conflicts.len(),
-        "pulled": pulled.events.len(),
-        "checkpoint": pulled.checkpoint
-    }))
-}
-
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -317,8 +294,7 @@ pub fn run() {
             diagnostics,
             backup_database,
             restore_database,
-            export_sales_csv,
-            sync_now
+            export_sales_csv
         ])
         .run(tauri::generate_context!())
         .expect("error while running Bazar Ledger");

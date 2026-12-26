@@ -105,7 +105,7 @@ Do not use this file as a general idea backlog. Feature ideas belong in the PRD 
 - Resolution and date: Resolved 2026-12-26 - apt installed libwebkit2gtk-4.1-dev/libgtk-3-dev (gtk 3.24.41, webkit2gtk 2.52.6) and CI tauri-linux job passed (run 51912125785). macOS/Windows installers remain Phase 10 work.
 
 ### BLK-011 - Remote sync materialization and PostgreSQL live/TLS verification
-- Status: OPEN
+- Status: RESOLVED (out of scope, DEC-007: standalone local app, no server)
 - Description: Pulled remote events are recorded in `sync_inbox` and stale revisions become conflicts, but events are not yet applied into local business tables. The Axum server's PostgreSQL store passed the CI postgres-sync job against a live PostgreSQL 17 service container (run 51912125785), but has not run against a production PostgreSQL; the Postgres connection currently uses NoTls, so TLS must be configured before production use. Bearer token auth exists; per-device credentials are not yet issued.
 - Impact: Single-device MVP is the supported mode; multi-device sync is not yet safe to enable for financial records.
 - Evidence: `crates/infrastructure/src/sync.rs` apply_remote_event; `apps/server/src/lib.rs` PgSyncStore.

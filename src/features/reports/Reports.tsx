@@ -27,8 +27,6 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
   const [backupPath, setBackupPath] = useState("bazar-ledger-backup.db");
   const [restorePath, setRestorePath] = useState("");
   const [csvPath, setCsvPath] = useState("bazar-ledger-sales.csv");
-  const [serverUrl, setServerUrl] = useState("http://127.0.0.1:8080");
-  const [token, setToken] = useState("");
 
   async function run(action: () => Promise<string>) {
     try {
@@ -121,10 +119,7 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
             <div><dt>Schema</dt><dd>{diagnostics.schema_version}</dd></div>
-            <div><dt>{t.pendingSync}</dt><dd>{diagnostics.pending_sync}</dd></div>
-            <div><dt>Failed / conflicts</dt><dd>{diagnostics.failed_sync} / {diagnostics.conflict_count}</dd></div>
             <div><dt>{t.backup}</dt><dd>{diagnostics.last_backup_at ?? "—"}</dd></div>
-            <div><dt>{t.sync}</dt><dd>{diagnostics.last_sync_at ?? "—"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
         ) : (
@@ -145,19 +140,6 @@ export function Reports({ t, dashboard, diagnostics, parties, onChanged, notify 
           }}
         >
           {t.restore}
-        </button>
-        <label>{t.serverUrl}<input value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} /></label>
-        <label>{t.syncToken}<input type="password" value={token} onChange={(event) => setToken(event.target.value)} /></label>
-        <button
-          className="primary"
-          onClick={() =>
-            void run(async () => {
-              const result = await api.syncNow(serverUrl, token);
-              return `${t.sync}: accepted ${result.accepted}, duplicates ${result.duplicates}, conflicts ${result.conflicts}, pulled ${result.pulled}`;
-            })
-          }
-        >
-          {t.sync}
         </button>
       </section>
     </div>

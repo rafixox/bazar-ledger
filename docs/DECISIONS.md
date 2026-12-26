@@ -68,6 +68,18 @@ Record every material product, accounting, architecture, security, and delivery 
 
 ## New decision template
 
+## DEC-007 - Standalone local app, no server (2026-12-26)
+
+Owner decision superseding the docs-pack sync/server assumption: Bazar Ledger
+is a standalone installed desktop app. No hosted database, no sync server, no
+PostgreSQL/Axum hosting, no server URL or token anywhere in the product. Local
+SQLite in the app data directory is the only data store. Portability is
+file-based: the operator exports a self-contained backup file, keeps it, and
+imports it whenever needed, then edits and re-backs-up. The Axum/PostgreSQL
+sync server, sync contracts/client, and sync outbox were removed; schema v3
+drops the sync tables while preserving all business data. BLK-011 (server
+sync/TLS/device credentials) is closed as out of scope, not a blocker.
+
 ## DEC-XXX - Title
 - Status:
 - Date:

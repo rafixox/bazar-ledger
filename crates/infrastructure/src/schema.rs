@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -204,4 +204,12 @@ CREATE TABLE IF NOT EXISTS sync_id_aliases (
     local_id TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+"#;
+
+pub const MIGRATION_V3: &str = r#"
+DROP TABLE IF EXISTS sync_outbox;
+DROP TABLE IF EXISTS sync_inbox;
+DROP TABLE IF EXISTS sync_conflicts;
+DROP TABLE IF EXISTS sync_checkpoints;
+DROP TABLE IF EXISTS sync_id_aliases;
 "#;

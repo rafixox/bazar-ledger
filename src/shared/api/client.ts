@@ -37,18 +37,14 @@ export interface LedgerEntry {
 export interface Dashboard {
   business_date: string; turnover: string; received: string; paid: string;
   farmer_payable: string; wholesaler_outstanding: string; sale_count: number;
-  pending_sync: number; failed_sync: number;
 }
 export interface Diagnostics {
-  database_healthy: boolean; schema_version: number; pending_sync: number;
-  failed_sync: number; conflict_count: number; last_backup_at: string | null;
-  last_sync_at: string | null; app_version: string; market_id: string; device_id: string;
+  database_healthy: boolean; schema_version: number;
+  last_backup_at: string | null;
+  app_version: string; market_id: string; device_id: string;
 }
 export interface ItemActivity {
   item_name: string; unit_name: string; quantity: string; total: string; sale_count: number;
-}
-export interface SyncResult {
-  accepted: number; duplicates: number; conflicts: number; pulled: number; checkpoint: number;
 }
 
 export function isDesktop(): boolean {
@@ -99,6 +95,4 @@ export const api = {
   restore: (source: string) => call<string>("restore_database", { source }),
   exportCsv: (from: string, to: string, destination: string) =>
     call<string>("export_sales_csv", { from, to, destination }),
-  syncNow: (baseUrl: string, token: string) =>
-    call<SyncResult>("sync_now", { baseUrl, token: token || null }),
 };
