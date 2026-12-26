@@ -733,7 +733,8 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
 .master-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .master-toolbar .search-input { flex: 1 1 220px; margin: 0; }
 .master-toolbar .primary { width: auto; margin: 0; padding: 8px 16px; min-height: 38px; flex: none; }
-.master-list li { padding: 7px 0; }
+.master-list { max-height: calc(100vh - 415px); min-height: 180px; overflow-y: auto; margin: 4px 0; }
+.master-list li { padding: 5px 2px; }
 .master-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .master-row-icon { color: var(--muted); display: grid; place-items: center; flex: none; }
 .master-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
