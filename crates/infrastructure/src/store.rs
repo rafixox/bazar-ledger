@@ -818,7 +818,7 @@ impl Store for SqliteStore {
             }
             tx.execute(
                 "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
-                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note.clone(), revision, now(), sale.id.to_string()],
+                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.id.to_string()],
             )
             .map_err(storage)?;
             tx.execute(
@@ -836,14 +836,6 @@ impl Store for SqliteStore {
             for entry in sale_entries(&sale) {
                 Self::insert_ledger(&tx, self.market_id, &entry, business_date)?;
             }
-            let payload = serde_json::json!({
-                "before": serde_json::to_value(&before).map_err(storage)?,
-                "after": serde_json::to_value(&sale).map_err(storage)?,
-                "reason": reason,
-                "revision": revision,
-                "business_date": business_date,
-                "note": note
-            });
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'sale',?2,'edited',?3,?4,?5,?6,?7)",
                 params![
@@ -969,13 +961,6 @@ impl Store for SqliteStore {
                 revision,
             };
             Self::insert_ledger(&tx, self.market_id, &payment_entry(&corrected), business_date)?;
-            let payload = serde_json::json!({
-                "before": serde_json::to_value(&before).map_err(storage)?,
-                "after": serde_json::to_value(&corrected).map_err(storage)?,
-                "reason": reason,
-                "revision": revision,
-                "business_date": business_date
-            });
             tx.execute(
                 "INSERT INTO audit_logs(id,entity_type,entity_id,action,before_json,after_json,reason,device_id,created_at) VALUES(?1,'payment',?2,'edited',?3,?4,?5,?6,?7)",
                 params![
@@ -1172,9 +1157,6 @@ impl Store for SqliteStore {
             let schema_version: i64 = conn
                 .query_row("PRAGMA user_version", [], |row| row.get(0))
                 .map_err(storage)?;
-            let count = |sql: &str| -> Result<i64, AppError> {
-                conn.query_row(sql, [], |row| row.get(0)).map_err(storage)
-            };
             let setting = |key: &str| -> Result<Option<String>, AppError> {
                 conn.query_row(
                     "SELECT value FROM app_settings WHERE key=?1",
