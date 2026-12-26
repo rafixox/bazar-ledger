@@ -13,3 +13,5 @@ src-tauri/gen/
 .env.*
 !.env.example
 .DS_Store
+
+src-tauri/tauri.windows.conf.json
