@@ -24,7 +24,7 @@ import { DatePicker } from "../../shared/ui/DatePicker";
 import { BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
-import { EmptyState, SectionHeader } from "../../shared/ui/Section";
+import { EmptyState } from "../../shared/ui/Section";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -56,6 +56,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
   const [autoPreview, setAutoPreview] = useState<BackupPreview | null>(null);
   const [autoUnderstood, setAutoUnderstood] = useState(false);
+  const [tab, setTab] = useState<"daily" | "party" | "backup" | "diagnostics">("daily");
   const { busy, run: runBusy } = useBusy();
 
   useEffect(() => {
@@ -123,10 +124,31 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
     });
   }
 
+  const tabs = [
+    { id: "daily" as const, label: t.dailyReport, icon: <ChartIcon size={16} /> },
+    { id: "party" as const, label: t.partyLedger, icon: <BookIcon size={16} /> },
+    { id: "backup" as const, label: t.backupRestore, icon: <ShieldIcon size={16} /> },
+    { id: "diagnostics" as const, label: t.diagnostics, icon: <ShieldIcon size={16} /> },
+  ];
+
   return (
-    <div className="grid">
-      <section className="panel" aria-label={t.dailyReport}>
-        <SectionHeader icon={<ChartIcon size={18} />} title={t.dailyReport} />
+    <section className="panel master-panel" aria-label={t.reports}>
+      <div className="master-tabs" role="tablist" aria-label={t.reports}>
+        {tabs.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.id}
+            className={tab === entry.id ? "master-tab active" : "master-tab"}
+            onClick={() => setTab(entry.id)}
+          >
+            {entry.icon} {entry.label}
+          </button>
+        ))}
+      </div>
+      {tab === "daily" && (
+      <div aria-label={t.dailyReport}>
         {dashboard && (
           <dl className="stats">
             <div><dt>{t.turnover}</dt><dd>{formatMoney(dashboard.turnover)}</dd></div>
@@ -160,6 +182,7 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             </li>
           ))}
         </ul>
+        {activity.length === 0 && <EmptyState compact icon={<ChartIcon size={18} />} text={t.noItemActivity} />}
         <Pagination t={t} total={activity.length} page={activityPage} pageSize={pageSize} onPage={setActivityPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
         <button
           className="ghost"
@@ -183,10 +206,11 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         >
           <FileTextIcon size={14} /> {t.exportPdfDaily}
         </button>
-      </section>
+      </div>
+      )}
 
-      <section className="panel" aria-label={t.partyLedger}>
-        <SectionHeader icon={<BookIcon size={18} />} title={t.partyLedger} />
+      {tab === "party" && (
+      <div aria-label={t.partyLedger}>
         <SearchableSelect
           label={`${t.farmer} / ${t.wholesaler}`}
           emptyText={t.noPeoplePicker}
@@ -239,7 +263,9 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         >
           <FileTextIcon size={14} /> {t.exportPdfLedger}
         </button>
-        <ul className="rows compact-rows">
+        {!ledgerLoaded && <EmptyState compact icon={<BookIcon size={18} />} text={t.pickPartyFirst} />}
+        {ledgerLoaded && ledger.length === 0 && <EmptyState compact icon={<BookIcon size={18} />} text={t.noMovements} />}
+        <ul className="rows compact-rows master-list">
           {ledger.map((entry) => (
             <li key={entry.id}>
               <span>{entry.business_date} <small>{movementLabel(t, entry.movement_type)}</small></span>
@@ -250,10 +276,12 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
         {ledgerLoaded && (
           <Pagination t={t} total={ledgerTotal} page={ledgerPage} pageSize={pageSize} onPage={setLedgerPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
         )}
-      </section>
+      </div>
+      )}
 
-      <section className="panel" aria-label={t.backupRestore}>
-        <SectionHeader icon={<ShieldIcon size={18} />} title={t.backupRestore} description={t.backupRestoreHelp} />
+      {tab === "backup" && (
+      <div aria-label={t.backupRestore}>
+        <p className="hint">{t.backupRestoreHelp}</p>
         <p className="hint">{t.standaloneNote}</p>
         <button
           className="primary"
@@ -399,20 +427,38 @@ export function Reports({ t, locale, date, dashboard, diagnostics, parties, refr
             </button>
           </div>
         )}
-        <div className="reports-group"><SectionHeader icon={<ShieldIcon size={16} />} title={t.diagnostics} />
+      </div>
+      )}
+
+      {tab === "diagnostics" && (
+      <div aria-label={t.diagnostics}>
         {diagnostics ? (
+          <>
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
-            <div><dt>{t.databaseLocation}</dt><dd>{diagnostics.database_path ?? "-"}</dd></div>
+            <div><dt>{t.databaseLocation}</dt><dd className="path-cell">{diagnostics.database_path ?? "-"}</dd></div>
             <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
             <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? new Date(diagnostics.last_backup_at).toLocaleString(locale === "bn" ? "bn-BD" : "en-GB") : "-"}</dd></div>
             <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
           </dl>
+          {diagnostics.database_path && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                void navigator.clipboard?.writeText(diagnostics.database_path ?? "");
+                notify(t.copied);
+              }}
+            >
+              {t.copyPath}
+            </button>
+          )}
+          </>
         ) : (
           <EmptyState compact icon={<ShieldIcon size={18} />} title={t.diagnostics} text={t.diagnosticsUnavailable} actionLabel={t.retry} onAction={() => void onChanged()} />
         )}
-        </div>
-      </section>
-    </div>
+      </div>
+      )}
+    </section>
   );
 }

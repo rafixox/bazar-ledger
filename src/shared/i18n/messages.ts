@@ -88,7 +88,7 @@ const en = {
   lastBackup: "Last backup",
   created: "Created",
   salesTotal: "Sales total in backup",
-  standaloneNote: "Standalone app: all data stays on this computer. Keep your backup file safe; import it anytime to continue editing.",
+  standaloneNote: "All data stays on this computer. Keep your backup file safe.",
   importWarning: "Importing replaces the current data. A safety backup of the current data is saved first.",
   schema: "Schema version",
   records: "Records",
@@ -287,6 +287,11 @@ const en = {
   diagnosticsUnavailable: "Diagnostics are unavailable right now.",
   retry: "Try again",
   clearFilters: "Clear search and filter",
+  noItemActivity: "No item activity for these dates yet.",
+  pickPartyFirst: "Pick a farmer or wholesaler to see every movement.",
+  noMovements: "No movements for this party yet.",
+  copyPath: "Copy path",
+  copied: "Copied",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -577,6 +582,11 @@ const bn: Record<MessageKey, string> = {
   diagnosticsUnavailable: "এই মুহূর্তে ডায়াগনস্টিক পাওয়া যাচ্ছে না।",
   retry: "আবার চেষ্টা করুন",
   clearFilters: "খোঁজ ও ছাঁকনি মুছুন",
+  noItemActivity: "এই তারিখে এখনো পণ্যের হিসাব নেই।",
+  pickPartyFirst: "সব লেনদেন দেখতে কৃষক বা পাইকার বেছে নিন।",
+  noMovements: "এই পার্টির এখনো কোনো লেনদেন নেই।",
+  copyPath: "পথ কপি করুন",
+  copied: "কপি হয়েছে",
 };
 
 export function messages(locale: Locale): Record<MessageKey, string> {

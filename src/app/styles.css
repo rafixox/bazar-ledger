@@ -798,3 +798,36 @@ label input { min-width: 0; width: 100%; box-sizing: border-box; }
 .total-row { flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
 .sale-footer .primary { width: 100%; box-sizing: border-box; white-space: normal; }
 .counter-layout, .panel-slot, .panel-slot > .panel { min-width: 0; }
+
+/* Design tokens: one control height, one spacing scale.
+   Every input, dropdown, date and time picker, search box, tab, and
+   button shares the same height so toolbars line up. Compact density
+   scales the token, and every control follows. */
+:root {
+  --control-h: 38px;
+  --pad-page: var(--space-3);
+  --pad-card: var(--space-3);
+  --pad-section: var(--space-2);
+}
+.density-compact { --control-h: 32px; }
+input, .picker-input, .picker-button, .search-input,
+button, .master-tab, .drawer .nav, .checkbox-row {
+  min-height: var(--control-h);
+}
+.primary { min-height: var(--control-h); }
+.icon-only, .icon-action { min-height: 32px; }
+.page-button, .page-size-button { min-height: 30px; height: 30px; }
+.master-toolbar { align-items: center; }
+.master-toolbar .primary, .master-toolbar .search-input { height: var(--control-h); }
+.checkbox-row { align-items: center; }
+main { padding: var(--pad-page); }
+.panel { padding: var(--pad-card); }
+.modal-panel { padding: var(--space-4); }
+.drawer { padding: var(--space-3) var(--space-2); }
+
+/* Content fills the space it is given */
+.master-panel { max-width: none; width: 100%; margin: 0; height: 100%; display: flex; flex-direction: column; }
+.master-list { flex: 1; max-height: none; min-height: 0; }
+.grid { height: 100%; }
+.path-cell { overflow-wrap: anywhere; word-break: break-all; text-align: right; }
+.stats dd { min-width: 0; }

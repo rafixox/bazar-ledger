@@ -76,3 +76,14 @@ describe("selected state contrast", () => {
     }
   });
 });
+
+describe("control height token", () => {
+  it("defines one control height and applies it to every control", () => {
+    expect(styles).toContain("--control-h: 38px");
+    expect(styles).toContain(".density-compact { --control-h: 32px; }");
+    for (const selector of ["input", ".picker-input", ".search-input", "button", ".master-tab"]) {
+      expect(styles).toContain(selector);
+    }
+    expect(styles).toContain("min-height: var(--control-h)");
+  });
+});
