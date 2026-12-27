@@ -257,3 +257,8 @@ For each substantial task, add or link a detail section:
   Save changes; unsaved-changes confirm.
   Evidence for TASK-442..447:
   phase-reports/2026-12-27-combined-round.md. Cargo 56, pnpm 106.
+- [x] TASK-448 `DONE` - Row hover highlight on every table/list
+  (live ledger, party, payments, master, profile, reports,
+  dropdowns) with one --row-hover token, guard test. Shipped in
+  v0.2.8 because v0.2.7 macOS builds were cancelled in the GitHub
+  runner queue three times; v0.2.8 contains the full v0.2.7 round.

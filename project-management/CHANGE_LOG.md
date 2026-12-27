@@ -145,3 +145,9 @@ Dropdowns open above dialogs, never clipped; all buttons one
 height. Ledger shows all info fully, no truncation, small-screen
 cards. Plain labels: Saved, Cancelled, Total sales, Old due.
 Edit Cancel sits beside Save changes at the bottom.
+
+## v0.2.8 (2026-12-27)
+
+Everything in v0.2.7 (macOS release builds cancelled in runner
+queue, never published) plus row hover highlight on all tables and
+lists. Update from v0.2.6 goes straight to v0.2.8.

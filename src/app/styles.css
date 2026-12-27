@@ -1718,3 +1718,24 @@ textarea { min-height: calc(var(--control-h) * 2); }
 .ledger-line-item, .ledger-line-math, .ledger-note { overflow-wrap: break-word; word-break: normal; }
 .ledger-table .party-link { align-items: flex-start; text-align: left; }
 footer { flex-wrap: wrap; }
+
+/* Row hover highlight (owner rule 2026-12-27): every table/list row
+   highlights subtly on hover. One token, derived from accent so light,
+   dark, and custom themes stay readable. Selected/focused states are
+   stronger and distinct. Background only: no layout shift. */
+:root { --row-hover: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+tbody tr:hover, .rows > li:hover,
+.picker-option:hover, .picker-option.highlighted,
+.time-option:hover, .calendar-day:hover:not(:disabled),
+.master-list > li:hover {
+  background: var(--row-hover);
+}
+tbody tr:focus-within, .rows > li:focus-within {
+  background: var(--selected-bg);
+}
+tbody tr:active, .rows > li:active, .picker-option:active {
+  background: var(--selected-bg);
+}
+@media (hover: none) {
+  tbody tr:hover, .rows > li:hover { background: transparent; }
+}

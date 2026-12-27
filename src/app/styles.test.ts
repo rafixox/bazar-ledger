@@ -201,3 +201,13 @@ describe("2026-12-27 combined round", () => {
     expect(styles).toContain("content: attr(data-label);");
   });
 });
+
+describe("row hover highlight rule", () => {
+  it("highlights every table and list row on hover with one token", () => {
+    expect(styles).toContain("--row-hover:");
+    expect(styles).toContain("tbody tr:hover");
+    expect(styles).toContain(".rows > li:hover");
+    expect(styles).toContain(".picker-option:hover");
+    expect(styles).toContain("background: var(--row-hover)");
+  });
+});
