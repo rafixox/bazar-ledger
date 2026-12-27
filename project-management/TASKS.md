@@ -315,3 +315,10 @@ For each substantial task, add or link a detail section:
   overflow/clipping. Evidence:
   phase-reports/2026-12-27-responsive-text-size.md. Cargo 70,
   pnpm 123. v0.6.2.
+
+- [x] TASK-461 `DONE` - Remove add-three-things banner from New
+  sale: setup checklist removed completely, no replacement or
+  gap, Add paths stay beside pickers/empty dropdowns/Master data,
+  dead CSS and i18n keys removed, regression test. Evidence:
+  phase-reports/2026-12-27-remove-banner.md. Cargo 70, pnpm 124.
+  v0.6.3.

@@ -1,5 +1,12 @@
 # Change Log
 
+## 2026-12-27 - v0.6.3 remove add-three-things banner
+
+- New sale counter starts clean: setup checklist banner removed
+  completely, no replacement, no gap. Add paths stay beside the
+  pickers, in empty dropdowns, and in Master data. Cargo 70,
+  pnpm 124.
+
 ## 2026-12-27 - v0.6.2 responsive and text-size proof
 
 - Text size setting (Small/Default/Large/Extra large) scales type

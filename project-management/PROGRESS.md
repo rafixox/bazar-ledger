@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-27 (responsive and text-size proof, v0.6.2)
+Last updated: 2026-12-27 (remove add-three-things banner, v0.6.3)
 Timezone: Asia/Dhaka
 
 ## Overall status

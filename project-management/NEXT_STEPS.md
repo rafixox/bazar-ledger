@@ -37,9 +37,10 @@ gives the go-ahead for a specific item.
 assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
 Until then, in order:
 
-1. Owner Mac retest of v0.6.2: in-app update, small window and
-   Settings Appearance Text size Extra large on counter, payments,
-   master, reports, Settings Cloud sync, login, setup; screenshots.
+1. Owner Mac retest of v0.6.3: in-app update, New sale counter
+   starts clean with no add-three-things banner (fresh and
+   existing data); plus v0.6.2 small window Extra large checks;
+   screenshots.
 2. Phase A cloud backup sync (TASK-456): owner creates Google Cloud
    OAuth client per setup steps in docs when delivered; then B and C.
 2. BLK-012: owner adds Apple and Windows signing secrets

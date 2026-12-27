@@ -1,8 +1,15 @@
 # Current Project State
 
-Last updated: 2026-12-27 (responsive and text-size proof, v0.6.2)
+Last updated: 2026-12-27 (remove add-three-things banner, v0.6.3)
 
 ## Latest (2026-12-27)
+
+v0.6.3 remove add-three-things banner: New sale counter starts
+clean with the sale form and live ledger, no setup checklist
+banner, no replacement, no gap; Add paths stay beside pickers,
+empty dropdowns, Master data, setup wizard. Report:
+phase-reports/2026-12-27-remove-banner.md. Cargo 70, pnpm 124.
+Owner Mac retest pending.
 
 v0.6.2 responsive and text-size proof: Text size setting
 (Small/Default/Large/Extra large) scales every font-size and the
