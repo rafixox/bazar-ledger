@@ -85,6 +85,8 @@ export interface StoreProfile {
 export interface AuthStatus {
   setup_complete: boolean; store: StoreProfile | null;
   username: string | null; auto_lock_minutes: number;
+  session_expires_at: number | null; session_expired: boolean;
+  unlocked: boolean;
 }
 export interface SetupResult { status: AuthStatus; recovery_code: string }
 export interface BackupFileResult {
@@ -157,9 +159,9 @@ export const api = {
     store_name: string; owner_name: string; phone: string | null;
     address: string | null; username: string; password: string;
   }) => call<SetupResult>("complete_setup", { input }),
-  login: (username: string, password: string) =>
-    call<AuthStatus>("login", { username, password }),
-  lockApp: () => call<void>("lock_app"),
+  login: (username: string, password: string, staySignedIn: boolean) =>
+    call<AuthStatus>("login", { username, password, staySignedIn }),
+  lockApp: (revoke: boolean) => call<void>("lock_app", { revoke }),
   resetPasswordWithRecovery: (username: string, recoveryCode: string, newPassword: string) =>
     call<SetupResult>("reset_password_with_recovery", { username, recoveryCode, newPassword }),
   changePassword: (currentPassword: string, newPassword: string) =>

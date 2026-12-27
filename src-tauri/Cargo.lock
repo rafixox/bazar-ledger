@@ -141,7 +141,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bazar-application"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "bazar-domain",
  "chrono",
@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "bazar-domain"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "rust_decimal",
  "serde",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "bazar-infrastructure"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "bazar-application",
@@ -181,11 +181,12 @@ dependencies = [
 
 [[package]]
 name = "bazar-ledger"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "bazar-application",
  "bazar-domain",
  "bazar-infrastructure",
+ "keyring",
  "serde",
  "serde_json",
  "tauri",
@@ -1911,6 +1912,16 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags",
  "serde",
+]
+
+[[package]]
+name = "keyring"
+version = "3.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eebcc3aff044e5944a8fbaf69eb277d11986064cba30c468730e8b9909fb551c"
+dependencies = [
+ "log",
+ "zeroize",
 ]
 
 [[package]]

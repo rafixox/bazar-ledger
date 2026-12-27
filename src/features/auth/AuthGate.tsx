@@ -4,6 +4,7 @@ import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messa
 import { TextField } from "../../shared/validation/Field";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { DatePicker } from "../../shared/ui/DatePicker";
+import { Checkbox } from "../../shared/ui/Checkbox";
 import { LogoMark } from "../../shared/ui/icons";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import type { ThemePreference } from "../../shared/theme/theme";
@@ -51,6 +52,7 @@ export function AuthGate(props: Props) {
   const [pendingStatus, setPendingStatus] = useState<AuthStatus | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [staySignedIn, setStaySignedIn] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
 
   const focusFirst = (errs: Record<string, string>) => {
@@ -122,7 +124,7 @@ export function AuthGate(props: Props) {
     if (!fail(errs)) return;
     setBusy(true);
     try {
-      props.onUnlocked(await api.login(username.trim(), password));
+      props.onUnlocked(await api.login(username.trim(), password, staySignedIn));
     } catch (error) {
       setErrors({ form: errorText(error, t) });
       setPassword("");
@@ -273,8 +275,12 @@ export function AuthGate(props: Props) {
         {mode === "login" && (
           <>
             <h2>{t.loginTitle}</h2>
+            {status.session_expired && (
+              <p className="hint" role="status">{t.sessionExpired}</p>
+            )}
             <TextField label={t.username} field="username" required autoFocus autoComplete="username" value={username} error={errors.username} onChange={setUsername} />
             {passwordField(t.password, password, setPassword, "password")}
+            <Checkbox label={t.staySignedIn} checked={staySignedIn} onChange={setStaySignedIn} />
           </>
         )}
 

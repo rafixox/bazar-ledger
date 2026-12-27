@@ -10,7 +10,7 @@ use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, Impor
 use bazar_infrastructure::pdf::{daily_summary_pdf, party_ledger_pdf};
 use bazar_infrastructure::SqliteStore;
 use tauri_plugin_dialog::DialogExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{Manager, State};
 use uuid::Uuid;
@@ -20,6 +20,69 @@ pub struct AppState {
     store: Arc<SqliteStore>,
     data_dir: PathBuf,
     unlocked: std::sync::Mutex<bool>,
+    session_expired: std::sync::Mutex<bool>,
+}
+
+/// Raw stay-signed-in token storage: OS secure storage first (macOS
+/// Keychain, Windows Credential Manager). Linux uses a file in the app
+/// data folder readable only by the owner (0600): the kernel keyring
+/// is session-only and would lose the token when the app closes, which
+/// the Xvfb journey proved. The token never reaches the UI, logs, or
+/// backups; only its SHA-256 hash is in SQLite.
+#[cfg(not(target_os = "linux"))]
+const TOKEN_SERVICE: &str = "com.bazarledger.app";
+#[cfg(not(target_os = "linux"))]
+const TOKEN_USER: &str = "session-token";
+
+fn token_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("session.token")
+}
+
+fn save_token(data_dir: &Path, token: &str) {
+    #[cfg(not(target_os = "linux"))]
+    if let Ok(entry) = keyring::Entry::new(TOKEN_SERVICE, TOKEN_USER) {
+        if entry.set_password(token).is_ok() {
+            let _ = std::fs::remove_file(token_file(data_dir));
+            return;
+        }
+    }
+    let path = token_file(data_dir);
+    if std::fs::write(&path, token).is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        }
+    }
+}
+
+fn load_token(data_dir: &Path) -> Option<String> {
+    #[cfg(not(target_os = "linux"))]
+    if let Ok(entry) = keyring::Entry::new(TOKEN_SERVICE, TOKEN_USER) {
+        if let Ok(token) = entry.get_password() {
+            if !token.trim().is_empty() {
+                return Some(token);
+            }
+        }
+    }
+    std::fs::read_to_string(token_file(data_dir))
+        .ok()
+        .map(|token| token.trim().to_string())
+        .filter(|token| !token.is_empty())
+}
+
+fn clear_token(data_dir: &Path) {
+    #[cfg(not(target_os = "linux"))]
+    if let Ok(entry) = keyring::Entry::new(TOKEN_SERVICE, TOKEN_USER) {
+        let _ = entry.delete_credential();
+    }
+    let _ = std::fs::remove_file(token_file(data_dir));
+}
+
+fn set_session_expired(state: &AppState, value: bool) {
+    if let Ok(mut guard) = state.session_expired.lock() {
+        *guard = value;
+    }
 }
 
 fn require_unlocked(state: &AppState) -> Result<(), String> {
@@ -511,6 +574,7 @@ fn import_backup_file(
         )
         .map_err(map_error)?;
     // The backup may carry a different store login; lock and log in again.
+    clear_token(&state.data_dir);
     set_unlocked(&state, false);
     Ok(result)
 }
@@ -537,7 +601,7 @@ fn list_auto_backups(state: State<'_, AppState>) -> Result<Vec<serde_json::Value
 
 #[tauri::command]
 fn auto_backup_source(state: &AppState, name: &str) -> Result<PathBuf, String> {
-    require_unlocked(&state)?;
+    require_unlocked(state)?;
     if name.contains(['/', '\\']) || !name.starts_with("auto-") || !name.ends_with(".db") {
         return Err("invalid automatic backup name".to_string());
     }
@@ -566,6 +630,7 @@ fn restore_auto_backup(
         .store
         .import_backup_file(&source, expected_file_sha256.as_deref())
         .map_err(map_error)?;
+    clear_token(&state.data_dir);
     set_unlocked(&state, false);
     Ok(result.safety_backup_path)
 }
@@ -683,25 +748,58 @@ async fn export_party_ledger_pdf(
 
 #[tauri::command]
 fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
-    state.service.auth_status().map_err(map_error)
-}
-
-#[tauri::command]
-fn complete_setup(state: State<'_, AppState>, input: SetupInput) -> Result<SetupResult, String> {
-    let result = state.service.complete_setup(input).map_err(map_error)?;
-    set_unlocked(&state, true);
-    Ok(result)
-}
-
-#[tauri::command]
-fn login(state: State<'_, AppState>, username: String, password: String) -> Result<AuthStatus, String> {
-    let status = state.service.login(&username, &password).map_err(map_error)?;
-    set_unlocked(&state, true);
+    let mut status = state.service.auth_status().map_err(map_error)?;
+    status.unlocked = *state.unlocked.lock().map_err(|_| "validation: session is locked".to_string())?;
+    status.session_expired = *state
+        .session_expired
+        .lock()
+        .map_err(|_| "validation: session is locked".to_string())?;
     Ok(status)
 }
 
 #[tauri::command]
-fn lock_app(state: State<'_, AppState>) {
+fn complete_setup(state: State<'_, AppState>, input: SetupInput) -> Result<SetupResult, String> {
+    let mut result = state.service.complete_setup(input).map_err(map_error)?;
+    if let Some(token) = result.session_token.take() {
+        save_token(&state.data_dir, &token);
+    }
+    set_session_expired(&state, false);
+    set_unlocked(&state, true);
+    result.status.unlocked = true;
+    Ok(result)
+}
+
+#[tauri::command]
+fn login(
+    state: State<'_, AppState>,
+    username: String,
+    password: String,
+    stay_signed_in: bool,
+) -> Result<AuthStatus, String> {
+    let result = state
+        .service
+        .login(&username, &password, stay_signed_in)
+        .map_err(map_error)?;
+    match &result.session_token {
+        Some(token) => save_token(&state.data_dir, token),
+        None => clear_token(&state.data_dir),
+    }
+    set_session_expired(&state, false);
+    set_unlocked(&state, true);
+    let mut status = result.status;
+    status.unlocked = true;
+    Ok(status)
+}
+
+/// Manual Lock now revokes the 7-day token (password needed next open).
+/// Auto-lock passes revoke=false: it locks the screen only, and the
+/// token still resumes the session if the app is reopened within 7 days.
+#[tauri::command]
+fn lock_app(state: State<'_, AppState>, revoke: bool) {
+    if revoke {
+        let _ = state.service.revoke_all_sessions();
+        clear_token(&state.data_dir);
+    }
     set_unlocked(&state, false);
 }
 
@@ -712,10 +810,13 @@ fn reset_password_with_recovery(
     recovery_code: String,
     new_password: String,
 ) -> Result<SetupResult, String> {
-    state
+    let result = state
         .service
         .reset_password_with_recovery(&username, &recovery_code, &new_password)
-        .map_err(map_error)
+        .map_err(map_error)?;
+    clear_token(&state.data_dir);
+    set_unlocked(&state, false);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -725,7 +826,12 @@ fn change_password(
     new_password: String,
 ) -> Result<(), String> {
     require_unlocked(&state)?;
-    state.service.change_password(&current_password, &new_password).map_err(map_error)
+    state
+        .service
+        .change_password(&current_password, &new_password)
+        .map_err(map_error)?;
+    clear_token(&state.data_dir);
+    Ok(())
 }
 
 #[tauri::command]
@@ -765,7 +871,27 @@ pub fn run() {
                 tracing::warn!(error = %error, "automatic backup failed");
             }
             let service = LedgerService::new(store.clone());
-            app.manage(AppState { service, store, data_dir, unlocked: std::sync::Mutex::new(false) });
+            // Stay signed in: a valid 7-day token opens straight to the
+            // counter; an expired or tampered one asks for the password.
+            let mut unlocked = false;
+            let mut session_expired = false;
+            if let Some(token) = load_token(&data_dir) {
+                match service.resume_session(&token) {
+                    Ok(Some(_)) => unlocked = true,
+                    Ok(None) => {
+                        session_expired = true;
+                        clear_token(&data_dir);
+                    }
+                    Err(_) => clear_token(&data_dir),
+                }
+            }
+            app.manage(AppState {
+                service,
+                store,
+                data_dir,
+                unlocked: std::sync::Mutex::new(unlocked),
+                session_expired: std::sync::Mutex::new(session_expired),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
