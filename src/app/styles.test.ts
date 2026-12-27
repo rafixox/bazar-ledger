@@ -214,3 +214,32 @@ describe("row hover highlight rule", () => {
     expect(styles).toContain("background: var(--row-hover)");
   });
 });
+
+describe("professional bundled font rule", () => {
+  it("bundles IBM Plex Sans and Noto Sans Bengali offline", () => {
+    expect(styles).toContain('font-family: "IBM Plex Sans"');
+    expect(styles).toContain('font-family: "Noto Sans Bengali"');
+    expect(styles).toContain("ibm-plex-sans-latin.woff2");
+    expect(styles).toContain("noto-sans-bengali.woff2");
+    expect(styles).toContain("--font-sans:");
+    expect(styles).not.toContain("fonts.googleapis.com");
+    expect(styles).not.toContain("Georgia");
+    expect(styles).not.toContain(", serif");
+  });
+
+  it("uses tabular numbers and type tokens", () => {
+    expect(styles).toContain("font-variant-numeric: tabular-nums");
+    for (const token of [
+      "--text-title",
+      "--text-section",
+      "--text-body",
+      "--text-table",
+      "--text-amount",
+      "--text-label",
+      "--text-helper",
+      "--text-badge",
+    ]) {
+      expect(styles).toContain(token);
+    }
+  });
+});
