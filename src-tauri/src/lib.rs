@@ -3,7 +3,7 @@ use bazar_application::{
     LedgerEntryView, LedgerService, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
     PriceRuleView,
     RecordPayment,
-    RecordSale, SaleView, SetPriceRule, UnitView,
+    RecordSale, AuthStatus, SetupInput, SetupResult, StoreProfile, SaleView, SetPriceRule, UnitView,
 };
 use bazar_domain::PartyKind;
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
@@ -19,6 +19,18 @@ pub struct AppState {
     service: LedgerService,
     store: Arc<SqliteStore>,
     data_dir: PathBuf,
+    unlocked: std::sync::Mutex<bool>,
+}
+
+fn require_unlocked(state: &AppState) -> Result<(), String> {
+    if *state.unlocked.lock().map_err(|_| "validation: session is locked".to_string())? {
+        Ok(())
+    } else {
+        Err("validation: log in first".to_string())
+    }
+}
+fn set_unlocked(state: &AppState, value: bool) {
+    if let Ok(mut guard) = state.unlocked.lock() { *guard = value; }
 }
 
 fn dialog_title(locale: Option<&str>, english: &str, bangla: &str) -> String {
@@ -39,6 +51,7 @@ fn list_parties(
     kind: Option<PartyKind>,
     search: String,
 ) -> Result<Vec<PartyView>, String> {
+    require_unlocked(&state)?;
     state.service.list_parties(kind, &search).map_err(map_error)
 }
 
@@ -51,6 +64,7 @@ fn list_parties_page(
     limit: i64,
     offset: i64,
 ) -> Result<Page<PartyView>, String> {
+    require_unlocked(&state)?;
     state
         .service
         .list_parties_page(kind, &search, include_inactive, limit, offset)
@@ -59,6 +73,7 @@ fn list_parties_page(
 
 #[tauri::command]
 fn create_party(state: State<'_, AppState>, input: CreateParty) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
     state.service.create_party(input).map_err(map_error)
 }
 
@@ -70,6 +85,7 @@ fn check_party_duplicates(
     phone: Option<String>,
     address: Option<String>,
 ) -> Result<DuplicateCheck, String> {
+    require_unlocked(&state)?;
     state
         .service
         .check_party_duplicates(kind, &name, phone.as_deref(), address.as_deref())
@@ -83,6 +99,7 @@ fn merge_parties(
     duplicate_id: Uuid,
     reason: String,
 ) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
     state
         .service
         .merge_parties(primary_id, duplicate_id, &reason)
@@ -98,6 +115,7 @@ fn update_party(
     address: Option<String>,
     active: bool,
 ) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
     state
         .service
         .update_party(id, &name, phone, address, active)
@@ -106,9 +124,11 @@ fn update_party(
 
 #[tauri::command]
 async fn pick_party_photo_file(
+    state: State<'_, AppState>,
     app: tauri::AppHandle,
     locale: Option<String>,
 ) -> Result<Option<String>, String> {
+    require_unlocked(&state)?;
     let Some(path) = app
         .dialog()
         .file()
@@ -132,6 +152,7 @@ fn set_party_photo(
     id: Uuid,
     path: String,
 ) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
     // Rust reads and validates the file; the UI never supplies bytes.
     let metadata = std::fs::metadata(&path).map_err(|_| {
         "validation: photo file could not be read; choose it again".to_string()
@@ -149,6 +170,7 @@ fn set_party_photo(
 
 #[tauri::command]
 fn remove_party_photo(state: State<'_, AppState>, id: Uuid) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
     state.service.remove_party_photo(id).map_err(map_error)
 }
 
@@ -157,6 +179,7 @@ fn get_party_photo(
     state: State<'_, AppState>,
     id: Uuid,
 ) -> Result<Option<PartyPhoto>, String> {
+    require_unlocked(&state)?;
     state.service.get_party_photo(id).map_err(map_error)
 }
 
@@ -167,16 +190,19 @@ fn update_item(
     name: String,
     active: bool,
 ) -> Result<ItemView, String> {
+    require_unlocked(&state)?;
     state.service.update_item(id, &name, active).map_err(map_error)
 }
 
 #[tauri::command]
 fn list_items(state: State<'_, AppState>, search: String) -> Result<Vec<ItemView>, String> {
+    require_unlocked(&state)?;
     state.service.list_items(&search).map_err(map_error)
 }
 
 #[tauri::command]
 fn create_item(state: State<'_, AppState>, name: String) -> Result<ItemView, String> {
+    require_unlocked(&state)?;
     state.service.create_item(&name).map_err(map_error)
 }
 
@@ -188,6 +214,7 @@ fn update_unit(
     symbol: String,
     active: bool,
 ) -> Result<UnitView, String> {
+    require_unlocked(&state)?;
     state
         .service
         .update_unit(id, &name, &symbol, active)
@@ -196,6 +223,7 @@ fn update_unit(
 
 #[tauri::command]
 fn list_units(state: State<'_, AppState>) -> Result<Vec<UnitView>, String> {
+    require_unlocked(&state)?;
     state.service.list_units().map_err(map_error)
 }
 
@@ -205,11 +233,13 @@ fn create_unit(
     name: String,
     symbol: String,
 ) -> Result<UnitView, String> {
+    require_unlocked(&state)?;
     state.service.create_unit(&name, &symbol).map_err(map_error)
 }
 
 #[tauri::command]
 fn list_price_rules(state: State<'_, AppState>) -> Result<Vec<PriceRuleView>, String> {
+    require_unlocked(&state)?;
     state.service.list_price_rules().map_err(map_error)
 }
 
@@ -218,11 +248,13 @@ fn set_price_rule(
     state: State<'_, AppState>,
     input: SetPriceRule,
 ) -> Result<PriceRuleView, String> {
+    require_unlocked(&state)?;
     state.service.set_price_rule(input).map_err(map_error)
 }
 
 #[tauri::command]
 fn delete_price_rule(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    require_unlocked(&state)?;
     state.service.delete_price_rule(id).map_err(map_error)
 }
 
@@ -233,6 +265,7 @@ fn suggested_price(
     unit_id: Uuid,
     wholesaler_id: Uuid,
 ) -> Result<Option<PriceRuleView>, String> {
+    require_unlocked(&state)?;
     state
         .service
         .suggested_price(item_id, unit_id, wholesaler_id)
@@ -241,6 +274,7 @@ fn suggested_price(
 
 #[tauri::command]
 fn record_sale(state: State<'_, AppState>, input: RecordSale) -> Result<SaleView, String> {
+    require_unlocked(&state)?;
     state.service.record_sale(input).map_err(map_error)
 }
 
@@ -253,6 +287,7 @@ fn list_sales(
     limit: i64,
     offset: i64,
 ) -> Result<Page<SaleView>, String> {
+    require_unlocked(&state)?;
     state
         .service
         .list_sales(business_date.as_deref(), &search, item_id, limit, offset)
@@ -261,6 +296,7 @@ fn list_sales(
 
 #[tauri::command]
 fn void_sale(state: State<'_, AppState>, id: Uuid, reason: String) -> Result<SaleView, String> {
+    require_unlocked(&state)?;
     state.service.void_sale(id, &reason).map_err(map_error)
 }
 
@@ -271,6 +307,7 @@ fn edit_sale(
     input: RecordSale,
     reason: String,
 ) -> Result<SaleView, String> {
+    require_unlocked(&state)?;
     state.service.edit_sale(id, input, &reason).map_err(map_error)
 }
 
@@ -279,6 +316,7 @@ fn record_payment(
     state: State<'_, AppState>,
     input: RecordPayment,
 ) -> Result<PaymentView, String> {
+    require_unlocked(&state)?;
     state.service.record_payment(input).map_err(map_error)
 }
 
@@ -290,6 +328,7 @@ fn list_payments(
     limit: i64,
     offset: i64,
 ) -> Result<Page<PaymentView>, String> {
+    require_unlocked(&state)?;
     state
         .service
         .list_payments(business_date.as_deref(), &search, limit, offset)
@@ -302,6 +341,7 @@ fn void_payment(
     id: Uuid,
     reason: String,
 ) -> Result<PaymentView, String> {
+    require_unlocked(&state)?;
     state.service.void_payment(id, &reason).map_err(map_error)
 }
 
@@ -315,6 +355,7 @@ fn edit_payment(
     business_date: String,
     reason: String,
 ) -> Result<PaymentView, String> {
+    require_unlocked(&state)?;
     state
         .service
         .edit_payment(id, &amount, &method, reference, &business_date, &reason)
@@ -329,6 +370,7 @@ fn opening_balance(
     business_date: String,
     reference: String,
 ) -> Result<LedgerEntryView, String> {
+    require_unlocked(&state)?;
     state
         .service
         .opening_balance(party_id, &amount, &business_date, &reference)
@@ -340,6 +382,7 @@ fn party_ledger(
     state: State<'_, AppState>,
     party_id: Uuid,
 ) -> Result<Vec<LedgerEntryView>, String> {
+    require_unlocked(&state)?;
     state.service.party_ledger(party_id).map_err(map_error)
 }
 
@@ -350,6 +393,7 @@ fn party_ledger_page(
     limit: i64,
     offset: i64,
 ) -> Result<Page<LedgerEntryView>, String> {
+    require_unlocked(&state)?;
     state
         .service
         .party_ledger_page(party_id, limit, offset)
@@ -366,6 +410,7 @@ fn party_profile(
     limit: i64,
     offset: i64,
 ) -> Result<PartyProfile, String> {
+    require_unlocked(&state)?;
     state
         .service
         .party_profile(party_id, from.as_deref(), to.as_deref(), &search, limit, offset)
@@ -374,6 +419,7 @@ fn party_profile(
 
 #[tauri::command]
 fn dashboard(state: State<'_, AppState>, business_date: String) -> Result<Dashboard, String> {
+    require_unlocked(&state)?;
     state.service.dashboard(&business_date).map_err(map_error)
 }
 
@@ -383,11 +429,13 @@ fn item_activity(
     from: String,
     to: String,
 ) -> Result<Vec<ItemActivity>, String> {
+    require_unlocked(&state)?;
     state.service.item_activity(&from, &to).map_err(map_error)
 }
 
 #[tauri::command]
 fn diagnostics(state: State<'_, AppState>) -> Result<Diagnostics, String> {
+    require_unlocked(&state)?;
     state.service.diagnostics().map_err(map_error)
 }
 
@@ -397,6 +445,7 @@ async fn backup_to_file(
     state: State<'_, AppState>,
     locale: Option<String>,
 ) -> Result<Option<serde_json::Value>, String> {
+    require_unlocked(&state)?;
     let Some(path) = app
         .dialog()
         .file()
@@ -425,6 +474,7 @@ async fn preview_import_file(
     state: State<'_, AppState>,
     locale: Option<String>,
 ) -> Result<Option<BackupPreview>, String> {
+    require_unlocked(&state)?;
     let Some(path) = app
         .dialog()
         .file()
@@ -452,17 +502,22 @@ fn import_backup_file(
     path: String,
     expected_file_sha256: Option<String>,
 ) -> Result<ImportResult, String> {
-    state
+    require_unlocked(&state)?;
+    let result = state
         .store
         .import_backup_file(
             &PathBuf::from(path),
             expected_file_sha256.as_deref(),
         )
-        .map_err(map_error)
+        .map_err(map_error)?;
+    // The backup may carry a different store login; lock and log in again.
+    set_unlocked(&state, false);
+    Ok(result)
 }
 
 #[tauri::command]
 fn list_auto_backups(state: State<'_, AppState>) -> Result<Vec<serde_json::Value>, String> {
+    require_unlocked(&state)?;
     let directory = state.data_dir.join("backups");
     let mut backups = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&directory) {
@@ -482,6 +537,7 @@ fn list_auto_backups(state: State<'_, AppState>) -> Result<Vec<serde_json::Value
 
 #[tauri::command]
 fn auto_backup_source(state: &AppState, name: &str) -> Result<PathBuf, String> {
+    require_unlocked(&state)?;
     if name.contains(['/', '\\']) || !name.starts_with("auto-") || !name.ends_with(".db") {
         return Err("invalid automatic backup name".to_string());
     }
@@ -493,6 +549,7 @@ fn preview_auto_backup(
     state: State<'_, AppState>,
     name: String,
 ) -> Result<BackupPreview, String> {
+    require_unlocked(&state)?;
     let source = auto_backup_source(&state, &name)?;
     state.store.preview_backup_file(&source).map_err(map_error)
 }
@@ -503,12 +560,14 @@ fn restore_auto_backup(
     name: String,
     expected_file_sha256: Option<String>,
 ) -> Result<String, String> {
+    require_unlocked(&state)?;
     let source = auto_backup_source(&state, &name)?;
-    state
+    let result = state
         .store
         .import_backup_file(&source, expected_file_sha256.as_deref())
-        .map(|result| result.safety_backup_path)
-        .map_err(map_error)
+        .map_err(map_error)?;
+    set_unlocked(&state, false);
+    Ok(result.safety_backup_path)
 }
 
 #[tauri::command]
@@ -519,6 +578,7 @@ async fn export_sales_csv(
     to: String,
     locale: Option<String>,
 ) -> Result<Option<String>, String> {
+    require_unlocked(&state)?;
     let csv = state.service.export_sales_csv(&from, &to).map_err(map_error)?;
     let Some(path) = app
         .dialog()
@@ -567,6 +627,7 @@ async fn export_daily_summary_pdf(
     date: String,
     locale: Option<String>,
 ) -> Result<Option<String>, String> {
+    require_unlocked(&state)?;
     let dashboard = state.service.dashboard(&date).map_err(map_error)?;
     let sales = state
         .service
@@ -580,7 +641,8 @@ async fn export_daily_summary_pdf(
         .service
         .item_activity(&date, &date)
         .map_err(map_error)?;
-    let bytes = daily_summary_pdf(&dashboard, &sales.items, &payments.items, &activity);
+    let store = state.store.store_profile().map_err(map_error)?;
+    let bytes = daily_summary_pdf(store.as_ref(), &dashboard, &sales.items, &payments.items, &activity);
     save_pdf(
         &app,
         &dialog_title(
@@ -601,9 +663,11 @@ async fn export_party_ledger_pdf(
     party_id: Uuid,
     locale: Option<String>,
 ) -> Result<Option<String>, String> {
+    require_unlocked(&state)?;
     let party = state.service.get_party(party_id).map_err(map_error)?;
     let entries = state.service.party_ledger(party_id).map_err(map_error)?;
-    let bytes = party_ledger_pdf(&party, &entries);
+    let store = state.store.store_profile().map_err(map_error)?;
+    let bytes = party_ledger_pdf(store.as_ref(), &party, &entries);
     save_pdf(
         &app,
         &dialog_title(
@@ -615,6 +679,68 @@ async fn export_party_ledger_pdf(
         bytes,
     )
     .await
+}
+
+#[tauri::command]
+fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
+    state.service.auth_status().map_err(map_error)
+}
+
+#[tauri::command]
+fn complete_setup(state: State<'_, AppState>, input: SetupInput) -> Result<SetupResult, String> {
+    let result = state.service.complete_setup(input).map_err(map_error)?;
+    set_unlocked(&state, true);
+    Ok(result)
+}
+
+#[tauri::command]
+fn login(state: State<'_, AppState>, username: String, password: String) -> Result<AuthStatus, String> {
+    let status = state.service.login(&username, &password).map_err(map_error)?;
+    set_unlocked(&state, true);
+    Ok(status)
+}
+
+#[tauri::command]
+fn lock_app(state: State<'_, AppState>) {
+    set_unlocked(&state, false);
+}
+
+#[tauri::command]
+fn reset_password_with_recovery(
+    state: State<'_, AppState>,
+    username: String,
+    recovery_code: String,
+    new_password: String,
+) -> Result<SetupResult, String> {
+    state
+        .service
+        .reset_password_with_recovery(&username, &recovery_code, &new_password)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn change_password(
+    state: State<'_, AppState>,
+    current_password: String,
+    new_password: String,
+) -> Result<(), String> {
+    require_unlocked(&state)?;
+    state.service.change_password(&current_password, &new_password).map_err(map_error)
+}
+
+#[tauri::command]
+fn update_store_profile(
+    state: State<'_, AppState>,
+    profile: StoreProfile,
+) -> Result<AuthStatus, String> {
+    require_unlocked(&state)?;
+    state.service.update_store_profile(profile).map_err(map_error)
+}
+
+#[tauri::command]
+fn set_auto_lock_minutes(state: State<'_, AppState>, minutes: i64) -> Result<AuthStatus, String> {
+    require_unlocked(&state)?;
+    state.service.set_auto_lock_minutes(minutes).map_err(map_error)
 }
 
 pub fn run() {
@@ -639,10 +765,18 @@ pub fn run() {
                 tracing::warn!(error = %error, "automatic backup failed");
             }
             let service = LedgerService::new(store.clone());
-            app.manage(AppState { service, store, data_dir });
+            app.manage(AppState { service, store, data_dir, unlocked: std::sync::Mutex::new(false) });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            auth_status,
+            complete_setup,
+            login,
+            lock_app,
+            reset_password_with_recovery,
+            change_password,
+            update_store_profile,
+            set_auto_lock_minutes,
             list_parties,
             list_parties_page,
             create_party,
