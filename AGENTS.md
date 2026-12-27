@@ -141,3 +141,17 @@ Report:
 - Exact next task ID.
 
 Never claim a build, test, deployment, sync, or migration succeeded unless it was actually verified.
+- One height and spacing system (owner rule, 2026-12-27): every
+  button, input, dropdown, date/time picker, search box, tab, chip,
+  Add button, dialog action, close button, pagination button, drawer
+  item, login and setup control is `--control-h` tall (38px, 32px
+  compact density); width may differ, height never does. Only
+  exemptions: the inset chevron/clear square inside a picker field,
+  the checkbox square, and inline text links. Spacing scale: label
+  to field 6px, field group 12px, section/dialog/tab-content 16px,
+  button row 8px, tab row 8px, toolbar 12px, card 12px, table cell
+  6/8px. Containers own gaps; fields carry no margin. Primary
+  buttons are auto width except sale footer, payments save, and auth
+  actions. Focus is one single edge, never border plus outline.
+  The authoritative layer is at the end of `src/app/styles.css`,
+  guarded by `src/app/styles.test.ts`.

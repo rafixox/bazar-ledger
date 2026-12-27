@@ -1880,3 +1880,183 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 .store-identity-preview span { color: var(--muted); font-size: var(--text-helper); overflow-wrap: anywhere; }
 .password-visibility { justify-self: start; }
 .auth-card .checkbox-row { justify-self: start; }
+
+/* ===== Height and spacing system (owner rule, 2026-12-27) =====
+   One control height and one spacing scale for the whole system.
+   Measured rendered audit: every button, input, dropdown trigger,
+   date/time picker, search box, tab, chip, Add button, dialog action,
+   close button, pagination button, drawer item, login and setup
+   control is --control-h tall (38px, 32px compact density). Width may
+   differ, height never does. Only exemptions, by design: the inset
+   chevron/clear square inside a picker field (--icon-btn-inset), the
+   checkbox square itself, and inline text links (.party-link,
+   .text-action) which are text, not buttons.
+   Spacing scale: label to field 6, field group to field group 12,
+   section/dialog/tab-content 16, button row 8, tab row 8, toolbar
+   12, card 12, table cell 6/8. Containers own the gap; fields carry
+   no margin, so gaps never double. Guarded by src/app/styles.test.ts. */
+:root {
+  --control-h: 38px;
+  --icon-btn: var(--control-h);
+  --icon-btn-compact: var(--control-h);
+  --icon-btn-inset: calc(var(--control-h) - var(--space-2));
+  --gap-label: 6px;
+  --gap-field: var(--space-3);
+  --gap-form: var(--gap-field);
+  --gap-group: var(--space-4);
+  --gap-section: var(--space-4);
+  --gap-dialog: var(--space-4);
+  --gap-tab: var(--space-2);
+  --gap-button: var(--space-2);
+  --gap-toolbar: var(--space-3);
+  --gap-card: var(--space-3);
+  --gap-drawer: var(--space-1);
+  --pad-card: var(--space-3);
+  --pad-page: var(--space-3);
+  --pad-control-x: var(--space-3);
+  --pad-cell-y: 6px;
+  --pad-cell-x: var(--space-2);
+  --pad-row-y: 6px;
+}
+.density-compact { --control-h: 32px; }
+
+/* Every control: same height, text vertically centered, no clipping
+   of Bangla ascenders/descenders at the fixed height. */
+button, .primary, .ghost, .danger-solid, input, .picker-input,
+.picker-button, .search-input, .picker-add, .master-tab, .profile-tab,
+.settings-tab, .payments-mode-btn, .payments-methods button,
+.payments-save, .payments-full-due, .dialog-actions button,
+.enroll-actions button, .action-row button, .profile-actions button,
+.drawer .nav, .drawer-settings-button, .calendar-title,
+.calendar-day, .calendar-months .month, .time-option,
+.pagination button, .page-button, .page-size-button,
+.checkbox-row, .password-toggle, .theme-custom-button,
+.theme-change-button, .update-now, .picker-empty-action,
+.empty-state .primary, .auth-steps li, .density-toggle,
+.compact-action, .quick-enroll {
+  min-height: var(--control-h);
+  height: var(--control-h);
+  padding-block: 0;
+  line-height: var(--leading-tight);
+}
+button { display: inline-flex; align-items: center; justify-content: center; }
+input, .picker-input { padding-block: 0; }
+.search-input input { height: calc(var(--control-h) - 2px); min-height: 0; padding-block: 0; }
+textarea { min-height: calc(var(--control-h) * 2); padding-block: var(--space-2); line-height: var(--leading-body); }
+.auth-steps li { display: inline-flex; align-items: center; padding-inline: var(--pad-control-x); }
+
+/* Icon buttons square at the same height as text buttons beside them. */
+.icon-action, .icon-button, .icon-only {
+  width: var(--icon-btn); height: var(--icon-btn);
+  min-width: var(--icon-btn); min-height: var(--icon-btn);
+  max-width: var(--icon-btn); max-height: var(--icon-btn);
+  padding: 0; flex: none; align-self: center;
+}
+.picker-chevron, .picker-clear {
+  width: var(--icon-btn-inset); height: var(--icon-btn-inset);
+  min-width: var(--icon-btn-inset); min-height: var(--icon-btn-inset);
+  padding: 0;
+}
+.page-button, .page-size-button { min-width: var(--control-h); padding-inline: var(--space-2); }
+.theme-dialog .theme-swatch, .drawer-settings .theme-dialog .theme-swatch {
+  width: var(--control-h); height: var(--control-h); min-height: var(--control-h); padding: 0;
+}
+.drawer.collapsed .nav { width: var(--control-h); height: var(--control-h); min-height: var(--control-h); }
+@media (max-width: 1100px) {
+  .drawer .nav { width: var(--control-h); height: var(--control-h); min-height: var(--control-h); }
+}
+/* Inline text links are text, not buttons: natural height, no box. */
+.party-link, .text-action {
+  height: auto; min-height: 0; padding-block: 0; line-height: var(--leading-tight);
+}
+
+/* Primary width rule: auto width like every button. Full width only
+   where the form itself is the action: sale footer, payments save,
+   auth actions. */
+.primary { width: auto; margin: 0; }
+.sale-footer .primary, .payments-save { width: 100%; }
+.auth-actions .auth-primary { flex: 1; width: auto; }
+.enroll-actions .primary { flex: 1; }
+
+/* Focus: one single edge, never border plus outline double lines. */
+button:focus-visible, .picker-input:focus-visible, input:focus-visible,
+.picker-button:focus-visible, .checkbox-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+input:focus, .search-input:focus-within {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.search-input input:focus { box-shadow: none; border-color: transparent; }
+
+/* Spacing: containers own gaps, fields carry no margin. */
+label, .field { gap: var(--gap-label); margin-bottom: 0; }
+.density-compact label, .density-compact .field { margin-bottom: 0; }
+form, .settings-panel, .settings-section, .sync-settings,
+.auth-card, .panel.entry, .payments-card, .theme-dialog-body,
+.settings-dialog-body, .backup-preview, .profile, .grid {
+  gap: var(--gap-field);
+}
+.modal-panel, .settings-dialog { gap: var(--gap-dialog); }
+.panel-head, .section-head { gap: var(--gap-toolbar); margin-bottom: var(--gap-field); }
+.master-tabs, .profile-tabs, .settings-tabs, .enroll-tabs,
+.payments-quiet-tabs { gap: var(--gap-tab); }
+.master-tabs { margin-bottom: var(--gap-field); }
+.settings-tabs { margin-bottom: 0; padding-bottom: var(--gap-field); }
+.action-row, .dialog-actions, .enroll-actions, .profile-actions,
+.update-actions, .theme-editor-actions, .empty-state-actions,
+.payments-methods, .auth-actions { gap: var(--gap-button); }
+.dialog-actions { margin-top: 0; }
+.auth-actions { margin-top: var(--space-1); }
+.master-toolbar, .compact-head, .date-range, .profile-filters,
+.profile-form { gap: var(--gap-toolbar); margin-bottom: var(--gap-field); }
+.master-list { margin: 0; }
+.pagination {
+  gap: var(--space-1); margin-top: var(--gap-field);
+  padding-top: var(--gap-field);
+}
+.drawer-settings { gap: var(--gap-field); padding-top: var(--gap-field); }
+.drawer-status { margin: 0; }
+.drawer nav { gap: var(--gap-drawer); }
+.sale-footer { margin-top: 0; padding-top: var(--gap-field); }
+fieldset.line { gap: var(--gap-field) var(--gap-toolbar); margin-bottom: 0; }
+.hint { margin: 0; }
+.settings-panel h3, .report-tab > h3 { margin: var(--space-1) 0 0; }
+.payments-step { margin: var(--space-1) 0 0; }
+.payments-step:first-child { margin-top: 0; }
+.rows li { padding-block: var(--pad-row-y); }
+th, td { padding: var(--pad-cell-y) var(--pad-cell-x); }
+.density-compact .panel { padding: var(--space-2); }
+.density-compact th, .density-compact td { padding: var(--space-1) var(--pad-cell-x); }
+.density-compact .rows li { padding-block: var(--space-1); }
+.empty-state { gap: var(--gap-button); padding: var(--space-5) var(--pad-card); }
+.picker-option { padding: var(--space-2) var(--pad-control-x); }
+.calendar { padding: var(--pad-card); }
+.calendar-head, .calendar-year { margin-bottom: var(--gap-button); }
+.calendar-foot { margin-top: var(--gap-button); }
+.time-popover { gap: var(--gap-button); padding: var(--pad-card); }
+.checkbox-row { gap: var(--gap-button); padding-inline: 0; }
+
+/* Compact density rescales derived tokens too, not only --control-h. */
+.density-compact {
+  --icon-btn: var(--control-h);
+  --icon-btn-compact: var(--control-h);
+  --icon-btn-inset: calc(var(--control-h) - var(--space-2));
+}
+/* Grid containers own the gap: no extra head/rows margins inside. */
+.payments-recent .panel-head, .payments-summary .panel-head { margin-bottom: 0; }
+.rows.compact-rows { margin: 0; }
+.profile .action-row { margin-top: var(--gap-field); }
+
+/* Six settings tabs fit one row: token gap, tighter inline padding. */
+.settings-tab { padding-inline: var(--space-2); }
+.master-tab { padding-inline: var(--pad-control-x); }
+.master-toolbar .primary { min-height: var(--control-h); height: var(--control-h); padding-block: 0; }
+.topbar {
+  min-height: calc(var(--control-h) + var(--space-2));
+  padding: var(--space-1) var(--pad-card);
+  gap: var(--gap-toolbar);
+}
+.sync-settings .checkbox-row, .settings-panel .checkbox-row { justify-self: start; }

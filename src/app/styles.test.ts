@@ -243,3 +243,66 @@ describe("professional bundled font rule", () => {
     }
   });
 });
+
+describe("height and spacing system (owner rule 2026-12-27)", () => {
+  const marker = "Height and spacing system (owner rule, 2026-12-27)";
+  const system = styles.slice(styles.indexOf(marker));
+
+  it("defines one height token and one spacing scale", () => {
+    expect(system).toContain("--control-h: 38px");
+    expect(system).toContain(".density-compact { --control-h: 32px; }");
+    for (const token of [
+      "--gap-label: 6px",
+      "--gap-field: var(--space-3)",
+      "--gap-group: var(--space-4)",
+      "--gap-section: var(--space-4)",
+      "--gap-dialog: var(--space-4)",
+      "--gap-tab: var(--space-2)",
+      "--gap-button: var(--space-2)",
+      "--gap-toolbar: var(--space-3)",
+      "--icon-btn-inset: calc(var(--control-h) - var(--space-2))",
+    ]) expect(system).toContain(token);
+  });
+
+  it("puts every control type on the height token", () => {
+    for (const selector of [
+      "button", "input", ".picker-input", ".picker-button", ".search-input",
+      ".picker-add", ".master-tab", ".settings-tab", ".dialog-actions button",
+      ".drawer .nav", ".pagination button", ".checkbox-row", ".auth-steps li",
+      ".calendar-day", ".time-option", ".password-toggle",
+    ]) expect(system).toContain(selector);
+    expect(system).toContain("min-height: var(--control-h);\n  height: var(--control-h);");
+    // Icon buttons square at the same height as text buttons.
+    expect(system).toContain(".icon-action, .icon-button, .icon-only");
+    expect(system).toContain("width: var(--icon-btn); height: var(--icon-btn);");
+  });
+
+  it("never hardcodes a control height or spacing in the system layer", () => {
+    const declarations = [...system.matchAll(/(?:^|[;{]\s*)(min-height|height|margin[a-z-]*|padding[a-z-]*|gap)\s*:\s*([^;]+);/gm)];
+    expect(declarations.length).toBeGreaterThan(20);
+    for (const [, prop, value] of declarations) {
+      for (const px of (value ?? "").matchAll(/([\d.]+)px/g)) {
+        // Only the token definitions themselves and the 6px label/cell
+        // step may carry a literal; everything else uses var(--...).
+        expect(Number(px[1]), `${prop}: ${value}`).toBeLessThanOrEqual(6);
+      }
+    }
+  });
+
+  it("containers own gaps, fields carry no margin, sync has a gap", () => {
+    expect(system).toContain("label, .field { gap: var(--gap-label); margin-bottom: 0; }");
+    expect(system).toContain(".sync-settings");
+    expect(system).toContain("gap: var(--gap-field);");
+  });
+
+  it("primary buttons are auto width except full-width form actions", () => {
+    expect(system).toContain(".primary { width: auto; margin: 0; }");
+    expect(system).toContain(".sale-footer .primary, .payments-save { width: 100%; }");
+  });
+
+  it("focus is one single edge, never border plus outline", () => {
+    expect(system).toContain("box-shadow: inset 0 0 0 2px var(--focus);");
+    expect(system).not.toContain("outline: 2px solid var(--focus)");
+    expect(system).not.toContain("outline: 3px solid var(--focus)");
+  });
+});
