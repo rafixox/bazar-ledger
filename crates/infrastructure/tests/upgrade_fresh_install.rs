@@ -321,7 +321,7 @@ fn upgrade_from_schema_v1_preserves_business_data_and_backs_up_first() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 1);
     let store = SqliteStore::open(&db_path).expect("open migrates v1");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 6);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
     let backups = pre_migration_backups(&dir);
     assert_eq!(backups.len(), 1, "backup-before-migration must be created");
     let backup_conn = Connection::open(&backups[0]).expect("open pre-migration backup");
@@ -342,7 +342,7 @@ fn upgrade_from_schema_v2_with_sync_tables_preserves_business_data() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 2);
     let store = SqliteStore::open(&db_path).expect("open migrates v2");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 6);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
     assert_eq!(pre_migration_backups(&dir).len(), 1);
     assert_business_data_preserved(&store, &fixture);
     std::fs::remove_dir_all(&dir).ok();
@@ -354,7 +354,7 @@ fn upgrade_from_schema_v3_assigns_party_codes_and_backs_up_first() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 3);
     let store = SqliteStore::open(&db_path).expect("open migrates v3");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 6);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
     assert_eq!(pre_migration_backups(&dir).len(), 1);
     assert_business_data_preserved(&store, &fixture);
     let service = LedgerService::new(Arc::new(SqliteStore::open(&db_path).expect("reopen")));
@@ -370,7 +370,7 @@ fn opening_schema_v4_migrates_to_v5_with_backup() {
     let db_path = dir.join("bazar-ledger.db");
     let fixture = create_legacy_database(&db_path, 4);
     let store = SqliteStore::open(&db_path).expect("open v4");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 6);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
     assert!(
         !pre_migration_backups(&dir).is_empty(),
         "v4 to v5 migration keeps a pre-migration backup"
@@ -424,7 +424,7 @@ fn failed_migration_leaves_original_data_and_schema_recoverable() {
     .expect("repair sabotage");
     drop(conn);
     let store = SqliteStore::open(&db_path).expect("retry after repair migrates");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 6);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
     assert_business_data_preserved(&store, &fixture);
     std::fs::remove_dir_all(&dir).ok();
 }
@@ -472,7 +472,7 @@ fn fresh_install_creates_directories_defaults_and_backup_round_trip() {
     assert!(db_path.is_file(), "database file must be created");
     let diagnostics = store.diagnostics().expect("diagnostics");
     assert!(diagnostics.database_healthy);
-    assert_eq!(diagnostics.schema_version, 6);
+    assert_eq!(diagnostics.schema_version, 7);
     assert!(diagnostics.last_backup_at.is_none());
     let service = LedgerService::new(store.clone());
     assert!(service.list_parties(None, "").expect("parties").is_empty());

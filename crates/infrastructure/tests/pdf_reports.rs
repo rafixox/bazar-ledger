@@ -100,7 +100,7 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
     let activity = service
         .item_activity("2026-12-26", "2026-12-26")
         .expect("activity");
-    let daily = daily_summary_pdf(&dashboard, &sales, &payments, &activity);
+    let daily = daily_summary_pdf(None, &dashboard, &sales, &payments, &activity);
     assert_valid_pdf(
         &daily,
         &[
@@ -114,7 +114,7 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
 
     let party = service.get_party(farmer.id).expect("party");
     let entries = service.party_ledger(farmer.id).expect("ledger");
-    let ledger = party_ledger_pdf(&party, &entries);
+    let ledger = party_ledger_pdf(None, &party, &entries);
     assert_valid_pdf(
         &ledger,
         &[
@@ -149,6 +149,6 @@ fn long_ledger_paginates() {
     }
     let party = service.get_party(farmer.id).expect("party");
     let entries = service.party_ledger(farmer.id).expect("ledger");
-    let pdf = party_ledger_pdf(&party, &entries);
+    let pdf = party_ledger_pdf(None, &party, &entries);
     assert_valid_pdf(&pdf, &["page 1 of 2", "page 2 of 2", "600.00"]);
 }

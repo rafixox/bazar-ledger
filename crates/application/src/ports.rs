@@ -1,6 +1,7 @@
 use crate::{
-    AppError, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView,
-    Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
+    AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
+    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    SaleView, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -140,6 +141,18 @@ pub trait Store: Send + Sync {
     ) -> Result<PartyProfile, AppError>;
     fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError>;
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
+    fn auth_status(&self) -> Result<AuthStatus, AppError>;
+    fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError>;
+    fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError>;
+    fn reset_password_with_recovery(
+        &self,
+        username: &str,
+        recovery_code: &str,
+        new_password: &str,
+    ) -> Result<SetupResult, AppError>;
+    fn change_password(&self, current_password: &str, new_password: &str) -> Result<(), AppError>;
+    fn update_store_profile(&self, profile: StoreProfile) -> Result<AuthStatus, AppError>;
+    fn set_auto_lock_minutes(&self, minutes: i64) -> Result<AuthStatus, AppError>;
     fn diagnostics(&self) -> Result<Diagnostics, AppError>;
     fn export_sales_csv(&self, from: &str, to: &str) -> Result<String, AppError>;
 }

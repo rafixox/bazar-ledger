@@ -1,10 +1,12 @@
 use crate::schema::{
-    MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, SCHEMA_VERSION,
+    MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
+    SCHEMA_VERSION,
 };
 use bazar_application::{
-    AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
-    ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, Store, UnitView,
+    AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity,
+    ItemView, LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
+    PriceRuleView, ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, SetupInput,
+    SetupResult, Store, StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -125,6 +127,9 @@ impl SqliteStore {
             }
             if current < 6 {
                 tx.execute_batch(MIGRATION_V6).map_err(storage)?;
+            }
+            if current < 7 {
+                tx.execute_batch(MIGRATION_V7).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -2336,6 +2341,33 @@ impl Store for SqliteStore {
                 })
                 .collect())
         })
+    }
+
+    fn auth_status(&self) -> Result<AuthStatus, AppError> {
+        self.auth_status_impl()
+    }
+    fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
+        self.complete_setup_impl(input)
+    }
+    fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError> {
+        self.login_impl(username, password)
+    }
+    fn reset_password_with_recovery(
+        &self,
+        username: &str,
+        recovery_code: &str,
+        new_password: &str,
+    ) -> Result<SetupResult, AppError> {
+        self.reset_password_impl(username, recovery_code, new_password)
+    }
+    fn change_password(&self, current_password: &str, new_password: &str) -> Result<(), AppError> {
+        self.change_password_impl(current_password, new_password)
+    }
+    fn update_store_profile(&self, profile: StoreProfile) -> Result<AuthStatus, AppError> {
+        self.update_store_profile_impl(profile)
+    }
+    fn set_auto_lock_minutes(&self, minutes: i64) -> Result<AuthStatus, AppError> {
+        self.set_auto_lock_impl(minutes)
     }
 
     fn diagnostics(&self) -> Result<Diagnostics, AppError> {

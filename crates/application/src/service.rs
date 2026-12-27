@@ -1,8 +1,9 @@
 use crate::ports::Store;
 use crate::{
-    AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment,
-    RecordSale, SaleView, SetPriceRule, UnitView,
+    AppError, AuthStatus, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity,
+    ItemView, LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    RecordPayment, RecordSale, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
+    UnitView,
 };
 use bazar_domain::{resolve_price, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine};
 use std::sync::Arc;
@@ -611,6 +612,33 @@ impl LedgerService {
         validate_date(to)?;
         validate_range(from, to)?;
         self.store.export_sales_csv(from, to)
+    }
+    pub fn auth_status(&self) -> Result<AuthStatus, AppError> {
+        self.store.auth_status()
+    }
+    pub fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
+        self.store.complete_setup(input)
+    }
+    pub fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError> {
+        self.store.login(username, password)
+    }
+    pub fn reset_password_with_recovery(
+        &self,
+        username: &str,
+        recovery_code: &str,
+        new_password: &str,
+    ) -> Result<SetupResult, AppError> {
+        self.store
+            .reset_password_with_recovery(username, recovery_code, new_password)
+    }
+    pub fn change_password(&self, current: &str, new: &str) -> Result<(), AppError> {
+        self.store.change_password(current, new)
+    }
+    pub fn update_store_profile(&self, profile: StoreProfile) -> Result<AuthStatus, AppError> {
+        self.store.update_store_profile(profile)
+    }
+    pub fn set_auto_lock_minutes(&self, minutes: i64) -> Result<AuthStatus, AppError> {
+        self.store.set_auto_lock_minutes(minutes)
     }
 }
 

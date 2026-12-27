@@ -1,5 +1,5 @@
 use bazar_application::{
-    Dashboard, ItemActivity, LedgerEntryView, PartyView, PaymentView, SaleView,
+    Dashboard, ItemActivity, LedgerEntryView, PartyView, PaymentView, SaleView, StoreProfile,
 };
 
 const LINES_PER_PAGE: usize = 46;
@@ -122,13 +122,34 @@ fn render_pdf(title: &str, lines: &[String]) -> Vec<u8> {
     pdf
 }
 
+fn store_lines(store: Option<&StoreProfile>) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(store) = store {
+        lines.push(store.store_name.clone());
+        let mut contact = Vec::new();
+        if let Some(phone) = &store.phone {
+            contact.push(phone.clone());
+        }
+        if let Some(address) = &store.address {
+            contact.push(address.clone());
+        }
+        if !contact.is_empty() {
+            lines.push(contact.join(" | "));
+        }
+        lines.push(String::new());
+    }
+    lines
+}
+
 pub fn daily_summary_pdf(
+    store: Option<&StoreProfile>,
     dashboard: &Dashboard,
     sales: &[SaleView],
     payments: &[PaymentView],
     activity: &[ItemActivity],
 ) -> Vec<u8> {
-    let mut lines = vec![
+    let mut lines = store_lines(store);
+    lines.extend([
         format!("Business date: {}", dashboard.business_date),
         format!("Turnover (BDT): {}", dashboard.turnover),
         format!("Received from wholesalers (BDT): {}", dashboard.received),
@@ -141,7 +162,7 @@ pub fn daily_summary_pdf(
         format!("Posted sales: {}", dashboard.sale_count),
         String::new(),
         "Sales".to_string(),
-    ];
+    ]);
     if sales.is_empty() {
         lines.push("No sales recorded for this date.".to_string());
     }
@@ -209,8 +230,13 @@ pub fn daily_summary_pdf(
     )
 }
 
-pub fn party_ledger_pdf(party: &PartyView, entries: &[LedgerEntryView]) -> Vec<u8> {
-    let mut lines = vec![
+pub fn party_ledger_pdf(
+    store: Option<&StoreProfile>,
+    party: &PartyView,
+    entries: &[LedgerEntryView],
+) -> Vec<u8> {
+    let mut lines = store_lines(store);
+    lines.extend(vec![
         format!("Party: {} {}", party.code, party.name),
         format!(
             "Kind: {}",
@@ -219,7 +245,7 @@ pub fn party_ledger_pdf(party: &PartyView, entries: &[LedgerEntryView]) -> Vec<u
                 bazar_domain::PartyKind::Wholesaler => "Wholesaler",
             }
         ),
-    ];
+    ]);
     if let Some(phone) = &party.phone {
         lines.push(format!("Phone: {phone}"));
     }

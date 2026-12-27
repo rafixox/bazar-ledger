@@ -264,3 +264,36 @@ pub struct PartyProfile {
     pub total_payments: i64,
     pub total_ledger: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoreProfile {
+    pub store_name: String,
+    pub owner_name: String,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupInput {
+    pub store_name: String,
+    pub owner_name: String,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+    pub username: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthStatus {
+    pub setup_complete: bool,
+    pub store: Option<StoreProfile>,
+    pub username: Option<String>,
+    pub auto_lock_minutes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupResult {
+    pub status: AuthStatus,
+    /// Shown once to the owner; only its Argon2id hash is stored.
+    pub recovery_code: String,
+}

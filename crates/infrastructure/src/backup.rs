@@ -369,6 +369,10 @@ pub struct BackupPreview {
     pub summary: BackupSummary,
     #[serde(default)]
     pub current_summary: BackupSummary,
+    #[serde(default)]
+    pub store_name: Option<String>,
+    #[serde(default)]
+    pub has_login: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -390,6 +394,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+fn table_exists(conn: &Connection, table: &str) -> Result<bool, AppError> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+        rusqlite::params![table],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .map_err(storage)
 }
 
 fn counts(conn: &Connection) -> Result<BackupCounts, AppError> {
@@ -544,6 +558,30 @@ fn preview_from_snapshot(
         file_sha256: sha256_hex(&std::fs::read(path).map_err(storage)?),
         summary: summary(&conn)?,
         current_summary: BackupSummary::default(),
+        store_name: table_exists(&conn, "store_profile").and_then(|exists| {
+            if exists {
+                conn.query_row(
+                    "SELECT store_name FROM store_profile WHERE id=1",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)
+            } else {
+                Ok(None)
+            }
+        })?,
+        has_login: table_exists(&conn, "app_users").and_then(|exists| {
+            if exists {
+                conn.query_row("SELECT COUNT(*) FROM app_users", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .map(|count| count > 0)
+                .map_err(storage)
+            } else {
+                Ok(false)
+            }
+        })?,
     })
 }
 

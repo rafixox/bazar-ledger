@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -243,6 +243,30 @@ CREATE TABLE IF NOT EXISTS party_photos (
     byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND 30720),
     sha256 TEXT NOT NULL,
     data BLOB NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"#;
+
+pub const MIGRATION_V7: &str = r#"
+CREATE TABLE IF NOT EXISTS store_profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    store_name TEXT NOT NULL,
+    owner_name TEXT NOT NULL DEFAULT '',
+    phone TEXT,
+    address TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    username_normalized TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    recovery_hash TEXT,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 "#;
