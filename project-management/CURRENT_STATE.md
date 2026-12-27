@@ -1,8 +1,16 @@
 # Current Project State
 
-Last updated: 2026-12-27 (login, store setup wizard, v0.2.9)
+Last updated: 2026-12-27 (7-day token, bundled font, Settings tabs, v0.3.0)
 
 ## Latest (2026-12-27)
+
+v0.3.0: 7-day stay-signed-in token (hash in SQLite schema v8, OS
+secure storage, revoke on lock/password change/recovery/import),
+IBM Plex Sans + Noto Sans Bengali bundled offline, Settings in five
+tabs, Alt+1..4 shortcuts removed. Report:
+phase-reports/2026-12-27-token-font-settings.md. Cargo 62, pnpm 112.
+Owner Mac retest pending. Cloud sync phases A/B/C next (TASK-456..458),
+owner provider/OAuth setup required, no server of ours.
 
 v0.2.9: local login (Argon2id, rate limit, recovery code shown once,
 Lock now, auto-lock), first-run/upgrade store setup wizard, store

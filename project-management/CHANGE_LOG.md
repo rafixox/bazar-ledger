@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026-12-27 - v0.3.0 token, font, Settings tabs
+
+- Stay signed in for 7 days, bundled professional fonts, Settings
+  tabs, Alt drawer shortcuts removed. Cargo 62, pnpm 112.
+
 ## 2026-12-26 - Full QA session
 
 - `a777200` docs: start full QA session task tracking

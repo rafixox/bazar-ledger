@@ -272,3 +272,26 @@ For each substantial task, add or link a detail section:
   backup preview store/login warning, lock after import.
   Evidence for TASK-449..451:
   phase-reports/2026-12-27-login-setup.md. Cargo 60, pnpm 109.
+- [x] TASK-452 `DONE` - 7-day access token session: stay
+  signed in checkbox (default on), fixed 7-day expiry, token hash
+  only in SQLite, raw token in OS secure storage with protected
+  file fallback, revoke on Lock now / password change / recovery
+  reset / backup import, session valid-until in Settings.
+- [x] TASK-453 `DONE` - Professional bundled fonts: IBM Plex Sans +
+  Noto Sans Bengali variable woff2 offline with OFL licenses, type
+  tokens, tabular numbers, serif brand removed.
+- [x] TASK-454 `DONE` - Settings organized in tabs: Appearance,
+  Store profile, Security, App updates, Keyboard shortcuts.
+- [x] TASK-455 `DONE` - Alt+1..4 drawer shortcuts removed (labels,
+  tooltips, bindings, docs); Ctrl+B, Esc, Tab, Enter, arrows kept
+  and listed accurately.
+  Evidence for TASK-452..455:
+  phase-reports/2026-12-27-token-font-settings.md. Cargo 62, pnpm 112.
+- [ ] TASK-456 `NOT_STARTED` - Phase A: cloud backup sync abstraction
+  in Rust, Google Drive provider (owner OAuth setup required),
+  connect/disconnect, upload/download with preview and safety
+  backup, auto sync options, conflict marker, mock tests.
+- [ ] TASK-457 `NOT_STARTED` - Phase B: Dropbox, OneDrive, WebDAV
+  providers on the same contract, one active provider.
+- [ ] TASK-458 `NOT_STARTED` - Phase C: multi-device event sync
+  design and merge engine with conflict inbox, no server.

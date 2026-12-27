@@ -56,6 +56,11 @@ Then inspect the repository, current branch, latest commit, and Git working tree
   reserve scrollbar space or add a scrollbar substitute. The global
   CSS lives at the top of `src/app/styles.css` and is guarded by
   `src/app/styles.test.ts`.
+- Professional bundled fonts (owner rule, 2026-12-27): IBM Plex Sans
+  (English/numbers, tabular figures) plus Noto Sans Bengali, variable
+  woff2 subsets bundled offline in `src/assets/fonts/` with OFL
+  licenses. No system-font-only UI, no serif brand font, no online
+  font loading. Type tokens live at the top of `src/app/styles.css`.
 
 ## 4. Data and security rules
 

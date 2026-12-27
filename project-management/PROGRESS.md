@@ -253,3 +253,10 @@ truncation with small cards, plain labels (Saved/Cancelled), edit
 Cancel at bottom with Save changes. Cargo 56 passed, pnpm 106
 passed, lint/typecheck/build/clippy/fmt green. Detail:
 phase-reports/2026-12-27-combined-round.md
+
+## 2026-12-27 token, font, Settings tabs v0.3.0
+
+7-day stay-signed-in token, bundled IBM Plex Sans + Noto Sans
+Bengali, Settings five tabs, Alt shortcuts removed. Cargo 62,
+pnpm 112, Xvfb journey setup/login/resume/expired. Detail:
+phase-reports/2026-12-27-token-font-settings.md
