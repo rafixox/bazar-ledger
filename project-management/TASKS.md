@@ -262,3 +262,13 @@ For each substantial task, add or link a detail section:
   dropdowns) with one --row-hover token, guard test. Shipped in
   v0.2.8 because v0.2.7 macOS builds were cancelled in the GitHub
   runner queue three times; v0.2.8 contains the full v0.2.7 round.
+- [x] TASK-449 `DONE` - Local login with Argon2id password hash,
+  rate-limited tries, recovery code shown once, Lock now, auto-lock
+  Off/5/15/30, change password with current password. Schema v7.
+- [x] TASK-450 `DONE` - First-run/upgrade setup wizard (store, login,
+  language/theme/date), EN/BN, custom controls, inline validation.
+- [x] TASK-451 `DONE` - Store identity in drawer, top bar, rail
+  tooltip, Reports and PDF headers; Settings store profile edit;
+  backup preview store/login warning, lock after import.
+  Evidence for TASK-449..451:
+  phase-reports/2026-12-27-login-setup.md. Cargo 60, pnpm 109.

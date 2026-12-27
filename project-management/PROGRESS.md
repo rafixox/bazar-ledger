@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-26 (full QA session)
+Last updated: 2026-12-27 (login and store setup, v0.2.9)
 Timezone: Asia/Dhaka
 
 ## Overall status

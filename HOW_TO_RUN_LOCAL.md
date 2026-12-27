@@ -126,6 +126,14 @@ The next launch starts fresh. Rename it back to restore. Never delete
 a folder that may hold real business data. Take a backup file from
 inside the app first (Reports and backup) when in doubt.
 
+First run after a fresh start (and once after upgrading from a
+version without a store profile) shows the store setup wizard: store
+name, owner, optional phone/address, a username and password, then
+language, theme, and sale date. It shows a recovery code once; for a
+test install, note it down anyway so the login can be reset. Every
+later launch asks for that login. Existing sales data is untouched by
+setup. See `docs/AUTH_SETUP.md`.
+
 Frontend-only preview: `pnpm dev` starts Vite on
 http://localhost:1420. It only shows the interface in a browser. The
 database, backup files, and updater do not work there because they

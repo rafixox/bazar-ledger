@@ -151,3 +151,15 @@ Edit Cancel sits beside Save changes at the bottom.
 Everything in v0.2.7 (macOS release builds cancelled in runner
 queue, never published) plus row hover highlight on all tables and
 lists. Update from v0.2.6 goes straight to v0.2.8.
+
+## v0.2.9 (2026-12-27)
+
+Store setup wizard on first run and once after upgrading: store name,
+owner, optional phone/address, username and password, language,
+theme, sale date. Login screen on every start with the store name;
+password hashed with Argon2id on this computer only, wrong tries
+rate limited, recovery code shown once at setup. Lock now in the
+drawer, optional auto-lock, change password in Settings. Store name
+shows in the drawer, top bar, and report/PDF headers. Backup preview
+warns when the login will change. Dropdown popovers in dialogs no
+longer stretch to the window width.

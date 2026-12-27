@@ -17,7 +17,7 @@ you can carry on editing and back up again.
 
 ## Screenshots
 
-Version 0.2.5. The names and numbers below are made up for the
+Version 0.2.9. The names and numbers below are made up for the
 screenshots. No real customer data is in this repository.
 
 ### Counter
@@ -32,13 +32,23 @@ and the divider resizes or maximizes either side.
 
 ![Counter and live ledger in Bangla with dark theme](docs/screenshots/counter-bangla-dark.png)
 
-### First run
+### First run: store setup and login
 
-A fresh install says what to do first. An empty dropdown offers
-enrollment instead of a blank box, and an empty ledger says so with a
-button back to the counter.
+First run (and once after upgrading) asks for the store name, owner,
+optional phone and address, then a username and password for this
+computer, then language, theme, and sale date. Setup shows a recovery
+code once; keep it on paper. Every later start asks for the login.
+The store name then shows in the drawer, the top bar, and report
+headers. There is no online account and no email reset; details are
+in `docs/AUTH_SETUP.md`.
 
-![First run with empty states and setup checklist](docs/screenshots/fresh-empty-light.png)
+![Store setup wizard, store step](docs/screenshots/setup-store-light.png)
+
+![Store setup wizard, login step](docs/screenshots/setup-login-light.png)
+
+![Login screen with store name](docs/screenshots/login-light.png)
+
+![Login screen in Bangla with dark theme](docs/screenshots/login-bangla-dark.png)
 
 ### Master data
 
@@ -110,6 +120,10 @@ is generated from it, or keep the default.
   (the last 7) in the app data folder.
 - Works in Bangla and English, light or dark, following the system theme
   if you prefer.
+- Locks behind a local login. The password is hashed with Argon2id in
+  the local database, wrong tries are rate limited, and Lock now plus
+  optional auto-lock (5, 15, or 30 minutes) live in the drawer and
+  Settings.
 - Uses its own dropdowns, calendar, and checkboxes throughout, built for
   keyboard use at a busy counter. No system pickers.
 - Pick your own app color in Settings, or keep the default.

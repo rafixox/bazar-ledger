@@ -1,8 +1,17 @@
 # Current Project State
 
-Last updated: 2026-12-26 (custom theme, ledger item filter, updater started)
+Last updated: 2026-12-27 (login, store setup wizard, v0.2.9)
 
-## Latest (2026-12-26)
+## Latest (2026-12-27)
+
+v0.2.9: local login (Argon2id, rate limit, recovery code shown once,
+Lock now, auto-lock), first-run/upgrade store setup wizard, store
+name in drawer/top bar/reports/PDF, schema v7. Report:
+phase-reports/2026-12-27-login-setup.md. Cargo 60, pnpm 109.
+Owner Mac retest pending: update in-app, setup once, save recovery
+code, lock/login.
+
+## Previous (2026-12-26)
 
 Old UI and font are the default (khata brand rejected and reverted).
 Compact ledger with icon actions, pagination, and responsive layout

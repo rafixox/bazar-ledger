@@ -37,10 +37,12 @@ gives the go-ahead for a specific item.
 assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
 Until then, in order:
 
-1. BLK-012: owner adds Apple and Windows signing secrets
+1. Owner Mac retest of v0.2.9: in-app update, setup wizard once,
+   save recovery code, lock/login, store name in drawer/top bar.
+2. BLK-012: owner adds Apple and Windows signing secrets
    (`docs/CODE_SIGNING.md`), dispatch the release workflow, verify signed
    and notarized installers on real machines.
-2. TASK-1005/1006 manual smoke: fresh install, upgrade, and
+3. TASK-1005/1006 manual smoke: fresh install, upgrade, and
    uninstall/reinstall per OS using `docs/RELEASE_CHECKLIST.md`, record
    OS version, artifact, and result, then close the tasks.
 
