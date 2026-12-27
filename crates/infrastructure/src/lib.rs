@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod backup;
+pub mod cloud;
 pub mod pdf;
 pub mod photo;
 pub mod schema;
