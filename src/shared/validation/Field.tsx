@@ -34,6 +34,8 @@ interface TextFieldProps {
   field?: string;
   required?: boolean;
   inputMode?: "decimal" | "tel" | "text";
+  type?: "text" | "password";
+  autoComplete?: string;
   autoFocus?: boolean | undefined;
   trailing?: ReactNode | undefined;
   inputRef?: Ref<HTMLInputElement> | undefined;
@@ -55,6 +57,8 @@ export function TextField({
   field,
   required = false,
   inputMode,
+  type = "text",
+  autoComplete,
   autoFocus,
   trailing,
   inputRef,
@@ -79,6 +83,8 @@ export function TextField({
       <input
         ref={inputRef}
         value={value}
+        type={type}
+        autoComplete={autoComplete}
         inputMode={inputMode}
         autoFocus={autoFocus}
         aria-required={required || undefined}

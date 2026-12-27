@@ -1583,7 +1583,7 @@ form > button { justify-self: start; }
 .portal-popover {
   position: fixed; z-index: 200; overflow-y: auto; overflow-x: hidden;
 }
-.picker-popover.portal-popover { top: auto; left: auto; right: auto; bottom: auto; }
+.picker-popover.portal-popover { top: auto; left: auto; right: auto; bottom: auto; min-width: 0; }
 
 /* One height for every button, input, trigger, tab, and action.
    Primary actions may be wider, never taller. Density moves all. */
@@ -1738,4 +1738,57 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 }
 @media (hover: none) {
   tbody tr:hover, .rows > li:hover { background: transparent; }
+}
+
+/* Setup wizard and login (2026-12-27): one card, token gaps/heights,
+   max 4px radius, no visible scrollbar. */
+.auth-shell {
+  position: fixed; inset: 0; display: grid; place-items: center; justify-content: center; align-content: center;
+  padding: var(--space-4, 16px); background: var(--bg);
+  overflow-y: auto;
+}
+.auth-card {
+  width: min(440px, 100%); display: grid; gap: var(--gap-form, 8px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: var(--space-5, 24px);
+}
+.auth-card h2 { margin: 0; font-size: 18px; }
+.auth-brand { display: flex; align-items: center; gap: var(--space-3, 12px); }
+.auth-brand h1 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.auth-brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.auth-steps {
+  display: flex; gap: var(--gap-tab, 4px); list-style: none;
+  margin: 0; padding: 0; flex-wrap: wrap;
+}
+.auth-steps li {
+  padding: 6px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--muted); font-size: 13px;
+}
+.auth-steps li.current {
+  background: var(--selected-bg); color: var(--text);
+  border-color: var(--accent); font-weight: 700;
+}
+.auth-steps li.done { color: var(--text); }
+.auth-actions {
+  display: flex; gap: var(--gap-button, 8px); align-items: center;
+  justify-content: flex-end; margin-top: var(--space-2, 8px);
+}
+.auth-actions button { min-height: var(--control-h, 38px); }
+.auth-primary { flex: 1; width: auto; margin: 0; }
+.auth-forgot { justify-self: center; min-height: var(--control-h, 38px); }
+.password-toggle { min-height: 28px; padding: 2px 8px; font-size: 12.5px; }
+.recovery-code {
+  font-family: ui-monospace, monospace; font-size: 22px; font-weight: 700;
+  letter-spacing: 0.08em; text-align: center; margin: 0;
+  padding: var(--space-3, 12px); border: 1px dashed var(--accent);
+  border-radius: var(--radius); background: var(--selected-bg);
+  overflow-wrap: anywhere;
+}
+.brand-store { display: grid; gap: 0; flex: 1; min-width: 0; }
+.brand-store h1 { overflow-wrap: anywhere; }
+.brand-operator { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.topbar-store { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .auth-card { padding: var(--space-4, 16px); }
+  .topbar-store { display: none; }
 }

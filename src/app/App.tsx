@@ -9,6 +9,7 @@ import {
   type PriceRule,
   type Sale,
   type Unit,
+  type AuthStatus,
 } from "../shared/api/client";
 import {
   errorText,
@@ -32,6 +33,8 @@ import { MasterData } from "../features/master-data/MasterData";
 import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { PartyProfile } from "../features/profile/PartyProfile";
+import { AuthGate } from "../features/auth/AuthGate";
+import { TextField } from "../shared/validation/Field";
 import { DatePicker } from "../shared/ui/DatePicker";
 import {
   DATE_FORMAT_OPTIONS,
@@ -117,6 +120,12 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [unlocked, setUnlocked] = useState(!isDesktop());
+  const [authChecked, setAuthChecked] = useState(!isDesktop());
+  const [storeDraft, setStoreDraft] = useState({ store_name: "", owner_name: "", phone: "", address: "" });
+  const [passwordDraft, setPasswordDraft] = useState({ current: "", next: "", confirm: "" });
+  const [settingsError, setSettingsError] = useState("");
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
@@ -194,7 +203,7 @@ export function App() {
 
   const refreshSeq = useRef(0);
   const refresh = useCallback(async () => {
-    if (!isDesktop()) return;
+    if (!isDesktop() || !unlocked) return;
     const seq = ++refreshSeq.current;
     const results = await Promise.allSettled([
       api.listParties("farmer", ""),
@@ -220,7 +229,7 @@ export function App() {
     if (failed && failed.status === "rejected") {
       notify(errorText(failed.reason, messages(locale)), true);
     }
-  }, [date, locale, notify]);
+  }, [date, locale, notify, unlocked]);
 
   useEffect(() => {
     applyTheme(theme, customColor);
@@ -249,6 +258,53 @@ export function App() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    void api.authStatus()
+      .then((status) => setAuthStatus(status))
+      .catch(() => setAuthStatus({ setup_complete: false, store: null, username: null, auto_lock_minutes: 0 }))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  const lockNow = useCallback(async () => {
+    if (isDesktop()) {
+      try { await api.lockApp(); } catch { /* local lock still applies */ }
+      try { setAuthStatus(await api.authStatus()); } catch { /* keep last status */ }
+    }
+    setSettingsOpen(false);
+    setProfileId(null);
+    setUnlocked(false);
+  }, []);
+
+  useEffect(() => {
+    const minutes = authStatus?.auto_lock_minutes ?? 0;
+    if (!unlocked || minutes <= 0) return;
+    let timer = window.setTimeout(() => void lockNow(), minutes * 60000);
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void lockNow(), minutes * 60000);
+    };
+    const events = ["pointerdown", "keydown"] as const;
+    events.forEach((event) => window.addEventListener(event, reset));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((event) => window.removeEventListener(event, reset));
+    };
+  }, [unlocked, authStatus?.auto_lock_minutes, lockNow]);
+
+  useEffect(() => {
+    if (settingsOpen && authStatus?.store) {
+      setStoreDraft({
+        store_name: authStatus.store.store_name,
+        owner_name: authStatus.store.owner_name,
+        phone: authStatus.store.phone ?? "",
+        address: authStatus.store.address ?? "",
+      });
+      setPasswordDraft({ current: "", next: "", confirm: "" });
+      setSettingsError("");
+    }
+  }, [settingsOpen, authStatus]);
 
 
 
@@ -331,12 +387,41 @@ export function App() {
           ? t.payments
           : t.reports;
 
+  if (isDesktop() && authChecked && !unlocked) {
+    return (
+      <div className={`shell density-${density}`}>
+        <AuthGate
+          t={t}
+          locale={locale}
+          status={authStatus ?? { setup_complete: false, store: null, username: null, auto_lock_minutes: 0 }}
+          date={date}
+          dateFormat={dateFormat}
+          theme={theme}
+          onLocaleChange={setLocale}
+          onThemeChange={setTheme}
+          onDateChange={setDate}
+          onUnlocked={(status) => { setAuthStatus(status); setUnlocked(true); }}
+        />
+      </div>
+    );
+  }
+  if (isDesktop() && !authChecked) {
+    return <div className={`shell density-${density}`}><div className="auth-shell"><p>{t.appName}</p></div></div>;
+  }
+
   return (
     <div className={`shell density-${density}`}>
       <aside className={drawerOpen ? "drawer" : "drawer collapsed"} aria-label={t.settings}>
         <div className="brand">
-          <LogoMark size={drawerOpen ? 32 : 30} />
-          {drawerOpen && <h1>{t.appName}</h1>}
+          <span title={authStatus?.store?.store_name ?? t.appName}><LogoMark size={drawerOpen ? 32 : 30} /></span>
+          {drawerOpen && (
+            <div className="brand-store">
+              <h1>{authStatus?.store?.store_name ?? t.appName}</h1>
+              {(authStatus?.store?.owner_name || authStatus?.username) && (
+                <span className="brand-operator">{authStatus.store?.owner_name || authStatus.username}</span>
+              )}
+            </div>
+          )}
           <button
             type="button"
             className="ghost icon-action drawer-toggle"
@@ -378,6 +463,11 @@ export function App() {
             >
               <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>1</span>}
             </button>
+            {isDesktop() && (
+              <button type="button" className="ghost drawer-settings-button" onClick={() => void lockNow()}>
+                {t.lockNow}
+              </button>
+            )}
             <p className="drawer-status">
               <span
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
@@ -420,6 +510,9 @@ export function App() {
             <MenuIcon />
           </button>
           <strong>{viewTitle}</strong>
+          {authStatus?.store?.store_name && (
+            <span className="topbar-store">{authStatus.store.store_name}</span>
+          )}
           <span className="topbar-date">
             {t.date}: {formatDisplayDate(date, locale, dateFormat)}
           </span>
@@ -600,6 +693,7 @@ export function App() {
             onImported={() => {
               setEditingSale(null);
               setProfileId(null);
+              void lockNow();
             }}
             notify={notify}
           />
@@ -701,6 +795,58 @@ export function App() {
                 {t.density}: {density === "compact" ? t.compact : t.comfortable}
               </button>
               </section>
+              {isDesktop() && authStatus?.setup_complete && (
+              <>
+              <section className="settings-section" aria-label={t.storeProfile}>
+                <h3>{t.storeProfile}</h3>
+                <TextField label={t.storeName} field="storeName" required value={storeDraft.store_name} onChange={(v) => setStoreDraft({ ...storeDraft, store_name: v })} />
+                <TextField label={t.ownerName} field="ownerName" value={storeDraft.owner_name} onChange={(v) => setStoreDraft({ ...storeDraft, owner_name: v })} />
+                <TextField label={t.storePhone} field="storePhone" inputMode="tel" value={storeDraft.phone} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
+                <TextField label={t.storeAddress} field="storeAddress" value={storeDraft.address} onChange={(v) => setStoreDraft({ ...storeDraft, address: v })} />
+                <button type="button" className="primary" onClick={() => void (async () => {
+                  try {
+                    setAuthStatus(await api.updateStoreProfile({
+                      store_name: storeDraft.store_name.trim(),
+                      owner_name: storeDraft.owner_name.trim(),
+                      phone: storeDraft.phone.trim() || null,
+                      address: storeDraft.address.trim() || null,
+                    }));
+                    setSettingsError("");
+                    notify(t.saveStoreProfile);
+                  } catch (error) { setSettingsError(errorText(error, t)); }
+                })()}>{t.saveStoreProfile}</button>
+                <SearchableSelect
+                  label={t.autoLock}
+                  value={String(authStatus.auto_lock_minutes)}
+                  searchable={false}
+                  options={[
+                    { value: "0", label: t.autoLockOff },
+                    { value: "5", label: `5 ${t.autoLockMinutes}` },
+                    { value: "15", label: `15 ${t.autoLockMinutes}` },
+                    { value: "30", label: `30 ${t.autoLockMinutes}` },
+                  ]}
+                  onChange={(value) => void api.setAutoLockMinutes(Number(value)).then(setAuthStatus).catch((error) => setSettingsError(errorText(error, t)))}
+                />
+              </section>
+              <section className="settings-section" aria-label={t.changePassword}>
+                <h3>{t.changePassword}</h3>
+                <TextField label={t.currentPassword} field="currentPassword" type="password" autoComplete="current-password" value={passwordDraft.current} onChange={(v) => setPasswordDraft({ ...passwordDraft, current: v })} />
+                <TextField label={t.newPassword} field="newPassword" type="password" autoComplete="new-password" value={passwordDraft.next} error={passwordDraft.next && passwordDraft.next.length < 8 ? t.valPasswordShort : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, next: v })} />
+                <TextField label={t.confirmPassword} field="confirmPassword" type="password" autoComplete="new-password" value={passwordDraft.confirm} error={passwordDraft.confirm && passwordDraft.confirm !== passwordDraft.next ? t.valPasswordMatch : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, confirm: v })} />
+                <button type="button" className="primary" onClick={() => void (async () => {
+                  if (passwordDraft.next.length < 8) { setSettingsError(t.valPasswordShort); return; }
+                  if (passwordDraft.next !== passwordDraft.confirm) { setSettingsError(t.valPasswordMatch); return; }
+                  try {
+                    await api.changePassword(passwordDraft.current, passwordDraft.next);
+                    setPasswordDraft({ current: "", next: "", confirm: "" });
+                    setSettingsError("");
+                    notify(t.changePassword);
+                  } catch (error) { setSettingsError(errorText(error, t)); }
+                })()}>{t.changePassword}</button>
+                {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
+              </section>
+              </>
+              )}
               <section className="settings-section" aria-label={t.keyboardShortcuts}>
                 <h3 className="with-icon"><KeyboardIcon size={15} />{t.keyboardShortcuts}</h3>
                 <ul className="shortcut-list">

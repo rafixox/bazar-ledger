@@ -100,7 +100,9 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
         <div><dt>{t.appVersion}</dt><dd>{preview.app_version ?? "-"}</dd></div>
         <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
         <div><dt>{t.dataRange}</dt><dd>{range}</dd></div>
+        {preview.store_name && <div><dt>{t.storeInBackup}</dt><dd>{preview.store_name}</dd></div>}
       </dl>
+      {preview.has_login && <p className="hint" role="note">{t.loginChangesWarning}</p>}
       <section aria-label={t.recordsInBackup}>
         <h4>{t.recordsInBackup}</h4>
         <dl className="backup-counts">

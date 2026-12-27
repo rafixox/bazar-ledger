@@ -179,6 +179,9 @@ describe("2026-12-27 combined round", () => {
     expect(styles).toContain(".portal-popover {");
     expect(styles).toContain("z-index: 200");
     expect(styles).toContain("position: fixed; z-index: 200; overflow-y: auto;");
+    // Fixed popover width comes from the trigger; min-width:100% would
+    // stretch it to the whole viewport.
+    expect(styles).toContain(".picker-popover.portal-popover { top: auto; left: auto; right: auto; bottom: auto; min-width: 0; }");
   });
 
   it("keeps every control on the one height token", () => {

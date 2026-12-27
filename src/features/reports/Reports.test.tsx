@@ -88,7 +88,7 @@ describe("Backup preview redesign", () => {
           app_version: "0.2.3", schema_version: 5, created_at: "2026-12-26T10:00:00Z",
           counts: summary.counts, farmer_payable: summary.farmer_payable,
           wholesaler_outstanding: summary.wholesaler_outstanding, sales_total: summary.turnover,
-          duplicate_party_groups: 0, file_sha256: "abc", summary, current_summary: current,
+          duplicate_party_groups: 0, file_sha256: "abc", summary, current_summary: current, store_name: "Rahim Traders", has_login: true,
         }}
       />,
     );
@@ -101,6 +101,8 @@ describe("Backup preview redesign", () => {
     expect(screen.getByText(t.currentData)).toBeTruthy();
     expect(screen.getByText(t.afterImport)).toBeTruthy();
     expect(screen.getByText(t.replaceWarningTitle)).toBeTruthy();
+    expect(screen.getByText("Rahim Traders")).toBeTruthy();
+    expect(screen.getByText(t.loginChangesWarning)).toBeTruthy();
     const replace = screen.getByRole("button", { name: t.replaceData }) as HTMLButtonElement;
     // Replace stays enabled; pressing it explains the confirmation.
     expect(replace.disabled).toBe(false);

@@ -77,7 +77,16 @@ export interface BackupPreview {
   farmer_payable: string; wholesaler_outstanding: string; sales_total: string;
   duplicate_party_groups: number; file_sha256: string;
   summary: BackupSummary; current_summary: BackupSummary;
+  store_name: string | null; has_login: boolean;
 }
+export interface StoreProfile {
+  store_name: string; owner_name: string; phone: string | null; address: string | null;
+}
+export interface AuthStatus {
+  setup_complete: boolean; store: StoreProfile | null;
+  username: string | null; auto_lock_minutes: number;
+}
+export interface SetupResult { status: AuthStatus; recovery_code: string }
 export interface BackupFileResult {
   path: string;
   manifest: { created_at: string; schema_version: number; counts: BackupCounts };
@@ -143,6 +152,22 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 export const api = {
+  authStatus: () => call<AuthStatus>("auth_status"),
+  completeSetup: (input: {
+    store_name: string; owner_name: string; phone: string | null;
+    address: string | null; username: string; password: string;
+  }) => call<SetupResult>("complete_setup", { input }),
+  login: (username: string, password: string) =>
+    call<AuthStatus>("login", { username, password }),
+  lockApp: () => call<void>("lock_app"),
+  resetPasswordWithRecovery: (username: string, recoveryCode: string, newPassword: string) =>
+    call<SetupResult>("reset_password_with_recovery", { username, recoveryCode, newPassword }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    call<void>("change_password", { currentPassword, newPassword }),
+  updateStoreProfile: (profile: StoreProfile) =>
+    call<AuthStatus>("update_store_profile", { profile }),
+  setAutoLockMinutes: (minutes: number) =>
+    call<AuthStatus>("set_auto_lock_minutes", { minutes }),
   listParties: (kind: PartyKind | null, search: string) =>
     call<Party[]>("list_parties", { kind, search }),
   listPartiesPage: (
