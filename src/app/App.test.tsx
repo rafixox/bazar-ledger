@@ -105,6 +105,13 @@ describe("resizable counter and ledger panels", () => {
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("button", { name: /Density: Compact/ })).toBeTruthy();
   });
+
+  it("restores persisted text size and scales the root font token", () => {
+    localStorage.setItem("bazar-ledger-text-size", "extra-large");
+    const { container } = render(<App />);
+    expect(container.querySelector(".text-extra-large")).toBeTruthy();
+    expect(document.documentElement.style.getPropertyValue("--font-scale")).toBe("1.3");
+  });
 });
 
 describe("left drawer", () => {

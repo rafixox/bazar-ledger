@@ -306,3 +306,46 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
     expect(system).not.toContain("outline: 3px solid var(--focus)");
   });
 });
+
+describe("responsive and text-size proof (owner rule 2026-12-27)", () => {
+  const marker = "Responsive and text-size proof (owner rule, 2026-12-27)";
+  const responsive = styles.slice(styles.indexOf(marker));
+
+  it("scales type and control height with the text-size setting", () => {
+    expect(responsive).toContain("--font-scale: 1;");
+    expect(responsive).toContain("--control-h: calc(38px * var(--font-scale));");
+    expect(responsive).toContain(".density-compact { --control-h: calc(32px * var(--font-scale)); }");
+    // No unscaled hardcoded font-size survives anywhere in the sheet.
+    expect(styles).not.toMatch(/font-size: [\d.]+px;/);
+    expect(styles).toContain("font-size: calc(15px * var(--font-scale, 1));");
+  });
+
+  it("controls grow with wrapped text instead of clipping it", () => {
+    expect(responsive).toContain("height: auto;");
+    expect(responsive).toContain("min-height: var(--control-h);");
+    expect(responsive).toContain("white-space: normal;");
+    expect(responsive).toContain("overflow-wrap: anywhere;");
+    // Same row, same height even when one label wraps.
+    expect(responsive).toContain("align-items: stretch;");
+    // Icon buttons stay square at the token height.
+    expect(responsive).toContain("height: var(--icon-btn); min-height: var(--icon-btn);");
+  });
+
+  it("stacks the counter and rails the drawer on small screens and large text", () => {
+    expect(responsive).toContain("@media (max-width: 1100px)");
+    expect(responsive).toContain(".counter-layout { flex-direction: column; overflow-y: auto;");
+    expect(responsive).toContain(".shell.text-extra-large .counter-layout");
+    expect(responsive).toContain(".shell.text-large .counter-layout");
+    expect(responsive).toContain(".drawer .brand-store, .drawer .nav-label");
+    expect(responsive).toContain(".sale-footer { position: sticky; bottom: 0;");
+  });
+
+  it("dialogs fit the window and grids never force a minimum wider than the screen", () => {
+    expect(responsive).toContain("max-height: calc(100dvh - var(--space-4));");
+    expect(responsive).toContain("minmax(min(160px, 100%), 1fr)");
+    expect(responsive).toContain("minmax(min(300px, 100%), 5fr)");
+    expect(responsive).toContain(".picker-row .picker { flex: 1 1 0; min-width: 0; }");
+    expect(responsive).toContain(".party-link { flex-wrap: wrap;");
+    expect(responsive).toContain(".compact-head { flex-wrap: wrap; }");
+  });
+});

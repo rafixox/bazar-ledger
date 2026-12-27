@@ -74,6 +74,17 @@ import type { PartyKind } from "../shared/api/client";
 type View = "counter" | "master" | "payments" | "reports";
 type PanelMode = "split" | "counter" | "ledger";
 type Density = "comfortable" | "compact";
+type TextSize = "small" | "default" | "large" | "extra-large";
+const TEXT_SCALES: Record<TextSize, number> = {
+  small: 0.9,
+  default: 1,
+  large: 1.15,
+  "extra-large": 1.3,
+};
+function storedTextSize(): TextSize {
+  const value = localStorage.getItem("bazar-ledger-text-size");
+  return value === "small" || value === "large" || value === "extra-large" ? value : "default";
+}
 
 const DEFAULT_RATIO = 42;
 const MIN_RATIO = 25;
@@ -121,6 +132,7 @@ export function App() {
   const [density, setDensity] = useState<Density>(() =>
     localStorage.getItem("bazar-ledger-density") === "compact" ? "compact" : "comfortable",
   );
+  const [textSize, setTextSize] = useState<TextSize>(storedTextSize);
   const [drawerOpen, setDrawerOpen] = useState(
     () => localStorage.getItem("bazar-ledger-drawer") !== "collapsed",
   );
@@ -158,6 +170,12 @@ export function App() {
   useEffect(() => {
     localStorage.setItem("bazar-ledger-density", density);
   }, [density]);
+
+  useEffect(() => {
+    localStorage.setItem("bazar-ledger-text-size", textSize);
+    // Root-level so portal popovers outside the shell scale too.
+    document.documentElement.style.setProperty("--font-scale", String(TEXT_SCALES[textSize]));
+  }, [textSize]);
 
   const setRatio = useCallback((ratio: number) => {
     setLayout((current) => ({
@@ -414,7 +432,7 @@ export function App() {
 
   if (isDesktop() && authChecked && !unlocked) {
     return (
-      <div className={`shell density-${density}`}>
+      <div className={`shell density-${density} text-${textSize}`}>
         <AuthGate
           t={t}
           locale={locale}
@@ -431,11 +449,11 @@ export function App() {
     );
   }
   if (isDesktop() && !authChecked) {
-    return <div className={`shell density-${density}`}><div className="auth-shell"><p>{t.appName}</p></div></div>;
+    return <div className={`shell density-${density} text-${textSize}`}><div className="auth-shell"><p>{t.appName}</p></div></div>;
   }
 
   return (
-    <div className={`shell density-${density}`}>
+    <div className={`shell density-${density} text-${textSize}`}>
       <aside className={drawerOpen ? "drawer" : "drawer collapsed"} aria-label={t.settings}>
         <div className="brand">
           <span title={authStatus?.store?.store_name ?? t.appName}><LogoMark size={drawerOpen ? 32 : 30} /></span>
@@ -483,13 +501,15 @@ export function App() {
               type="button"
               className="ghost drawer-settings-button"
               aria-haspopup="dialog"
+              title={t.settings}
+              aria-label={t.settings}
               onClick={() => setSettingsOpen(true)}
             >
               <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>1</span>}
             </button>
             {isDesktop() && (
-              <button type="button" className="ghost drawer-settings-button" onClick={() => void lockNow()}>
-                {t.lockNow}
+              <button type="button" className="ghost drawer-settings-button" title={t.lockNow} aria-label={t.lockNow} onClick={() => void lockNow()}>
+                <ShieldIcon size={15} /> {t.lockNow}
               </button>
             )}
             <p className="drawer-status">
@@ -853,6 +873,18 @@ export function App() {
               {t.dateFormatPreview}:{" "}
               {formatBusinessDateTime(date, new Date().toISOString(), locale, dateFormat, timeFormat)}
             </p>
+            <SearchableSelect
+              label={t.textSize}
+              value={textSize}
+              searchable={false}
+              options={[
+                { value: "small", label: t.textSmall },
+                { value: "default", label: t.textDefault },
+                { value: "large", label: t.textLarge },
+                { value: "extra-large", label: t.textExtraLarge },
+              ]}
+              onChange={(value) => setTextSize(value as TextSize)}
+            />
             <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
             <button
               type="button"
