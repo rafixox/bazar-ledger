@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -281,4 +281,28 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     last_used_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+"#;
+
+pub const MIGRATION_V9: &str = r#"
+CREATE TABLE IF NOT EXISTS device_sync_baseline (
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (entity_type, entity_id)
+);
+CREATE TABLE IF NOT EXISTS device_sync_conflicts (
+    id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    local_json TEXT NOT NULL,
+    remote_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS device_sync_state (
+    device_id TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL DEFAULT 0,
+    last_poll_at TEXT
+);
 "#;

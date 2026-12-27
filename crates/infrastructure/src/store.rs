@@ -1,6 +1,6 @@
 use crate::schema::{
     MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
-    MIGRATION_V8, SCHEMA_VERSION,
+    MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity,
@@ -133,6 +133,9 @@ impl SqliteStore {
             }
             if current < 8 {
                 tx.execute_batch(MIGRATION_V8).map_err(storage)?;
+            }
+            if current < 9 {
+                tx.execute_batch(MIGRATION_V9).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -385,6 +388,40 @@ impl SqliteStore {
             *guard = device_id;
         }
     }
+    pub fn device_snapshot(
+        &self,
+        device_id: &str,
+        device_name: &str,
+    ) -> Result<crate::device_sync::DeviceSnapshot, AppError> {
+        self.with_conn(|conn| crate::device_sync::snapshot(conn, device_id, device_name))
+    }
+
+    pub fn device_merge(
+        &self,
+        remote: &crate::device_sync::DeviceSnapshot,
+    ) -> Result<crate::device_sync::MergeReport, AppError> {
+        self.with_conn(|conn| crate::device_sync::merge_snapshot(conn, remote))
+    }
+
+    pub fn device_mark_uploaded(
+        &self,
+        snapshot: &crate::device_sync::DeviceSnapshot,
+    ) -> Result<(), AppError> {
+        self.with_conn(|conn| crate::device_sync::mark_uploaded(conn, snapshot))
+    }
+
+    pub fn device_conflicts(&self) -> Result<Vec<crate::device_sync::SyncConflict>, AppError> {
+        self.with_conn(|conn| crate::device_sync::list_conflicts(conn))
+    }
+
+    pub fn device_resolve_conflict(
+        &self,
+        conflict_id: &str,
+        keep_remote: bool,
+    ) -> Result<(), AppError> {
+        self.with_conn(|conn| crate::device_sync::resolve_conflict(conn, conflict_id, keep_remote))
+    }
+
     pub fn database_path(&self) -> Option<PathBuf> {
         self.path.clone()
     }
