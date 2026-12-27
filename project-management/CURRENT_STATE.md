@@ -1,8 +1,15 @@
 # Current Project State
 
-Last updated: 2026-12-27 (7-day token, bundled font, Settings tabs, v0.3.0)
+Last updated: 2026-12-27 (height and spacing system, v0.6.1)
 
 ## Latest (2026-12-27)
+
+v0.6.1 height and spacing system: rendered audit of every screen,
+one --control-h (38/32 compact) for all controls, one spacing scale
+(label 6, field group 12, section/dialog 16, button/tab row 8),
+primary auto-width rule, single-edge focus, guard tests. Report:
+phase-reports/2026-12-27-height-spacing.md. Cargo 70, pnpm 118.
+Owner Mac retest pending.
 
 Cloud sync A/B/C shipped: v0.4.0 Google Drive, v0.5.0 Dropbox/
 OneDrive/WebDAV, v0.6.0 multi-device merge with conflict inbox.

@@ -298,3 +298,11 @@ For each substantial task, add or link a detail section:
   Evidence: phase-reports/2026-12-27-cloud-sync-a.md. Cargo 67, pnpm 112.
   Evidence: phase-reports/2026-12-27-cloud-sync-b.md.
   Evidence: phase-reports/2026-12-27-cloud-sync-c.md. Cargo 70, pnpm 112.
+
+- [x] TASK-459 `DONE` - Height and spacing system audit: rendered
+  measurement of every screen, one --control-h (38/32) for all
+  buttons/inputs/tabs/dialogs/drawer/login/setup, one spacing scale
+  (label 6, field group 12, section/dialog 16, button/tab row 8),
+  sync container gap, primary auto-width rule, single-edge focus.
+  Evidence: phase-reports/2026-12-27-height-spacing.md. Cargo 70,
+  pnpm 118. v0.6.1.

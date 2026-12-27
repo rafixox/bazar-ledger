@@ -37,8 +37,9 @@ gives the go-ahead for a specific item.
 assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
 Until then, in order:
 
-1. Owner Mac retest of v0.3.0: in-app update, login once, close and
-   reopen with no password for 7 days, Lock now, Settings tabs, font.
+1. Owner Mac retest of v0.6.1: in-app update, button heights and
+   gapping on counter, payments, master, reports, Settings Cloud
+   sync WebDAV, login, setup; screenshots.
 2. Phase A cloud backup sync (TASK-456): owner creates Google Cloud
    OAuth client per setup steps in docs when delivered; then B and C.
 2. BLK-012: owner adds Apple and Windows signing secrets

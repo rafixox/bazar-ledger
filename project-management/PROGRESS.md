@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-27 (login and store setup, v0.2.9)
+Last updated: 2026-12-27 (height and spacing system, v0.6.1)
 Timezone: Asia/Dhaka
 
 ## Overall status

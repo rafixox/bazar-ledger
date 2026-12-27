@@ -1,5 +1,11 @@
 # Change Log
 
+## 2026-12-27 - v0.6.1 height and spacing system
+
+- Rendered audit of every screen; one control height (38/32) and
+  one spacing scale system-wide, sync gapping fixed, primary
+  auto-width, single-edge focus, guard tests. Cargo 70, pnpm 118.
+
 ## 2026-12-27 - v0.3.0 token, font, Settings tabs
 
 - Stay signed in for 7 days, bundled professional fonts, Settings
