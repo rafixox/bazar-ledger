@@ -685,3 +685,66 @@ pub async fn sync_connect_webdav(
     .await
     .map_err(|e| e.to_string())?
 }
+
+/// Phase C: upload this device's snapshot file to the owner's cloud
+/// folder and poll other devices' snapshot files, merging each.
+#[tauri::command]
+pub async fn sync_devices_now(
+    state: State<'_, AppState>,
+) -> Result<Vec<bazar_infrastructure::device_sync::MergeReport>, String> {
+    require_unlocked(&state)?;
+    let data_dir = state.data_dir.clone();
+    let store = state.store.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = load_config(&data_dir);
+        let provider = active_provider(&data_dir)?;
+        let snapshot = store
+            .device_snapshot(&config.device_id, &hostname())
+            .map_err(map_error)?;
+        let bytes = serde_json::to_vec(&snapshot).map_err(|e| e.to_string())?;
+        with_retry(3, || {
+            provider.upload(&format!("device-{}.json", config.device_id), &bytes)
+        })
+        .map_err(map_error)?;
+        store.device_mark_uploaded(&snapshot).map_err(map_error)?;
+        let files = with_retry(3, || provider.list_backups()).map_err(map_error)?;
+        let mut reports = Vec::new();
+        for file in files.iter().filter(|file| {
+            file.name.starts_with("device-")
+                && file.name.ends_with(".json")
+                && !file.name.contains(&config.device_id)
+        }) {
+            let bytes = with_retry(3, || provider.download(&file.id)).map_err(map_error)?;
+            let remote: bazar_infrastructure::device_sync::DeviceSnapshot =
+                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            reports.push(store.device_merge(&remote).map_err(map_error)?);
+        }
+        let mut config = config;
+        config.last_sync_at = Some(now_iso());
+        save_config(&data_dir, &config)?;
+        Ok(reports)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn sync_conflicts(
+    state: State<'_, AppState>,
+) -> Result<Vec<bazar_infrastructure::device_sync::SyncConflict>, String> {
+    require_unlocked(&state)?;
+    state.store.device_conflicts().map_err(map_error)
+}
+
+#[tauri::command]
+pub fn sync_resolve_conflict(
+    state: State<'_, AppState>,
+    conflict_id: String,
+    keep_remote: bool,
+) -> Result<(), String> {
+    require_unlocked(&state)?;
+    state
+        .store
+        .device_resolve_conflict(&conflict_id, keep_remote)
+        .map_err(map_error)
+}

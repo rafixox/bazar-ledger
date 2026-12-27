@@ -959,7 +959,10 @@ pub fn run() {
             sync::sync_upload,
             sync::sync_list_remote,
             sync::sync_download_preview,
-            sync::sync_download_confirm
+            sync::sync_download_confirm,
+            sync::sync_devices_now,
+            sync::sync_conflicts,
+            sync::sync_resolve_conflict
         ])
         .run(tauri::generate_context!())
         .expect("error while running Bazar Ledger");
