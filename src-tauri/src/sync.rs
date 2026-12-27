@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 
 use bazar_infrastructure::cloud::{
     decrypt_backup, download_backup, encrypt_backup, fetch_manifest, is_conflict, is_encrypted,
-    new_pkce, sha256_hex, upload_backup, with_retry, CloudProvider, GoogleDrive, OAuthTokens,
-    RemoteFile, SyncManifest,
+    new_pkce, sha256_hex, upload_backup, with_retry, CloudProvider, Dropbox, GoogleDrive,
+    OAuthTokens, OneDrive, RemoteFile, SyncManifest, WebDav,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -122,6 +122,71 @@ fn google_provider(data_dir: &Path) -> Result<GoogleDrive, String> {
     })
 }
 
+fn oauth_provider(
+    data_dir: &Path,
+    prefix: &str,
+) -> Result<(String, String, OAuthTokens), String> {
+    let client_id = load_secret(data_dir, &format!("{prefix}-client-id"))
+        .ok_or_else(|| "validation: connect the account first".to_string())?;
+    let client_secret = load_secret(data_dir, &format!("{prefix}-client-secret"))
+        .ok_or_else(|| "validation: connect the account first".to_string())?;
+    let tokens_json = load_secret(data_dir, &format!("{prefix}-tokens"))
+        .ok_or_else(|| "validation: connect the account first".to_string())?;
+    let tokens: OAuthTokens =
+        serde_json::from_str(&tokens_json).map_err(|_| "connect the account again".to_string())?;
+    Ok((client_id, client_secret, tokens))
+}
+
+fn token_saver(data_dir: &Path, prefix: &str) -> bazar_infrastructure::cloud::TokenCallback {
+    let dir = data_dir.to_path_buf();
+    let name = format!("{prefix}-tokens");
+    Box::new(move |tokens: &OAuthTokens| {
+        if let Ok(json) = serde_json::to_string(tokens) {
+            save_secret(&dir, &name, &json);
+        }
+    })
+}
+
+/// The one active provider chosen in Settings.
+fn active_provider(data_dir: &Path) -> Result<Box<dyn CloudProvider>, String> {
+    let config = load_config(data_dir);
+    match config.provider.as_deref() {
+        Some("google-drive") => Ok(Box::new(google_provider(data_dir)?)),
+        Some("dropbox") => {
+            let (client_id, client_secret, tokens) = oauth_provider(data_dir, "dropbox")?;
+            Ok(Box::new(Dropbox {
+                client_id,
+                client_secret,
+                tokens: std::sync::Mutex::new(tokens),
+                on_tokens: Some(token_saver(data_dir, "dropbox")),
+            }))
+        }
+        Some("onedrive") => {
+            let (client_id, client_secret, tokens) = oauth_provider(data_dir, "onedrive")?;
+            Ok(Box::new(OneDrive {
+                client_id,
+                client_secret,
+                tokens: std::sync::Mutex::new(tokens),
+                on_tokens: Some(token_saver(data_dir, "onedrive")),
+            }))
+        }
+        Some("webdav") => {
+            let base_url = load_secret(data_dir, "webdav-url")
+                .ok_or_else(|| "validation: connect WebDAV first".to_string())?;
+            let username = load_secret(data_dir, "webdav-user")
+                .ok_or_else(|| "validation: connect WebDAV first".to_string())?;
+            let password = load_secret(data_dir, "webdav-pass")
+                .ok_or_else(|| "validation: connect WebDAV first".to_string())?;
+            Ok(Box::new(WebDav {
+                base_url,
+                username,
+                password,
+            }))
+        }
+        _ => Err("validation: connect a cloud account first".to_string()),
+    }
+}
+
 fn now_iso() -> String {
     chrono::Utc::now().to_rfc3339()
 }
@@ -229,7 +294,7 @@ pub async fn sync_connect_google(
             "google-tokens",
             &serde_json::to_string(&tokens).map_err(|e| e.to_string())?,
         );
-        let provider = google_provider(&data_dir)?;
+        let provider = active_provider(&data_dir)?;
         let account = provider.account_label().map_err(map_error)?;
         let mut config = load_config(&data_dir);
         config.provider = Some("google-drive".to_string());
@@ -244,7 +309,20 @@ pub async fn sync_connect_google(
 #[tauri::command]
 pub fn sync_disconnect(state: State<'_, AppState>) -> Result<SyncConfig, String> {
     require_unlocked(&state)?;
-    for name in ["google-client-id", "google-client-secret", "google-tokens"] {
+    for name in [
+        "google-client-id",
+        "google-client-secret",
+        "google-tokens",
+        "dropbox-client-id",
+        "dropbox-client-secret",
+        "dropbox-tokens",
+        "onedrive-client-id",
+        "onedrive-client-secret",
+        "onedrive-tokens",
+        "webdav-url",
+        "webdav-user",
+        "webdav-pass",
+    ] {
         clear_secret(&state.data_dir, name);
     }
     let mut config = load_config(&state.data_dir);
@@ -272,7 +350,7 @@ pub async fn sync_upload(
     let store = state.store.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let config = load_config(&data_dir);
-        let provider = google_provider(&data_dir)?;
+        let provider = active_provider(&data_dir)?;
         // Conflict marker: newest remote manifest from another device
         // that this device has not seen. Upload still proceeds only
         // after the UI warned; here we report it.
@@ -281,7 +359,7 @@ pub async fn sync_upload(
             .iter()
             .find(|file| file.name.ends_with(".bazarledger") || file.name.ends_with(".enc"));
         let (conflict, remote_device) = match newest {
-            Some(file) => match fetch_manifest(&provider, &files, &file.name) {
+            Some(file) => match fetch_manifest(provider.as_ref(), &files, &file.name) {
                 Some(manifest) => (
                     is_conflict(
                         &manifest,
@@ -322,7 +400,7 @@ pub async fn sync_upload(
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             encrypted,
         };
-        with_retry(3, || upload_backup(&provider, &file_name, &bytes, &manifest))
+        with_retry(3, || upload_backup(provider.as_ref(), &file_name, &bytes, &manifest))
             .map_err(map_error)?;
         let mut config = config;
         config.last_sync_at = Some(manifest.uploaded_at.clone());
@@ -356,14 +434,14 @@ pub async fn sync_list_remote(state: State<'_, AppState>) -> Result<Vec<RemoteBa
     require_unlocked(&state)?;
     let data_dir = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let provider = google_provider(&data_dir)?;
+        let provider = active_provider(&data_dir)?;
         let files = with_retry(3, || provider.list_backups()).map_err(map_error)?;
         let mut backups = Vec::new();
         for file in files.iter().filter(|file| {
             file.name.ends_with(".bazarledger") || file.name.ends_with(".enc")
         }) {
             backups.push(RemoteBackup {
-                manifest: fetch_manifest(&provider, &files, &file.name),
+                manifest: fetch_manifest(provider.as_ref(), &files, &file.name),
                 file: file.clone(),
             });
         }
@@ -379,15 +457,15 @@ fn download_to_temp(
     file_name: &str,
     passphrase: Option<&str>,
 ) -> Result<PathBuf, String> {
-    let provider = google_provider(data_dir)?;
+    let provider = active_provider(data_dir)?;
     let files = with_retry(3, || provider.list_backups()).map_err(map_error)?;
     let file = files
         .iter()
         .find(|file| file.id == file_id)
         .cloned()
         .ok_or_else(|| "validation: that remote backup is gone; refresh the list".to_string())?;
-    let manifest = fetch_manifest(&provider, &files, &file.name);
-    let bytes = with_retry(3, || download_backup(&provider, &file, manifest.as_ref()))
+    let manifest = fetch_manifest(provider.as_ref(), &files, &file.name);
+    let bytes = with_retry(3, || download_backup(provider.as_ref(), &file, manifest.as_ref()))
         .map_err(map_error)?;
     let plain = if is_encrypted(&bytes) {
         let passphrase = passphrase
@@ -442,4 +520,168 @@ pub async fn sync_download_confirm(
     clear_token(&state.data_dir);
     set_unlocked(&state, false);
     Ok(result.safety_backup_path)
+}
+
+fn loopback_code(
+    authorize: impl Fn(&str, &bazar_infrastructure::cloud::Pkce) -> String,
+) -> Result<(String, String, String), String> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let redirect_uri = format!("http://127.0.0.1:{port}");
+    let pkce = new_pkce();
+    open_browser(&authorize(&redirect_uri, &pkce));
+    let (mut stream, _) = listener.accept().map_err(|e| e.to_string())?;
+    let mut buffer = [0u8; 4096];
+    let read = stream.read(&mut buffer).map_err(|e| e.to_string())?;
+    let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+    let _ = stream.write_all(
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body><h2>Bazar Ledger is connected. You can close this tab.</h2></body></html>",
+    );
+    let query = request
+        .split_whitespace()
+        .nth(1)
+        .and_then(|path| path.split('?').nth(1))
+        .unwrap_or_default()
+        .to_string();
+    let mut code = None;
+    let mut returned_state = None;
+    for pair in query.split('&') {
+        if let Some((key, value)) = pair.split_once('=') {
+            match key {
+                "code" => code = Some(value.to_string()),
+                "state" => returned_state = Some(value.to_string()),
+                _ => {}
+            }
+        }
+    }
+    if returned_state.as_deref() != Some(pkce.state.as_str()) {
+        return Err("validation: sign-in state did not match; try connecting again".to_string());
+    }
+    let code = code.ok_or_else(|| "validation: provider did not return a sign-in code".to_string())?;
+    Ok((code, pkce.verifier, redirect_uri))
+}
+
+fn finish_oauth_connect(
+    data_dir: &Path,
+    provider_name: &str,
+    prefix: &str,
+    client_id: &str,
+    client_secret: &str,
+    tokens: &OAuthTokens,
+) -> Result<SyncConfig, String> {
+    save_secret(data_dir, &format!("{prefix}-client-id"), client_id);
+    save_secret(data_dir, &format!("{prefix}-client-secret"), client_secret);
+    save_secret(
+        data_dir,
+        &format!("{prefix}-tokens"),
+        &serde_json::to_string(tokens).map_err(|e| e.to_string())?,
+    );
+    let mut config = load_config(data_dir);
+    config.provider = Some(provider_name.to_string());
+    save_config(data_dir, &config)?;
+    let account = active_provider(data_dir)?
+        .account_label()
+        .map_err(map_error)?;
+    config.account = Some(account);
+    save_config(data_dir, &config)?;
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn sync_connect_dropbox(
+    state: State<'_, AppState>,
+    client_id: String,
+    client_secret: String,
+) -> Result<SyncConfig, String> {
+    require_unlocked(&state)?;
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (code, verifier, redirect_uri) = loopback_code(|redirect, pkce| {
+            Dropbox::authorize_url(client_id.trim(), redirect, pkce)
+        })?;
+        let tokens = Dropbox::exchange_code(
+            client_id.trim(),
+            client_secret.trim(),
+            &code,
+            &verifier,
+            &redirect_uri,
+        )
+        .map_err(map_error)?;
+        finish_oauth_connect(
+            &data_dir,
+            "dropbox",
+            "dropbox",
+            client_id.trim(),
+            client_secret.trim(),
+            &tokens,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn sync_connect_onedrive(
+    state: State<'_, AppState>,
+    client_id: String,
+    client_secret: String,
+) -> Result<SyncConfig, String> {
+    require_unlocked(&state)?;
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (code, verifier, redirect_uri) = loopback_code(|redirect, pkce| {
+            OneDrive::authorize_url(client_id.trim(), redirect, pkce)
+        })?;
+        let tokens = OneDrive::exchange_code(
+            client_id.trim(),
+            client_secret.trim(),
+            &code,
+            &verifier,
+            &redirect_uri,
+        )
+        .map_err(map_error)?;
+        finish_oauth_connect(
+            &data_dir,
+            "onedrive",
+            "onedrive",
+            client_id.trim(),
+            client_secret.trim(),
+            &tokens,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn sync_connect_webdav(
+    state: State<'_, AppState>,
+    url: String,
+    username: String,
+    password: String,
+) -> Result<SyncConfig, String> {
+    require_unlocked(&state)?;
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let url = url.trim().trim_end_matches('/').to_string();
+        if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") {
+            return Err("validation: WebDAV address must start with https://".to_string());
+        }
+        let provider = WebDav {
+            base_url: url.clone(),
+            username: username.trim().to_string(),
+            password: password.clone(),
+        };
+        let account = provider.test_connection().map_err(map_error)?;
+        save_secret(&data_dir, "webdav-url", &url);
+        save_secret(&data_dir, "webdav-user", username.trim());
+        save_secret(&data_dir, "webdav-pass", &password);
+        let mut config = load_config(&data_dir);
+        config.provider = Some("webdav".to_string());
+        config.account = Some(account);
+        save_config(&data_dir, &config)?;
+        Ok(config)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
