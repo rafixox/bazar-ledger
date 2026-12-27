@@ -1,5 +1,12 @@
 # Change Log
 
+## 2026-12-27 - v0.6.2 responsive and text-size proof
+
+- Text size setting (Small/Default/Large/Extra large) scales type
+  and control height; no text out of components at small screen or
+  big font; counter stacks and drawer rails by width and text
+  size; rendered matrix evidence. Cargo 70, pnpm 123.
+
 ## 2026-12-27 - v0.6.1 height and spacing system
 
 - Rendered audit of every screen; one control height (38/32) and

@@ -1,8 +1,18 @@
 # Current Project State
 
-Last updated: 2026-12-27 (height and spacing system, v0.6.1)
+Last updated: 2026-12-27 (responsive and text-size proof, v0.6.2)
 
 ## Latest (2026-12-27)
+
+v0.6.2 responsive and text-size proof: Text size setting
+(Small/Default/Large/Extra large) scales every font-size and the
+control-height token; controls grow with wrapped text; counter
+stacks and drawer rails by window width and text size; stacked
+counter scrolls as one page with sticky save bar. Rendered matrix
+800x550 to 1920x1080, Small to Extra large, Bangla/English, zero
+overflow/clipping. Report:
+phase-reports/2026-12-27-responsive-text-size.md. Cargo 70,
+pnpm 123. Owner Mac retest pending: small window, Extra large.
 
 v0.6.1 height and spacing system: rendered audit of every screen,
 one --control-h (38/32 compact) for all controls, one spacing scale

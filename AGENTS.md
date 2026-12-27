@@ -155,3 +155,17 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   actions. Focus is one single edge, never border plus outline.
   The authoritative layer is at the end of `src/app/styles.css`,
   guarded by `src/app/styles.test.ts`.
+- Responsive and text-size proof (owner rule, 2026-12-27): the UI
+  must not break or spill out of components on a small screen or at
+  a big font size. Settings, Appearance has a Text size choice
+  (Small/Default/Large/Extra large) setting `--font-scale` on the
+  root; every font-size and `--control-h` scale with it, controls
+  use min-height and grow with wrapped text (same row stretches to
+  one height), and layout breakpoints respond to text size as well
+  as window width (large text stacks the counter and rails the
+  drawer at wider windows). Stacked counter scrolls as one page
+  with the save bar sticky; the inline split-ratio flex-basis must
+  never crush stacked panels. Verify rendered at 800x550, 900x600,
+  1024x640, 1366x768, 1920x1080 and Small to Extra large text,
+  Bangla and English, before release. Guarded by
+  `src/app/styles.test.ts`.

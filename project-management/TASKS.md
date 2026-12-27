@@ -306,3 +306,12 @@ For each substantial task, add or link a detail section:
   sync container gap, primary auto-width rule, single-edge focus.
   Evidence: phase-reports/2026-12-27-height-spacing.md. Cargo 70,
   pnpm 118. v0.6.1.
+
+- [x] TASK-460 `DONE` - Responsive and text-size proof: Text size
+  setting scales type and control height, controls grow with
+  wrapped text, counter stacks and drawer rails by width and text
+  size, stacked counter one-page scroll with sticky save bar,
+  rendered matrix 800x550-1920x1080 Small-Extra large EN/BN zero
+  overflow/clipping. Evidence:
+  phase-reports/2026-12-27-responsive-text-size.md. Cargo 70,
+  pnpm 123. v0.6.2.

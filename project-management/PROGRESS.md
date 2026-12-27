@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-27 (height and spacing system, v0.6.1)
+Last updated: 2026-12-27 (responsive and text-size proof, v0.6.2)
 Timezone: Asia/Dhaka
 
 ## Overall status
