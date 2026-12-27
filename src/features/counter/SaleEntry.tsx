@@ -347,23 +347,6 @@ export function SaleEntry({
           <h2 className="with-icon"><ScaleIcon size={18} />{editing ? t.editSale : t.newSale}</h2>
           {headerAction}
         </div>
-        {(farmers.length === 0 || wholesalers.length === 0 || items.length === 0) &&
-          !editing && (
-            <div className="setup-checklist">
-              <p>{t.setupTitle}</p>
-              {farmers.length === 0 && (
-                <button type="button" className="ghost" onClick={() => setQuickEnroll("farmer")}>
-                  1. {t.enrollFarmer}
-                </button>
-              )}
-              {wholesalers.length === 0 && (
-                <button type="button" className="ghost" onClick={() => setQuickEnroll("wholesaler")}>
-                  2. {t.enrollWholesaler}
-                </button>
-              )}
-              {items.length === 0 && <p className="hint">3. {t.addItemFirst}</p>}
-            </div>
-          )}
         <SearchableSelect
           label={t.farmer}
           emptyText={t.noFarmersPicker}

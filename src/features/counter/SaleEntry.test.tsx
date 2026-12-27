@@ -47,6 +47,27 @@ const farmer = {
 };
 
 describe("SaleEntry", () => {
+  it("fresh counter has no add-three-things banner, Add paths stay", () => {
+    const { container } = render(
+      <SaleEntry
+        t={messages("en")}
+        date="2026-12-26"
+        farmers={[]}
+        wholesalers={[]}
+        items={[]}
+        units={[]}
+        onSaved={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+        editing={null}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+    expect(container.querySelector(".setup-checklist")).toBeNull();
+    expect(screen.queryByText(/add these three things/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Add farmer/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Add wholesaler/ })).toBeTruthy();
+  });
+
   it("quick enroll modal is not nested inside the sale form", () => {
     const { container } = render(
       <SaleEntry
