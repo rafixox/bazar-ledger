@@ -1,5 +1,14 @@
 # Change Log
 
+## 2026-12-27 - Dummy 2-month backup delivered (not in repo)
+
+- Fictional 2-month backup generated through the real service and
+  backup export, verified by fresh import, login, diagnostics, and
+  re-export round trip. File kept outside the repo in
+  your_files/bazar-ledger-dummy/. Store Rahim Traders (Dummy),
+  username dummy. Import replaces current data after preview and
+  safety backup; login changes to the dummy login.
+
 ## 2026-12-27 - v0.6.3 remove add-three-things banner
 
 - New sale counter starts clean: setup checklist banner removed
