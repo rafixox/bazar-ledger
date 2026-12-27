@@ -4,6 +4,10 @@ Last updated: 2026-12-27 (7-day token, bundled font, Settings tabs, v0.3.0)
 
 ## Latest (2026-12-27)
 
+Cloud sync A/B/C shipped: v0.4.0 Google Drive, v0.5.0 Dropbox/
+OneDrive/WebDAV, v0.6.0 multi-device merge with conflict inbox.
+Owner provider setup required for live use (docs/CLOUD_SYNC.md).
+
 v0.4.0 Phase A cloud backup sync: Google Drive on owner's own OAuth
 client, upload/download with preview/checksum/conflict marker,
 optional encryption, auto modes. Report:

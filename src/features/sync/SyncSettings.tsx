@@ -35,6 +35,9 @@ export function SyncSettings({
   const [passphrase, setPassphrase] = useState("");
   const [remote, setRemote] = useState<RemoteBackup[]>([]);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [conflicts, setConflicts] = useState<
+    Array<{ id: string; entity_type: string; reason: string }>
+  >([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +48,7 @@ export function SyncSettings({
       setConfig(status);
       if (status.provider) {
         setRemote(await api.syncListRemote());
+        setConflicts(await api.syncConflicts());
       }
     } catch (err) {
       setError(errorText(err, t));
@@ -190,6 +194,48 @@ export function SyncSettings({
               {t.syncDisconnect}
             </button>
           </div>
+          <div className="action-row">
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const reports = await api.syncDevicesNow();
+                  const conflictsFound = reports.reduce((sum, r) => sum + r.conflicts, 0);
+                  if (conflictsFound > 0) setError(t.syncConflict);
+                  await refresh();
+                })
+              }
+            >
+              {t.syncDevices}
+            </button>
+          </div>
+          {conflicts.length > 0 && (
+            <>
+              <h3>{t.syncConflicts}</h3>
+              <ul className="rows compact-rows">
+                {conflicts.map((conflict) => (
+                  <li key={conflict.id}>
+                    <span>
+                      <strong>{conflict.entity_type}</strong>
+                      <small> {conflict.reason}</small>
+                    </span>
+                    <span className="action-row">
+                      <button type="button" className="ghost" disabled={busy}
+                        onClick={() => void run(async () => { await api.syncResolveConflict(conflict.id, false); await refresh(); })}>
+                        {t.syncKeepMine}
+                      </button>
+                      <button type="button" className="ghost" disabled={busy}
+                        onClick={() => void run(async () => { await api.syncResolveConflict(conflict.id, true); await refresh(); })}>
+                        {t.syncKeepTheirs}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <h3>{t.syncRemoteBackups}</h3>
           {remote.length === 0 ? (
             <p className="hint">{t.syncNever}</p>

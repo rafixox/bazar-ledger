@@ -191,6 +191,14 @@ export const api = {
     call<BackupPreview>("sync_download_preview", { fileId, fileName, passphrase }),
   syncDownloadConfirm: (expectedFileSha256: string | null) =>
     call<string>("sync_download_confirm", { expectedFileSha256 }),
+  syncDevicesNow: () =>
+    call<Array<{ applied: number; deleted: number; conflicts: number; from_device: string }>>(
+      "sync_devices_now"),
+  syncConflicts: () =>
+    call<Array<{ id: string; entity_type: string; entity_id: string; reason: string; created_at: string }>>(
+      "sync_conflicts"),
+  syncResolveConflict: (conflictId: string, keepRemote: boolean) =>
+    call<void>("sync_resolve_conflict", { conflictId, keepRemote }),
   resetPasswordWithRecovery: (username: string, recoveryCode: string, newPassword: string) =>
     call<SetupResult>("reset_password_with_recovery", { username, recoveryCode, newPassword }),
   changePassword: (currentPassword: string, newPassword: string) =>
