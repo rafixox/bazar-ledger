@@ -15,10 +15,12 @@ use std::sync::Arc;
 use tauri::{Manager, State};
 use uuid::Uuid;
 
+mod sync;
+
 pub struct AppState {
-    service: LedgerService,
-    store: Arc<SqliteStore>,
-    data_dir: PathBuf,
+    pub(crate) service: LedgerService,
+    pub(crate) store: Arc<SqliteStore>,
+    pub(crate) data_dir: PathBuf,
     unlocked: std::sync::Mutex<bool>,
     session_expired: std::sync::Mutex<bool>,
 }
@@ -71,7 +73,7 @@ fn load_token(data_dir: &Path) -> Option<String> {
         .filter(|token| !token.is_empty())
 }
 
-fn clear_token(data_dir: &Path) {
+pub(crate) fn clear_token(data_dir: &Path) {
     #[cfg(not(target_os = "linux"))]
     if let Ok(entry) = keyring::Entry::new(TOKEN_SERVICE, TOKEN_USER) {
         let _ = entry.delete_credential();
@@ -85,14 +87,14 @@ fn set_session_expired(state: &AppState, value: bool) {
     }
 }
 
-fn require_unlocked(state: &AppState) -> Result<(), String> {
+pub(crate) fn require_unlocked(state: &AppState) -> Result<(), String> {
     if *state.unlocked.lock().map_err(|_| "validation: session is locked".to_string())? {
         Ok(())
     } else {
         Err("validation: log in first".to_string())
     }
 }
-fn set_unlocked(state: &AppState, value: bool) {
+pub(crate) fn set_unlocked(state: &AppState, value: bool) {
     if let Ok(mut guard) = state.unlocked.lock() { *guard = value; }
 }
 
@@ -104,7 +106,7 @@ fn dialog_title(locale: Option<&str>, english: &str, bangla: &str) -> String {
     }
 }
 
-fn map_error(error: AppError) -> String {
+pub(crate) fn map_error(error: AppError) -> String {
     format!("{}: {}", error.code(), error)
 }
 
@@ -946,7 +948,15 @@ pub fn run() {
             restore_auto_backup,
             export_sales_csv,
             export_daily_summary_pdf,
-            export_party_ledger_pdf
+            export_party_ledger_pdf,
+            sync::sync_status,
+            sync::sync_set_auto,
+            sync::sync_connect_google,
+            sync::sync_disconnect,
+            sync::sync_upload,
+            sync::sync_list_remote,
+            sync::sync_download_preview,
+            sync::sync_download_confirm
         ])
         .run(tauri::generate_context!())
         .expect("error while running Bazar Ledger");
