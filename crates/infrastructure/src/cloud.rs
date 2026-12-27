@@ -568,3 +568,429 @@ pub fn with_retry<T>(
     }
     Err(last_error.unwrap_or_else(|| net("sync failed")))
 }
+
+// ---------- Dropbox (app folder) ----------
+
+pub struct Dropbox {
+    pub client_id: String,
+    pub client_secret: String,
+    pub tokens: Mutex<OAuthTokens>,
+    pub on_tokens: Option<TokenCallback>,
+}
+
+impl Dropbox {
+    pub fn authorize_url(client_id: &str, redirect_uri: &str, pkce: &Pkce) -> String {
+        format!(
+            "https://www.dropbox.com/oauth2/authorize?client_id={}&redirect_uri={}&response_type=code&token_access_type=offline&code_challenge={}&code_challenge_method=S256&state={}",
+            url_encode(client_id),
+            url_encode(redirect_uri),
+            pkce.challenge,
+            pkce.state,
+        )
+    }
+    pub fn exchange_code(
+        client_id: &str,
+        client_secret: &str,
+        code: &str,
+        verifier: &str,
+        redirect_uri: &str,
+    ) -> Result<OAuthTokens, AppError> {
+        let value = post_form(
+            "https://api.dropboxapi.com/oauth2/token",
+            &[
+                ("client_id", client_id),
+                ("client_secret", client_secret),
+                ("code", code),
+                ("code_verifier", verifier),
+                ("grant_type", "authorization_code"),
+                ("redirect_uri", redirect_uri),
+            ],
+        )?;
+        tokens_from(&value, None)
+    }
+    fn access_token(&self) -> Result<String, AppError> {
+        refresh_if_needed(
+            &self.tokens,
+            "https://api.dropboxapi.com/oauth2/token",
+            &self.client_id,
+            &self.client_secret,
+            &self.on_tokens,
+        )
+    }
+    fn rpc(&self, path: &str, body: serde_json::Value) -> Result<serde_json::Value, AppError> {
+        let token = self.access_token()?;
+        let mut response = ureq::post(&format!("https://api.dropboxapi.com/2{path}"))
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Content-Type", "application/json")
+            .send(body.to_string().as_bytes())
+            .map_err(net)?;
+        response.body_mut().read_json().map_err(net)
+    }
+}
+
+fn refresh_if_needed(
+    tokens: &Mutex<OAuthTokens>,
+    token_url: &str,
+    client_id: &str,
+    client_secret: &str,
+    on_tokens: &Option<TokenCallback>,
+) -> Result<String, AppError> {
+    let mut guard = tokens.lock().map_err(net)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    if guard.expires_at > now {
+        return Ok(guard.access_token.clone());
+    }
+    let refresh = guard
+        .refresh_token
+        .clone()
+        .ok_or_else(|| net("sign-in expired; connect the account again"))?;
+    let value = post_form(
+        token_url,
+        &[
+            ("client_id", client_id),
+            ("client_secret", client_secret),
+            ("refresh_token", &refresh),
+            ("grant_type", "refresh_token"),
+        ],
+    )?;
+    *guard = tokens_from(&value, Some(refresh))?;
+    if let Some(callback) = on_tokens {
+        callback(&guard);
+    }
+    Ok(guard.access_token.clone())
+}
+
+impl CloudProvider for Dropbox {
+    fn account_label(&self) -> Result<String, AppError> {
+        let value = self.rpc("/users/get_current_account", serde_json::json!(null))?;
+        Ok(value["email"].as_str().unwrap_or("Dropbox").to_string())
+    }
+    fn list_backups(&self) -> Result<Vec<RemoteFile>, AppError> {
+        let value = self.rpc(
+            "/files/list_folder",
+            serde_json::json!({ "path": "", "limit": 100 }),
+        )?;
+        let mut files = Vec::new();
+        if let Some(entries) = value["entries"].as_array() {
+            for entry in entries {
+                if entry[".tag"].as_str() != Some("file") {
+                    continue;
+                }
+                files.push(RemoteFile {
+                    id: entry["path_lower"].as_str().unwrap_or_default().to_string(),
+                    name: entry["name"].as_str().unwrap_or_default().to_string(),
+                    size: entry["size"].as_u64().unwrap_or(0),
+                    modified_at: entry["server_modified"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                });
+            }
+        }
+        files.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+        Ok(files)
+    }
+    fn upload(&self, name: &str, bytes: &[u8]) -> Result<RemoteFile, AppError> {
+        let token = self.access_token()?;
+        let arg = serde_json::json!({
+            "path": format!("/{name}"),
+            "mode": "overwrite",
+            "autorename": false
+        })
+        .to_string();
+        let mut response = ureq::post("https://content.dropboxapi.com/2/files/upload")
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Dropbox-API-Arg", &arg)
+            .header("Content-Type", "application/octet-stream")
+            .send(bytes)
+            .map_err(net)?;
+        let value: serde_json::Value = response.body_mut().read_json().map_err(net)?;
+        Ok(RemoteFile {
+            id: value["path_lower"].as_str().unwrap_or_default().to_string(),
+            name: name.to_string(),
+            size: bytes.len() as u64,
+            modified_at: value["server_modified"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        })
+    }
+    fn download(&self, id: &str) -> Result<Vec<u8>, AppError> {
+        let token = self.access_token()?;
+        let arg = serde_json::json!({ "path": id }).to_string();
+        let mut response = ureq::post("https://content.dropboxapi.com/2/files/download")
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Dropbox-API-Arg", &arg)
+            .send(&[][..])
+            .map_err(net)?;
+        response.body_mut().read_to_vec().map_err(net)
+    }
+    fn delete(&self, id: &str) -> Result<(), AppError> {
+        self.rpc("/files/delete_v2", serde_json::json!({ "path": id }))?;
+        Ok(())
+    }
+}
+
+// ---------- OneDrive (app folder via Microsoft Graph) ----------
+
+pub struct OneDrive {
+    pub client_id: String,
+    pub client_secret: String,
+    pub tokens: Mutex<OAuthTokens>,
+    pub on_tokens: Option<TokenCallback>,
+}
+
+impl OneDrive {
+    pub fn authorize_url(client_id: &str, redirect_uri: &str, pkce: &Pkce) -> String {
+        format!(
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id={}&redirect_uri={}&response_type=code&scope={}&code_challenge={}&code_challenge_method=S256&state={}",
+            url_encode(client_id),
+            url_encode(redirect_uri),
+            url_encode("Files.ReadWrite.AppFolder offline_access User.Read"),
+            pkce.challenge,
+            pkce.state,
+        )
+    }
+    pub fn exchange_code(
+        client_id: &str,
+        client_secret: &str,
+        code: &str,
+        verifier: &str,
+        redirect_uri: &str,
+    ) -> Result<OAuthTokens, AppError> {
+        let value = post_form(
+            "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+            &[
+                ("client_id", client_id),
+                ("client_secret", client_secret),
+                ("code", code),
+                ("code_verifier", verifier),
+                ("grant_type", "authorization_code"),
+                ("redirect_uri", redirect_uri),
+                (
+                    "scope",
+                    "Files.ReadWrite.AppFolder offline_access User.Read",
+                ),
+            ],
+        )?;
+        tokens_from(&value, None)
+    }
+    fn access_token(&self) -> Result<String, AppError> {
+        refresh_if_needed(
+            &self.tokens,
+            "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+            &self.client_id,
+            &self.client_secret,
+            &self.on_tokens,
+        )
+    }
+    fn get_json(&self, url: &str) -> Result<serde_json::Value, AppError> {
+        let token = self.access_token()?;
+        let mut response = ureq::get(url)
+            .header("Authorization", &format!("Bearer {token}"))
+            .call()
+            .map_err(net)?;
+        response.body_mut().read_json().map_err(net)
+    }
+}
+
+impl CloudProvider for OneDrive {
+    fn account_label(&self) -> Result<String, AppError> {
+        let value = self.get_json("https://graph.microsoft.com/v1.0/me")?;
+        Ok(value["userPrincipalName"]
+            .as_str()
+            .or_else(|| value["displayName"].as_str())
+            .unwrap_or("OneDrive")
+            .to_string())
+    }
+    fn list_backups(&self) -> Result<Vec<RemoteFile>, AppError> {
+        let value = self.get_json(
+            "https://graph.microsoft.com/v1.0/me/drive/special/approot/children?$top=100&$select=id,name,size,lastModifiedDateTime,file",
+        )?;
+        let mut files = Vec::new();
+        if let Some(items) = value["value"].as_array() {
+            for item in items {
+                if item.get("file").is_none() {
+                    continue;
+                }
+                files.push(RemoteFile {
+                    id: item["id"].as_str().unwrap_or_default().to_string(),
+                    name: item["name"].as_str().unwrap_or_default().to_string(),
+                    size: item["size"].as_u64().unwrap_or(0),
+                    modified_at: item["lastModifiedDateTime"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                });
+            }
+        }
+        files.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+        Ok(files)
+    }
+    fn upload(&self, name: &str, bytes: &[u8]) -> Result<RemoteFile, AppError> {
+        let token = self.access_token()?;
+        let url = format!(
+            "https://graph.microsoft.com/v1.0/me/drive/special/approot:/{}:/content",
+            url_encode(name)
+        );
+        let mut response = ureq::put(&url)
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Content-Type", "application/octet-stream")
+            .send(bytes)
+            .map_err(net)?;
+        let value: serde_json::Value = response.body_mut().read_json().map_err(net)?;
+        Ok(RemoteFile {
+            id: value["id"].as_str().unwrap_or_default().to_string(),
+            name: name.to_string(),
+            size: bytes.len() as u64,
+            modified_at: value["lastModifiedDateTime"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        })
+    }
+    fn download(&self, id: &str) -> Result<Vec<u8>, AppError> {
+        let token = self.access_token()?;
+        let mut response = ureq::get(&format!(
+            "https://graph.microsoft.com/v1.0/me/drive/items/{id}/content"
+        ))
+        .header("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(net)?;
+        response.body_mut().read_to_vec().map_err(net)
+    }
+    fn delete(&self, id: &str) -> Result<(), AppError> {
+        let token = self.access_token()?;
+        ureq::delete(&format!(
+            "https://graph.microsoft.com/v1.0/me/drive/items/{id}"
+        ))
+        .header("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(net)?;
+        Ok(())
+    }
+}
+
+// ---------- WebDAV (owner's own server or provider) ----------
+
+pub struct WebDav {
+    /// Base URL of the folder, for example
+    /// https://cloud.example.com/remote.php/dav/files/you/BazarLedger
+    pub base_url: String,
+    pub username: String,
+    pub password: String,
+}
+
+impl WebDav {
+    fn auth_header(&self) -> String {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        format!(
+            "Basic {}",
+            STANDARD.encode(format!("{}:{}", self.username, self.password))
+        )
+    }
+    fn file_url(&self, name: &str) -> String {
+        format!(
+            "{}/{}",
+            self.base_url.trim_end_matches('/'),
+            url_encode(name)
+        )
+    }
+    pub fn test_connection(&self) -> Result<String, AppError> {
+        // Create the folder if needed (405/301 when it exists is fine),
+        // then list it.
+        let _ = ureq::http::Request::builder()
+            .method("MKCOL")
+            .uri(self.base_url.trim_end_matches('/'))
+            .header("Authorization", self.auth_header())
+            .body(Vec::new())
+            .map_err(net)
+            .and_then(|request| ureq::run(request).map_err(net));
+        self.list_backups()?;
+        Ok(self.username.clone())
+    }
+}
+
+impl CloudProvider for WebDav {
+    fn account_label(&self) -> Result<String, AppError> {
+        Ok(self.username.clone())
+    }
+    fn list_backups(&self) -> Result<Vec<RemoteFile>, AppError> {
+        let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>"#;
+        let request = ureq::http::Request::builder()
+            .method("PROPFIND")
+            .uri(self.base_url.trim_end_matches('/'))
+            .header("Authorization", self.auth_header())
+            .header("Depth", "1")
+            .header("Content-Type", "application/xml")
+            .body(body.as_bytes().to_vec())
+            .map_err(net)?;
+        let mut response = ureq::run(request).map_err(net)?;
+        let text = response.body_mut().read_to_string().map_err(net)?;
+        Ok(parse_webdav_listing(&text))
+    }
+    fn upload(&self, name: &str, bytes: &[u8]) -> Result<RemoteFile, AppError> {
+        ureq::put(&self.file_url(name))
+            .header("Authorization", self.auth_header())
+            .header("Content-Type", "application/octet-stream")
+            .send(bytes)
+            .map_err(net)?;
+        Ok(RemoteFile {
+            id: name.to_string(),
+            name: name.to_string(),
+            size: bytes.len() as u64,
+            modified_at: String::new(),
+        })
+    }
+    fn download(&self, id: &str) -> Result<Vec<u8>, AppError> {
+        let mut response = ureq::get(&self.file_url(id))
+            .header("Authorization", self.auth_header())
+            .call()
+            .map_err(net)?;
+        response.body_mut().read_to_vec().map_err(net)
+    }
+    fn delete(&self, id: &str) -> Result<(), AppError> {
+        ureq::delete(&self.file_url(id))
+            .header("Authorization", self.auth_header())
+            .call()
+            .map_err(net)?;
+        Ok(())
+    }
+}
+
+/// Minimal PROPFIND multistatus parser: displayname, size, modified.
+pub fn parse_webdav_listing(xml: &str) -> Vec<RemoteFile> {
+    let mut files = Vec::new();
+    for response in xml.split("<d:response>").skip(1) {
+        let pick = |tag: &str| -> String {
+            let open = format!("<d:{tag}>");
+            let close = format!("</d:{tag}>");
+            response
+                .split(&open)
+                .nth(1)
+                .and_then(|rest| rest.split(&close).next())
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        };
+        let name = pick("displayname");
+        if name.is_empty()
+            || (!name.ends_with(".bazarledger")
+                && !name.ends_with(".enc")
+                && !name.ends_with(".json"))
+        {
+            continue;
+        }
+        files.push(RemoteFile {
+            id: name.clone(),
+            name,
+            size: pick("getcontentlength").parse().unwrap_or(0),
+            modified_at: pick("getlastmodified"),
+        });
+    }
+    files.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+    files
+}

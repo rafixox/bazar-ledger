@@ -83,3 +83,29 @@ fn retry_recovers_from_offline() {
     let files = with_retry(2, || provider.list_backups()).expect("list retry");
     assert!(files.is_empty());
 }
+
+#[test]
+fn webdav_listing_parses_backups_only() {
+    let xml = r#"<d:multistatus xmlns:d="DAV:">
+      <d:response><d:prop><d:displayname>BazarLedger</d:displayname></d:prop></d:response>
+      <d:response><d:prop><d:displayname>bazar-1.bazarledger</d:displayname><d:getcontentlength>123</d:getcontentlength><d:getlastmodified>Sun, 27 Dec 2026 06:00:00 GMT</d:getlastmodified></d:prop></d:response>
+      <d:response><d:prop><d:displayname>notes.txt</d:displayname></d:prop></d:response>
+    </d:multistatus>"#;
+    let files = bazar_infrastructure::cloud::parse_webdav_listing(xml);
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].size, 123);
+}
+
+#[test]
+fn authorize_urls_use_pkce_and_app_folder_scopes() {
+    let pkce = bazar_infrastructure::cloud::new_pkce();
+    let dropbox =
+        bazar_infrastructure::cloud::Dropbox::authorize_url("id", "http://127.0.0.1:9", &pkce);
+    assert!(dropbox.contains("code_challenge_method=S256"));
+    let onedrive =
+        bazar_infrastructure::cloud::OneDrive::authorize_url("id", "http://127.0.0.1:9", &pkce);
+    assert!(onedrive.contains("Files.ReadWrite.AppFolder"));
+    let google =
+        bazar_infrastructure::cloud::GoogleDrive::authorize_url("id", "http://127.0.0.1:9", &pkce);
+    assert!(google.contains("drive.file"));
+}
