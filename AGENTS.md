@@ -48,6 +48,14 @@ Then inspect the repository, current branch, latest commit, and Git working tree
 - Do not introduce a dependency without explaining why it is needed.
 - Follow existing repository conventions unless there is a documented reason to change them.
 - Keep changes focused. Avoid unrelated refactoring.
+- No visible scrollbars anywhere (owner rule, 2026-12-27): hide the
+  scrollbar track and thumb globally and in every component (main
+  window, panels, lists, tables, dropdowns, dialogs, drawer, settings,
+  text areas) on macOS, Windows, and Linux, in every theme. Scrolling
+  still works by wheel, trackpad, keyboard, and pagination; never
+  reserve scrollbar space or add a scrollbar substitute. The global
+  CSS lives at the top of `src/app/styles.css` and is guarded by
+  `src/app/styles.test.ts`.
 
 ## 4. Data and security rules
 

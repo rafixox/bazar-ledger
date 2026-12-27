@@ -131,3 +131,21 @@ to a dropdown.
   deliberate. A test in `src/app/styles.test.ts` fails if a larger or
   percentage radius returns. The app icon artwork may keep the OS icon
   mask; in-app surfaces follow the 4px rule.
+
+## No visible scrollbars (owner rule, 2026-12-27)
+
+No scrollbar track or thumb is visible anywhere in the system: main
+window, counter and ledger panels, master lists, payments history,
+reports, profile tabs, dropdown panels, date picker, dialogs,
+settings, app color dialog, drawer, tables, text areas, and
+diagnostics views, on macOS, Windows, and Linux, in light, dark, and
+custom themes. Scrolling still works by mouse wheel, trackpad,
+keyboard (arrows, Page Up/Down, focus scrolls into view), and
+pagination. Content uses the full width with no layout shift from
+scrollbar space and no clipped right edge. Keyboard focus stays
+visible and scrolls into view; dropdown keyboard navigation is
+unchanged. No scrollbar substitute that looks like a scrollbar.
+Implementation: one global rule at the top of `src/app/styles.css`
+(`scrollbar-width: none`, `-ms-overflow-style: none`,
+`*::-webkit-scrollbar { display: none; width: 0; height: 0; }`),
+guarded by `src/app/styles.test.ts`.

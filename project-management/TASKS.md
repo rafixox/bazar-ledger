@@ -238,3 +238,22 @@ For each substantial task, add or link a detail section:
 - [ ] TASK-422..436 `NOT_STARTED` - Smart feature backlog, 15 items in
   three tiers, awaiting owner go-ahead per item. Full detail in
   `project-management/BACKLOG.md`. Do not implement without go-ahead.
+- [x] TASK-441 `DONE` - No visible scrollbars anywhere (owner rule
+  2026-12-27): global hide in styles.css, AGENTS.md + UI guidelines
+  code memory, guard test. Evidence:
+  phase-reports/2026-12-27-no-scrollbars.md.
+- [x] TASK-442 `DONE` - Payments full-width layout with due summary
+  and recent payments; drawer rail root-cause fix.
+- [x] TASK-443 `DONE` - Party photos: SQLite BLOB, Rust resize to
+  256px and at most 30 KB, schema v6, backup travel, avatars with
+  initials fallback. Proof tests in party_photos.rs.
+- [x] TASK-444 `DONE` - Dropdown/date/time portal above dialogs,
+  never clipped; one control-height token for all buttons/inputs.
+- [x] TASK-445 `DONE` - Ledger full info, no truncation, stacked
+  lines, small-screen labeled cards.
+- [x] TASK-446 `DONE` - Plain user-friendly labels EN/BN (Saved,
+  Cancelled, Total sales, Old due, Set prices, Add farmer...).
+- [x] TASK-447 `DONE` - Edit sale Cancel moved to bottom pair with
+  Save changes; unsaved-changes confirm.
+  Evidence for TASK-442..447:
+  phase-reports/2026-12-27-combined-round.md. Cargo 56, pnpm 106.

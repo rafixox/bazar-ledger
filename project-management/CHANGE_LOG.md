@@ -135,3 +135,13 @@ shared tokens with no container stretch or voids.
 Proper in-field validation with plain messages, date and time with
 AM/PM in ledger and payment rows, simple Pay farmer / Receive from
 wholesaler payments flow, drawer rail icon fix.
+
+## v0.2.7 (2026-12-27)
+
+No visible scrollbars anywhere. Payments uses full width with due
+summary and recent payments; drawer rail fixed. Party photos stored
+small in the database (256px, at most 30 KB, travel in backups).
+Dropdowns open above dialogs, never clipped; all buttons one
+height. Ledger shows all info fully, no truncation, small-screen
+cards. Plain labels: Saved, Cancelled, Total sales, Old due.
+Edit Cancel sits beside Save changes at the bottom.

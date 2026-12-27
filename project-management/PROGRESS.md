@@ -232,3 +232,24 @@ Cargo 51 passed, pnpm 100 passed, lint/typecheck/build/clippy/fmt
 green. Screenshots from real app, fictional dummy data, harness
 removed and verified absent, original app data restored (md5 match).
 Detail: phase-reports/2026-12-26-validation-datetime-payments.md
+
+## 2026-12-27 no visible scrollbars v0.2.7
+
+Owner rule: remove scrollbars from the whole system and every
+component, and record it in code memory. One global CSS rule hides
+track and thumb for WebKit, Firefox, and legacy engines; scrolling by
+wheel, trackpad, keyboard, focus, and pagination unchanged; no
+reserved scrollbar space. Rule added to AGENTS.md and
+docs/UI_UX_GUIDELINES.md, guarded by styles.test.ts. Cargo 51 passed,
+pnpm 102 passed, lint/typecheck/build/clippy/fmt green. Detail:
+phase-reports/2026-12-27-no-scrollbars.md
+
+## 2026-12-27 combined round v0.2.7
+
+Payments full-width with due summary/recent, drawer rail fix, party
+photos (BLOB, 256px, at most 30 KB, schema v6), dropdown portal
+above dialogs, one button-height token, ledger full-info no
+truncation with small cards, plain labels (Saved/Cancelled), edit
+Cancel at bottom with Save changes. Cargo 56 passed, pnpm 106
+passed, lint/typecheck/build/clippy/fmt green. Detail:
+phase-reports/2026-12-27-combined-round.md
