@@ -291,8 +291,9 @@ For each substantial task, add or link a detail section:
   in Rust, Google Drive provider (owner OAuth setup required),
   connect/disconnect, upload/download with preview and safety
   backup, auto sync options, conflict marker, mock tests.
-- [ ] TASK-457 `NOT_STARTED` - Phase B: Dropbox, OneDrive, WebDAV
+- [x] TASK-457 `DONE` - Phase B: Dropbox, OneDrive, WebDAV
   providers on the same contract, one active provider.
 - [ ] TASK-458 `NOT_STARTED` - Phase C: multi-device event sync
   design and merge engine with conflict inbox, no server.
   Evidence: phase-reports/2026-12-27-cloud-sync-a.md. Cargo 67, pnpm 112.
+  Evidence: phase-reports/2026-12-27-cloud-sync-b.md.

@@ -177,6 +177,12 @@ export const api = {
   syncConnectGoogle: (clientId: string, clientSecret: string) =>
     call<SyncConfig>("sync_connect_google", { clientId, clientSecret }),
   syncDisconnect: () => call<SyncConfig>("sync_disconnect"),
+  syncConnectDropbox: (clientId: string, clientSecret: string) =>
+    call<SyncConfig>("sync_connect_dropbox", { clientId, clientSecret }),
+  syncConnectOnedrive: (clientId: string, clientSecret: string) =>
+    call<SyncConfig>("sync_connect_onedrive", { clientId, clientSecret }),
+  syncConnectWebdav: (url: string, username: string, password: string) =>
+    call<SyncConfig>("sync_connect_webdav", { url, username, password }),
   syncUpload: (passphrase: string | null) =>
     call<{ file_name: string; uploaded_at: string; conflict: boolean; remote_device: string | null }>(
       "sync_upload", { passphrase }),

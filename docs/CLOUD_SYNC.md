@@ -41,3 +41,25 @@ computer. Backups already in your Drive stay yours.
 Phase B adds Dropbox, OneDrive, and WebDAV on the same contract
 (one active provider). Phase C adds multi-device event sync with a
 conflict inbox, still with no server of ours.
+
+## Phase B: Dropbox, OneDrive, WebDAV
+
+One active provider at a time; switching disconnects the old one.
+Same rules as Drive: app folder only, manifest + checksum, preview
+before replace, conflict warning, optional encryption, newest 10.
+
+- **Dropbox**: create an app at https://www.dropbox.com/developers
+  with **App folder** access and files.content.write/read scopes;
+  paste its app key and secret. Sign-in opens in your browser.
+- **OneDrive**: register an app at https://portal.azure.com
+  (Microsoft Entra ID -> App registrations), add a Web redirect
+  URI `http://127.0.0.1` is not accepted there, so add redirect URI
+  type "Mobile and desktop applications" with
+  `http://localhost`, create a client secret, grant Microsoft Graph
+  delegated `Files.ReadWrite.AppFolder`, `offline_access`,
+  `User.Read`. Paste application (client) ID and secret.
+- **WebDAV**: enter the folder address on your own server or
+  provider (for example Nextcloud:
+  `https://cloud.example.com/remote.php/dav/files/you/BazarLedger`),
+  username, and an app password. The folder is created if missing
+  and the connection is tested before saving. HTTPS required.

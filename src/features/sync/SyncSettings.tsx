@@ -27,6 +27,9 @@ export function SyncSettings({
   onImported: () => void;
 }) {
   const [config, setConfig] = useState<SyncConfig | null>(null);
+  const [provider, setProvider] = useState("google-drive");
+  const [webdavUrl, setWebdavUrl] = useState("");
+  const [webdavUser, setWebdavUser] = useState("");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [passphrase, setPassphrase] = useState("");
@@ -72,32 +75,46 @@ export function SyncSettings({
       {!config?.provider ? (
         <>
           <p className="hint">{t.syncSetupHint}</p>
-          <TextField
-            label={t.syncClientId}
-            field="syncClientId"
-            value={clientId}
-            onChange={setClientId}
+          <SearchableSelect
+            label={t.syncProvider}
+            value={provider}
+            searchable={false}
+            options={[
+              { value: "google-drive", label: "Google Drive" },
+              { value: "dropbox", label: "Dropbox" },
+              { value: "onedrive", label: "OneDrive" },
+              { value: "webdav", label: "WebDAV" },
+            ]}
+            onChange={setProvider}
           />
-          <TextField
-            label={t.syncClientSecret}
-            field="syncClientSecret"
-            type="password"
-            value={clientSecret}
-            onChange={setClientSecret}
-          />
+          {provider === "webdav" ? (
+            <>
+              <TextField label={t.syncWebdavUrl} field="webdavUrl" value={webdavUrl} onChange={setWebdavUrl} />
+              <TextField label={t.syncWebdavUser} field="webdavUser" value={webdavUser} onChange={setWebdavUser} />
+              <TextField label={t.syncWebdavPass} field="webdavPass" type="password" value={clientSecret} onChange={setClientSecret} />
+            </>
+          ) : (
+            <>
+              <TextField label={provider === "google-drive" ? t.syncClientId : t.syncAppKey} field="syncClientId" value={clientId} onChange={setClientId} />
+              <TextField label={provider === "google-drive" ? t.syncClientSecret : t.syncAppSecret} field="syncClientSecret" type="password" value={clientSecret} onChange={setClientSecret} />
+            </>
+          )}
           <button
             type="button"
             className="primary"
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                setConfig(await api.syncConnectGoogle(clientId, clientSecret));
+                if (provider === "google-drive") setConfig(await api.syncConnectGoogle(clientId, clientSecret));
+                else if (provider === "dropbox") setConfig(await api.syncConnectDropbox(clientId, clientSecret));
+                else if (provider === "onedrive") setConfig(await api.syncConnectOnedrive(clientId, clientSecret));
+                else setConfig(await api.syncConnectWebdav(webdavUrl, webdavUser, clientSecret));
                 setClientSecret("");
                 await refresh();
               })
             }
           >
-            {t.syncConnectGoogle}
+            {provider === "google-drive" ? t.syncConnectGoogle : provider === "dropbox" ? t.syncConnectDropbox : provider === "onedrive" ? t.syncConnectOnedrive : t.syncConnectWebdav}
           </button>
         </>
       ) : (
