@@ -22,6 +22,22 @@ pub struct PartyView {
     pub merged_into_id: Option<Uuid>,
     pub balance: Money,
     pub revision: i64,
+    /// True when a stored avatar exists. Photo bytes are never part of
+    /// party lists; fetch one party photo on demand.
+    #[serde(default)]
+    pub has_photo: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartyPhoto {
+    pub party_id: Uuid,
+    pub mime: String,
+    pub width: i64,
+    pub height: i64,
+    pub byte_size: i64,
+    pub updated_at: String,
+    /// Data URL for display only; storage is a binary BLOB.
+    pub data_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -130,6 +146,10 @@ pub struct SaleView {
     pub revision: i64,
     pub note: Option<String>,
     pub lines: Vec<SaleLineView>,
+    #[serde(default)]
+    pub farmer_has_photo: bool,
+    #[serde(default)]
+    pub wholesaler_has_photo: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -158,6 +178,8 @@ pub struct PaymentView {
     pub created_at: String,
     pub status: RecordStatus,
     pub revision: i64,
+    #[serde(default)]
+    pub party_has_photo: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

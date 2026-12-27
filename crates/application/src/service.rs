@@ -171,6 +171,18 @@ impl LedgerService {
         self.store.get_party(id)
     }
 
+    pub fn set_party_photo(&self, id: Uuid, bytes: &[u8]) -> Result<PartyView, AppError> {
+        self.store.set_party_photo(id, bytes)
+    }
+
+    pub fn remove_party_photo(&self, id: Uuid) -> Result<PartyView, AppError> {
+        self.store.remove_party_photo(id)
+    }
+
+    pub fn get_party_photo(&self, id: Uuid) -> Result<Option<crate::PartyPhoto>, AppError> {
+        self.store.get_party_photo(id)
+    }
+
     pub fn list_parties(
         &self,
         kind: Option<PartyKind>,

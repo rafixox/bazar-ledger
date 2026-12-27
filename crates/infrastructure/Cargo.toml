@@ -1,6 +1,6 @@
 [package]
 name = "bazar-infrastructure"
-version = "0.2.6"
+version = "0.2.7"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 uuid.workspace = true
@@ -21,4 +22,6 @@ uuid.workspace = true
 workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rusqlite = { version = "0.37", features = ["bundled"] }

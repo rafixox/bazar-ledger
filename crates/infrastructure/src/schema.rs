@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -232,4 +232,17 @@ CREATE INDEX IF NOT EXISTS idx_opening_party_date
     ON opening_balances(party_id, business_date);
 CREATE INDEX IF NOT EXISTS idx_items_lower_name ON items(lower(name));
 CREATE INDEX IF NOT EXISTS idx_units_lower_name ON units(lower(name));
+"#;
+
+pub const MIGRATION_V6: &str = r#"
+CREATE TABLE IF NOT EXISTS party_photos (
+    party_id TEXT PRIMARY KEY REFERENCES parties(id),
+    mime TEXT NOT NULL CHECK (mime = 'image/jpeg'),
+    width INTEGER NOT NULL CHECK (width BETWEEN 1 AND 256),
+    height INTEGER NOT NULL CHECK (height BETWEEN 1 AND 256),
+    byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND 30720),
+    sha256 TEXT NOT NULL,
+    data BLOB NOT NULL,
+    updated_at TEXT NOT NULL
+);
 "#;

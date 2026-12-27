@@ -1,6 +1,7 @@
 use bazar_application::{
     AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, LedgerService, Page, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    LedgerEntryView, LedgerService, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
+    PriceRuleView,
     RecordPayment,
     RecordSale, SaleView, SetPriceRule, UnitView,
 };
@@ -101,6 +102,62 @@ fn update_party(
         .service
         .update_party(id, &name, phone, address, active)
         .map_err(map_error)
+}
+
+#[tauri::command]
+async fn pick_party_photo_file(
+    app: tauri::AppHandle,
+    locale: Option<String>,
+) -> Result<Option<String>, String> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title(dialog_title(
+            locale.as_deref(),
+            "Choose party photo",
+            "ছবি বেছে নিন",
+        ))
+        .add_filter("Photo", &["jpg", "jpeg", "png", "webp"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+fn set_party_photo(
+    state: State<'_, AppState>,
+    id: Uuid,
+    path: String,
+) -> Result<PartyView, String> {
+    // Rust reads and validates the file; the UI never supplies bytes.
+    let metadata = std::fs::metadata(&path).map_err(|_| {
+        "validation: photo file could not be read; choose it again".to_string()
+    })?;
+    if metadata.len() > 15 * 1024 * 1024 {
+        return Err(
+            "validation: photo file is larger than 15 MB; choose a smaller photo".to_string(),
+        );
+    }
+    let bytes = std::fs::read(&path).map_err(|_| {
+        "validation: photo file could not be read; choose it again".to_string()
+    })?;
+    state.service.set_party_photo(id, &bytes).map_err(map_error)
+}
+
+#[tauri::command]
+fn remove_party_photo(state: State<'_, AppState>, id: Uuid) -> Result<PartyView, String> {
+    state.service.remove_party_photo(id).map_err(map_error)
+}
+
+#[tauri::command]
+fn get_party_photo(
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<Option<PartyPhoto>, String> {
+    state.service.get_party_photo(id).map_err(map_error)
 }
 
 #[tauri::command]
@@ -592,6 +649,10 @@ pub fn run() {
             check_party_duplicates,
             merge_parties,
             update_party,
+            pick_party_photo_file,
+            set_party_photo,
+            remove_party_photo,
+            get_party_photo,
             list_items,
             create_item,
             update_item,

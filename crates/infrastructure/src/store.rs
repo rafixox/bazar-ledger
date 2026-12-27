@@ -1,8 +1,10 @@
-use crate::schema::{MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, SCHEMA_VERSION};
+use crate::schema::{
+    MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, SCHEMA_VERSION,
+};
 use bazar_application::{
     AppError, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule,
-    ProfileTotals, SaleLineView, SaleView, Store, UnitView,
+    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, Store, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -120,6 +122,9 @@ impl SqliteStore {
             }
             if current < 5 {
                 tx.execute_batch(MIGRATION_V5).map_err(storage)?;
+            }
+            if current < 6 {
+                tx.execute_batch(MIGRATION_V6).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -407,7 +412,7 @@ impl SqliteStore {
     fn party_view(conn: &Connection, id: Uuid) -> Result<PartyView, AppError> {
         let row = conn
             .query_row(
-                "SELECT kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id FROM parties WHERE id=?1",
+                "SELECT kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id) FROM parties WHERE id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -419,6 +424,7 @@ impl SqliteStore {
                         row.get::<_, i64>(5)?,
                         row.get::<_, String>(6)?,
                         row.get::<_, Option<String>>(7)?,
+                        row.get::<_, i64>(8)?,
                     ))
                 },
             )
@@ -437,6 +443,7 @@ impl SqliteStore {
             merged_into_id: row.7.as_deref().map(parse_uuid).transpose()?,
             balance: Self::party_balance(conn, id)?,
             revision: row.5,
+            has_photo: row.8 != 0,
         })
     }
 
@@ -495,7 +502,7 @@ impl SqliteStore {
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
         let row = conn
             .query_row(
-                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code, EXISTS(SELECT 1 FROM party_photos WHERE party_id=pf.id), EXISTS(SELECT 1 FROM party_photos WHERE party_id=pw.id) FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -511,6 +518,8 @@ impl SqliteStore {
                         row.get::<_, Option<String>>(9)?,
                         row.get::<_, Option<String>>(10)?,
                         row.get::<_, Option<String>>(11)?,
+                        row.get::<_, i64>(12)?,
+                        row.get::<_, i64>(13)?,
                     ))
                 },
             )
@@ -567,13 +576,15 @@ impl SqliteStore {
             revision: row.8,
             note: row.9,
             lines,
+            farmer_has_photo: row.12 != 0,
+            wholesaler_has_photo: row.13 != 0,
         })
     }
 
     fn payment_view(conn: &Connection, id: Uuid) -> Result<PaymentView, AppError> {
         let row = conn
             .query_row(
-                "SELECT p.party_kind,p.party_id,pt.name,pt.code,p.direction,p.amount,p.method,p.reference,p.business_date,p.created_at,p.status,p.revision FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
+                "SELECT p.party_kind,p.party_id,pt.name,pt.code,p.direction,p.amount,p.method,p.reference,p.business_date,p.created_at,p.status,p.revision,EXISTS(SELECT 1 FROM party_photos WHERE party_id=pt.id) FROM payments p JOIN parties pt ON pt.id=p.party_id WHERE p.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -589,6 +600,7 @@ impl SqliteStore {
                         row.get::<_, String>(9)?,
                         row.get::<_, String>(10)?,
                         row.get::<_, i64>(11)?,
+                        row.get::<_, i64>(12)?,
                     ))
                 },
             )
@@ -618,6 +630,7 @@ impl SqliteStore {
                 RecordStatus::Posted
             },
             revision: row.11,
+            party_has_photo: row.12 != 0,
         })
     }
 
@@ -893,6 +906,18 @@ impl Store for SqliteStore {
                 )
                 .map_err(storage)?;
             }
+            // Photo: surviving party keeps its own; otherwise the
+            // duplicate photo moves over. Never two rows, never orphan.
+            tx.execute(
+                "UPDATE party_photos SET party_id=?1 WHERE party_id=?2 AND NOT EXISTS (SELECT 1 FROM party_photos WHERE party_id=?1)",
+                params![primary_s, duplicate_s],
+            )
+            .map_err(storage)?;
+            tx.execute(
+                "DELETE FROM party_photos WHERE party_id=?1",
+                params![duplicate_s],
+            )
+            .map_err(storage)?;
             tx.execute(
                 "UPDATE parties SET active=0,merged_into_id=?1,revision=revision+1,updated_at=?2 WHERE id=?3",
                 params![primary_s, now(), duplicate_s],
@@ -1017,7 +1042,7 @@ impl Store for SqliteStore {
                 }
             }
             let mut stmt = conn
-                .prepare("SELECT id,kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name")
+                .prepare("SELECT id,kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id) FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![kind.map(|k| k.as_str()), pattern], |row| {
@@ -1031,6 +1056,7 @@ impl Store for SqliteStore {
                         row.get::<_, i64>(6)?,
                         row.get::<_, String>(7)?,
                         row.get::<_, Option<String>>(8)?,
+                        row.get::<_, i64>(9)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -1051,6 +1077,7 @@ impl Store for SqliteStore {
                     merged_into_id: row.8.as_deref().map(parse_uuid).transpose()?,
                     balance: balances.get(&id).copied().unwrap_or(Money::zero()),
                     revision: row.6,
+                    has_photo: row.9 != 0,
                 });
             }
             Ok(parties)
@@ -1098,6 +1125,98 @@ impl Store for SqliteStore {
 
     fn get_party(&self, id: Uuid) -> Result<PartyView, AppError> {
         self.with_conn(|conn| Self::party_view(conn, id))
+    }
+
+    fn set_party_photo(&self, id: Uuid, bytes: &[u8]) -> Result<PartyView, AppError> {
+        // Decode, crop, resize, and compress in Rust; the original
+        // file and its EXIF never reach the database.
+        let photo = crate::photo::process_party_photo(bytes)?;
+        self.with_conn(|conn| {
+            let party = Self::party_view(conn, id)?;
+            if party.merged_into_id.is_some() {
+                return Err(AppError::Conflict(
+                    "this party was merged into another party".to_string(),
+                ));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "INSERT INTO party_photos(party_id,mime,width,height,byte_size,sha256,data,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(party_id) DO UPDATE SET mime=excluded.mime,width=excluded.width,height=excluded.height,byte_size=excluded.byte_size,sha256=excluded.sha256,data=excluded.data,updated_at=excluded.updated_at",
+                params![
+                    id.to_string(),
+                    photo.mime,
+                    photo.width,
+                    photo.height,
+                    photo.data.len() as i64,
+                    photo.sha256,
+                    photo.data,
+                    now()
+                ],
+            )
+            .map_err(storage)?;
+            // Audit metadata only, never photo bytes.
+            let payload = serde_json::json!({
+                "party_id": id, "byte_size": photo.data.len(),
+                "width": photo.width, "height": photo.height,
+            });
+            Self::audit(&tx, "party", id, "photo_set", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::party_view(conn, id)
+        })
+    }
+
+    fn remove_party_photo(&self, id: Uuid) -> Result<PartyView, AppError> {
+        self.with_conn(|conn| {
+            Self::party_view(conn, id)?;
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "DELETE FROM party_photos WHERE party_id=?1",
+                params![id.to_string()],
+            )
+            .map_err(storage)?;
+            let payload = serde_json::json!({ "party_id": id });
+            Self::audit(
+                &tx,
+                "party",
+                id,
+                "photo_removed",
+                &payload,
+                None,
+                self.device_id(),
+            )?;
+            tx.commit().map_err(storage)?;
+            Self::party_view(conn, id)
+        })
+    }
+
+    fn get_party_photo(&self, id: Uuid) -> Result<Option<PartyPhoto>, AppError> {
+        self.with_conn(|conn| {
+            let row = conn
+                .query_row(
+                    "SELECT mime,width,height,byte_size,updated_at,data FROM party_photos WHERE party_id=?1",
+                    params![id.to_string()],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, i64>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                            row.get::<_, String>(4)?,
+                            row.get::<_, Vec<u8>>(5)?,
+                        ))
+                    },
+                )
+                .optional()
+                .map_err(storage)?;
+            Ok(row.map(|(mime, width, height, byte_size, updated_at, data)| PartyPhoto {
+                party_id: id,
+                data_url: format!("data:{mime};base64,{}", crate::photo::base64_encode(&data)),
+                mime,
+                width,
+                height,
+                byte_size,
+                updated_at,
+            }))
+        })
     }
 
     fn create_item(&self, name: &str) -> Result<ItemView, AppError> {

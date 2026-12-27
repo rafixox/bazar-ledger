@@ -1,6 +1,6 @@
 use crate::{
     AppError, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView,
-    Page, PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
+    Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView, SaleView, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -47,6 +47,9 @@ pub trait Store: Send + Sync {
         offset: i64,
     ) -> Result<Page<PartyView>, AppError>;
     fn get_party(&self, id: Uuid) -> Result<PartyView, AppError>;
+    fn set_party_photo(&self, id: Uuid, bytes: &[u8]) -> Result<PartyView, AppError>;
+    fn remove_party_photo(&self, id: Uuid) -> Result<PartyView, AppError>;
+    fn get_party_photo(&self, id: Uuid) -> Result<Option<PartyPhoto>, AppError>;
     fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
     fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError>;
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError>;

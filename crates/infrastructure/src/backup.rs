@@ -325,6 +325,8 @@ pub struct BackupCounts {
     pub farmer_payments: i64,
     #[serde(default)]
     pub wholesaler_receipts: i64,
+    #[serde(default)]
+    pub party_photos: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -414,6 +416,17 @@ fn counts(conn: &Connection) -> Result<BackupCounts, AppError> {
         wholesaler_receipts: count_where(
             "SELECT COUNT(*) FROM payments WHERE direction='received_from_wholesaler' AND status='posted'",
         )?,
+        // Older backups (schema < 6) have no photo table.
+        party_photos: count_where(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='party_photos'",
+        )
+        .and_then(|exists| {
+            if exists > 0 {
+                count("party_photos")
+            } else {
+                Ok(0)
+            }
+        })?,
     })
 }
 
