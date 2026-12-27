@@ -39,6 +39,7 @@ import { DatePicker } from "../shared/ui/DatePicker";
 import {
   DATE_FORMAT_OPTIONS,
   formatBusinessDateTime,
+  formatDisplayDateTime,
   formatDisplayDate,
   storedDateFormat,
   storedTimeFormat,
@@ -60,6 +61,9 @@ import {
   ScaleIcon,
   KeyboardIcon,
   SettingsIcon,
+  ShieldIcon,
+  StoreIcon,
+  DownloadIcon,
   WalletIcon,
   XIcon,
 } from "../shared/ui/icons";
@@ -120,6 +124,8 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "updates" | "shortcuts">("appearance");
+  const [showSettingsPassword, setShowSettingsPassword] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [unlocked, setUnlocked] = useState(!isDesktop());
   const [authChecked, setAuthChecked] = useState(!isDesktop());
@@ -262,14 +268,18 @@ export function App() {
   useEffect(() => {
     if (!isDesktop()) return;
     void api.authStatus()
-      .then((status) => setAuthStatus(status))
-      .catch(() => setAuthStatus({ setup_complete: false, store: null, username: null, auto_lock_minutes: 0 }))
+      .then((status) => {
+        setAuthStatus(status);
+        if (status.unlocked) setUnlocked(true);
+      })
+      .catch(() => setAuthStatus({ setup_complete: false, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }))
       .finally(() => setAuthChecked(true));
   }, []);
 
-  const lockNow = useCallback(async () => {
+  // Manual Lock now revokes the 7-day token; auto-lock only locks the screen.
+  const lockNow = useCallback(async (revoke = true) => {
     if (isDesktop()) {
-      try { await api.lockApp(); } catch { /* local lock still applies */ }
+      try { await api.lockApp(revoke); } catch { /* local lock still applies */ }
       try { setAuthStatus(await api.authStatus()); } catch { /* keep last status */ }
     }
     setSettingsOpen(false);
@@ -280,10 +290,10 @@ export function App() {
   useEffect(() => {
     const minutes = authStatus?.auto_lock_minutes ?? 0;
     if (!unlocked || minutes <= 0) return;
-    let timer = window.setTimeout(() => void lockNow(), minutes * 60000);
+    let timer = window.setTimeout(() => void lockNow(false), minutes * 60000);
     const reset = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void lockNow(), minutes * 60000);
+      timer = window.setTimeout(() => void lockNow(false), minutes * 60000);
     };
     const events = ["pointerdown", "keydown"] as const;
     events.forEach((event) => window.addEventListener(event, reset));
@@ -324,15 +334,6 @@ export function App() {
         setDrawerOpen((open) => !open);
         return;
       }
-      if (!event.altKey) return;
-      if (document.querySelector(".modal-backdrop")) return;
-      const views: View[] = ["counter", "payments", "master", "reports"];
-      const index = Number(event.key) - 1;
-      if (views[index]) {
-        event.preventDefault();
-        setProfileId(null);
-        setView(views[index]);
-      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -344,31 +345,26 @@ export function App() {
     icon: React.ReactNode;
     active: boolean;
     current?: boolean;
-    shortcut?: string;
     onClick: () => void;
   }> = [
     {
       key: "counter", label: t.counter, icon: <ScaleIcon size={18} />,
       active: view === "counter", current: view === "counter" && !profileId,
-      shortcut: "Alt+1",
       onClick: () => { setProfileId(null); setView("counter"); },
     },
     {
       key: "payments", label: t.payments, icon: <WalletIcon size={18} />,
       active: view === "payments", current: view === "payments" && !profileId,
-      shortcut: "Alt+2",
       onClick: () => { setProfileId(null); setView("payments"); },
     },
     {
       key: "master", label: t.masterData, icon: <BookIcon size={18} />,
       active: view === "master", current: view === "master" && !profileId,
-      shortcut: "Alt+3",
       onClick: () => { setProfileId(null); setView("master"); },
     },
     {
       key: "reports", label: t.reports, icon: <ChartIcon size={18} />,
       active: view === "reports", current: view === "reports" && !profileId,
-      shortcut: "Alt+4",
       onClick: () => { setProfileId(null); setView("reports"); },
     },
   ];
@@ -393,7 +389,7 @@ export function App() {
         <AuthGate
           t={t}
           locale={locale}
-          status={authStatus ?? { setup_complete: false, store: null, username: null, auto_lock_minutes: 0 }}
+          status={authStatus ?? { setup_complete: false, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }}
           date={date}
           dateFormat={dateFormat}
           theme={theme}
@@ -440,14 +436,13 @@ export function App() {
               className={item.active ? "nav active" : "nav"}
               aria-current={item.current ? "page" : undefined}
               aria-label={item.label}
-              title={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
+              title={item.label}
               onClick={item.onClick}
             >
               {item.icon}
               {drawerOpen && (
                 <span className="nav-label">{item.label}</span>
               )}
-              {drawerOpen && item.shortcut && <small className="nav-shortcut">{item.shortcut}</small>}
             </button>
             </div>
           ))}
@@ -732,132 +727,211 @@ export function App() {
                 <XIcon />
               </button>
             </div>
+            <div
+              className="settings-tabs"
+              role="tablist"
+              aria-label={t.settings}
+              onKeyDown={(event) => {
+                const tabs = ["appearance", "store", "security", "updates", "shortcuts"] as const;
+                const index = tabs.indexOf(settingsTab);
+                let next: number | null = null;
+                if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+                if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                if (event.key === "Home") next = 0;
+                if (event.key === "End") next = tabs.length - 1;
+                if (next !== null) {
+                  event.preventDefault();
+                  const value = tabs[next];
+                  if (value) {
+                    setSettingsTab(value);
+                    document.getElementById(`settings-tab-${value}`)?.focus();
+                  }
+                }
+              }}
+            >
+              {([
+                ["appearance", t.appearance, <SettingsIcon key="i" size={15} />],
+                ["store", t.storeProfile, <StoreIcon key="i" size={15} />],
+                ["security", t.security, <ShieldIcon key="i" size={15} />],
+                ["updates", t.appUpdates, <DownloadIcon key="i" size={15} />],
+                ["shortcuts", t.keyboardShortcuts, <KeyboardIcon key="i" size={15} />],
+              ] as const).map(([value, label, icon]) => (
+                <button
+                  key={value}
+                  id={`settings-tab-${value}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={settingsTab === value}
+                  tabIndex={settingsTab === value ? 0 : -1}
+                  className={settingsTab === value ? "settings-tab active" : "settings-tab"}
+                  onClick={() => setSettingsTab(value)}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
             <div className="settings-dialog-body">
-              <section className="settings-section" aria-label={t.appearance}>
-              <h3 className="with-icon"><SettingsIcon size={15} />{t.appearance}</h3>
-              <SearchableSelect
-                label={t.language}
-                value={locale}
-                searchable={false}
-                options={[
-                  { value: "en", label: "English" },
-                  { value: "bn", label: "বাংলা" },
-                ]}
-                onChange={(value) => setLocale(value as Locale)}
-              />
-              <SearchableSelect
-                label={t.theme}
-                value={theme}
-                searchable={false}
-                options={[
-                  { value: "system", label: t.system },
-                  { value: "light", label: t.light },
-                  { value: "dark", label: t.dark },
-                ]}
-                onChange={(value) => setTheme(value as ThemePreference)}
-              />
-              <SearchableSelect
-                label={t.dateFormat}
-                value={dateFormat}
-                searchable={false}
-                options={DATE_FORMAT_OPTIONS.map((option) => ({
-                  value: option.value,
-                  label: formatDisplayDate(date, locale, option.value),
-                  subtitle: option.pattern,
-                }))}
-                onChange={(value) => setDateFormat(value as DateFormatPreference)}
-              />
-              <p className="hint date-format-preview">
-                {t.dateFormatPreview}: {formatDisplayDate(date, locale, dateFormat)}
-              </p>
-              <SearchableSelect
-                label={t.timeFormat}
-                value={timeFormat}
-                searchable={false}
-                options={[
-                  { value: "12h", label: t.time12, subtitle: "9:41 AM" },
-                  { value: "24h", label: t.time24, subtitle: "21:41" },
-                ]}
-                onChange={(value) => setTimeFormat(value as TimeFormatPreference)}
-              />
-              <p className="hint date-format-preview">
-                {t.dateFormatPreview}:{" "}
-                {formatBusinessDateTime(date, new Date().toISOString(), locale, dateFormat, timeFormat)}
-              </p>
-              <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
-              <button
-                type="button"
-                className="ghost density-toggle"
-                aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
-                title={t.density}
-                onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
-              >
-                {t.density}: {density === "compact" ? t.compact : t.comfortable}
-              </button>
-              </section>
-              {isDesktop() && authStatus?.setup_complete && (
-              <>
-              <section className="settings-section" aria-label={t.storeProfile}>
-                <h3>{t.storeProfile}</h3>
-                <TextField label={t.storeName} field="storeName" required value={storeDraft.store_name} onChange={(v) => setStoreDraft({ ...storeDraft, store_name: v })} />
-                <TextField label={t.ownerName} field="ownerName" value={storeDraft.owner_name} onChange={(v) => setStoreDraft({ ...storeDraft, owner_name: v })} />
-                <TextField label={t.storePhone} field="storePhone" inputMode="tel" value={storeDraft.phone} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
-                <TextField label={t.storeAddress} field="storeAddress" value={storeDraft.address} onChange={(v) => setStoreDraft({ ...storeDraft, address: v })} />
-                <button type="button" className="primary" onClick={() => void (async () => {
-                  try {
-                    setAuthStatus(await api.updateStoreProfile({
-                      store_name: storeDraft.store_name.trim(),
-                      owner_name: storeDraft.owner_name.trim(),
-                      phone: storeDraft.phone.trim() || null,
-                      address: storeDraft.address.trim() || null,
-                    }));
-                    setSettingsError("");
-                    notify(t.saveStoreProfile);
-                  } catch (error) { setSettingsError(errorText(error, t)); }
-                })()}>{t.saveStoreProfile}</button>
-                <SearchableSelect
-                  label={t.autoLock}
-                  value={String(authStatus.auto_lock_minutes)}
-                  searchable={false}
-                  options={[
-                    { value: "0", label: t.autoLockOff },
-                    { value: "5", label: `5 ${t.autoLockMinutes}` },
-                    { value: "15", label: `15 ${t.autoLockMinutes}` },
-                    { value: "30", label: `30 ${t.autoLockMinutes}` },
-                  ]}
-                  onChange={(value) => void api.setAutoLockMinutes(Number(value)).then(setAuthStatus).catch((error) => setSettingsError(errorText(error, t)))}
-                />
-              </section>
-              <section className="settings-section" aria-label={t.changePassword}>
-                <h3>{t.changePassword}</h3>
-                <TextField label={t.currentPassword} field="currentPassword" type="password" autoComplete="current-password" value={passwordDraft.current} onChange={(v) => setPasswordDraft({ ...passwordDraft, current: v })} />
-                <TextField label={t.newPassword} field="newPassword" type="password" autoComplete="new-password" value={passwordDraft.next} error={passwordDraft.next && passwordDraft.next.length < 8 ? t.valPasswordShort : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, next: v })} />
-                <TextField label={t.confirmPassword} field="confirmPassword" type="password" autoComplete="new-password" value={passwordDraft.confirm} error={passwordDraft.confirm && passwordDraft.confirm !== passwordDraft.next ? t.valPasswordMatch : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, confirm: v })} />
-                <button type="button" className="primary" onClick={() => void (async () => {
-                  if (passwordDraft.next.length < 8) { setSettingsError(t.valPasswordShort); return; }
-                  if (passwordDraft.next !== passwordDraft.confirm) { setSettingsError(t.valPasswordMatch); return; }
-                  try {
-                    await api.changePassword(passwordDraft.current, passwordDraft.next);
-                    setPasswordDraft({ current: "", next: "", confirm: "" });
-                    setSettingsError("");
-                    notify(t.changePassword);
-                  } catch (error) { setSettingsError(errorText(error, t)); }
-                })()}>{t.changePassword}</button>
-                {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
-              </section>
-              </>
+              {settingsTab === "appearance" && (
+                <section className="settings-panel settings-two-col" role="tabpanel" aria-label={t.appearance}>
+            <SearchableSelect
+              label={t.language}
+              value={locale}
+              searchable={false}
+              options={[
+                { value: "en", label: "English" },
+                { value: "bn", label: "বাংলা" },
+              ]}
+              onChange={(value) => setLocale(value as Locale)}
+            />
+            <SearchableSelect
+              label={t.theme}
+              value={theme}
+              searchable={false}
+              options={[
+                { value: "system", label: t.system },
+                { value: "light", label: t.light },
+                { value: "dark", label: t.dark },
+              ]}
+              onChange={(value) => setTheme(value as ThemePreference)}
+            />
+            <SearchableSelect
+              label={t.dateFormat}
+              value={dateFormat}
+              searchable={false}
+              options={DATE_FORMAT_OPTIONS.map((option) => ({
+                value: option.value,
+                label: formatDisplayDate(date, locale, option.value),
+                subtitle: option.pattern,
+              }))}
+              onChange={(value) => setDateFormat(value as DateFormatPreference)}
+            />
+            <p className="hint date-format-preview">
+              {t.dateFormatPreview}: {formatDisplayDate(date, locale, dateFormat)}
+            </p>
+            <SearchableSelect
+              label={t.timeFormat}
+              value={timeFormat}
+              searchable={false}
+              options={[
+                { value: "12h", label: t.time12, subtitle: "9:41 AM" },
+                { value: "24h", label: t.time24, subtitle: "21:41" },
+              ]}
+              onChange={(value) => setTimeFormat(value as TimeFormatPreference)}
+            />
+            <p className="hint date-format-preview">
+              {t.dateFormatPreview}:{" "}
+              {formatBusinessDateTime(date, new Date().toISOString(), locale, dateFormat, timeFormat)}
+            </p>
+            <CustomTheme t={t} customColor={customColor} onApply={setCustomColor} modeLabel={theme === "system" ? t.system : theme === "dark" ? t.dark : t.light} />
+            <button
+              type="button"
+              className="ghost density-toggle"
+              aria-label={`${t.density}: ${density === "compact" ? t.compact : t.comfortable}`}
+              title={t.density}
+              onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+            >
+              {t.density}: {density === "compact" ? t.compact : t.comfortable}
+            </button>
+                </section>
               )}
-              <section className="settings-section" aria-label={t.keyboardShortcuts}>
-                <h3 className="with-icon"><KeyboardIcon size={15} />{t.keyboardShortcuts}</h3>
-                <ul className="shortcut-list">
-                  <li><span>{t.shortcutViews}</span><span><kbd>Alt+1</kbd> <kbd>Alt+2</kbd> <kbd>Alt+3</kbd> <kbd>Alt+4</kbd></span></li>
-                  <li><span>{t.shortcutDrawer}</span><kbd>Ctrl+B</kbd></li>
-                  <li><span>{t.shortcutPanels}</span><kbd>Esc</kbd></li>
-                </ul>
-              </section>
-              <section className="settings-section" aria-label={t.appUpdates}>
-                <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.2.3"} visible onAvailableChange={setUpdateWaiting} />
-              </section>
+              {settingsTab === "store" && isDesktop() && authStatus?.setup_complete && (
+                <section className="settings-panel" role="tabpanel" aria-label={t.storeProfile}>
+                  <div className="store-identity-preview" aria-label={t.storePreview}>
+                    <StoreIcon size={20} />
+                    <div>
+                      <strong>{storeDraft.store_name.trim() || t.storeName}</strong>
+                      <span>{[storeDraft.owner_name.trim(), storeDraft.phone.trim()].filter(Boolean).join(" · ") || t.storePreview}</span>
+                    </div>
+                  </div>
+              <TextField label={t.storeName} field="storeName" required value={storeDraft.store_name} onChange={(v) => setStoreDraft({ ...storeDraft, store_name: v })} />
+              <TextField label={t.ownerName} field="ownerName" value={storeDraft.owner_name} onChange={(v) => setStoreDraft({ ...storeDraft, owner_name: v })} />
+              <TextField label={t.storePhone} field="storePhone" inputMode="tel" value={storeDraft.phone} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
+              <TextField label={t.storeAddress} field="storeAddress" value={storeDraft.address} onChange={(v) => setStoreDraft({ ...storeDraft, address: v })} />
+              <button type="button" className="primary" onClick={() => void (async () => {
+                try {
+                  setAuthStatus(await api.updateStoreProfile({
+                    store_name: storeDraft.store_name.trim(),
+                    owner_name: storeDraft.owner_name.trim(),
+                    phone: storeDraft.phone.trim() || null,
+                    address: storeDraft.address.trim() || null,
+                  }));
+                  setSettingsError("");
+                  notify(t.saveStoreProfile);
+                } catch (error) { setSettingsError(errorText(error, t)); }
+              })()}>{t.saveStoreProfile}</button>
+                </section>
+              )}
+              {settingsTab === "security" && isDesktop() && authStatus?.setup_complete && (
+                <section className="settings-panel" role="tabpanel" aria-label={t.security}>
+              <SearchableSelect
+                label={t.autoLock}
+                value={String(authStatus.auto_lock_minutes)}
+                searchable={false}
+                options={[
+                  { value: "0", label: t.autoLockOff },
+                  { value: "5", label: `5 ${t.autoLockMinutes}` },
+                  { value: "15", label: `15 ${t.autoLockMinutes}` },
+                  { value: "30", label: `30 ${t.autoLockMinutes}` },
+                ]}
+                onChange={(value) => void api.setAutoLockMinutes(Number(value)).then(setAuthStatus).catch((error) => setSettingsError(errorText(error, t)))}
+              />
+              <p className="hint">
+                {authStatus.session_expires_at
+                  ? `${t.sessionValidUntil}: ${formatDisplayDateTime(
+                      new Date(authStatus.session_expires_at * 1000).toISOString(),
+                      locale,
+                      dateFormat,
+                      timeFormat,
+                    )}`
+                  : t.sessionNotSaved}
+              </p>
+              <button type="button" className="ghost" onClick={() => void lockNow()}>
+                {t.lockNow}
+              </button>
+                  <h3>{t.changePassword}</h3>
+                  <button
+                    type="button"
+                    className="ghost password-visibility"
+                    aria-pressed={showSettingsPassword}
+                    onClick={() => setShowSettingsPassword(!showSettingsPassword)}
+                  >
+                    {showSettingsPassword ? t.hidePassword : t.showPassword}
+                  </button>
+              <TextField label={t.currentPassword} field="currentPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="current-password" value={passwordDraft.current} onChange={(v) => setPasswordDraft({ ...passwordDraft, current: v })} />
+              <TextField label={t.newPassword} field="newPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="new-password" value={passwordDraft.next} error={passwordDraft.next && passwordDraft.next.length < 8 ? t.valPasswordShort : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, next: v })} />
+              <TextField label={t.confirmPassword} field="confirmPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="new-password" value={passwordDraft.confirm} error={passwordDraft.confirm && passwordDraft.confirm !== passwordDraft.next ? t.valPasswordMatch : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, confirm: v })} />
+              <button type="button" className="primary" onClick={() => void (async () => {
+                if (passwordDraft.next.length < 8) { setSettingsError(t.valPasswordShort); return; }
+                if (passwordDraft.next !== passwordDraft.confirm) { setSettingsError(t.valPasswordMatch); return; }
+                try {
+                  await api.changePassword(passwordDraft.current, passwordDraft.next);
+                  setPasswordDraft({ current: "", next: "", confirm: "" });
+                  try { setAuthStatus(await api.authStatus()); } catch { /* keep last status */ }
+                  setSettingsError("");
+                  notify(t.changePassword);
+                } catch (error) { setSettingsError(errorText(error, t)); }
+              })()}>{t.changePassword}</button>
+              {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
+                  <p className="hint">{t.recoveryNote}</p>
+                </section>
+              )}
+              {settingsTab === "updates" && (
+                <section className="settings-panel" role="tabpanel" aria-label={t.appUpdates}>
+                  <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.3.0"} visible={settingsOpen} onAvailableChange={setUpdateWaiting} />
+                </section>
+              )}
+              {settingsTab === "shortcuts" && (
+                <section className="settings-panel" role="tabpanel" aria-label={t.keyboardShortcuts}>
+              <ul className="shortcut-list">
+                <li><span>{t.shortcutDrawer}</span><kbd>Ctrl+B</kbd></li>
+                <li><span>{t.shortcutPanels}</span><kbd>Esc</kbd></li>
+                <li><span>{t.shortcutMove}</span><span><kbd>Tab</kbd> <kbd>Shift+Tab</kbd></span></li>
+                <li><span>{t.shortcutChoose}</span><kbd>Enter</kbd></li>
+                <li><span>{t.shortcutArrows}</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span></li>
+              </ul>
+                </section>
+              )}
             </div>
           </div>
         </div>
