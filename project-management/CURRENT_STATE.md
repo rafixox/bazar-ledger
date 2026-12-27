@@ -4,6 +4,12 @@ Last updated: 2026-12-27 (7-day token, bundled font, Settings tabs, v0.3.0)
 
 ## Latest (2026-12-27)
 
+v0.4.0 Phase A cloud backup sync: Google Drive on owner's own OAuth
+client, upload/download with preview/checksum/conflict marker,
+optional encryption, auto modes. Report:
+phase-reports/2026-12-27-cloud-sync-a.md. Live connect blocked on
+owner Google Cloud setup (docs/CLOUD_SYNC.md). Phase B next.
+
 v0.3.0: 7-day stay-signed-in token (hash in SQLite schema v8, OS
 secure storage, revoke on lock/password change/recovery/import),
 IBM Plex Sans + Noto Sans Bengali bundled offline, Settings in five

@@ -34,6 +34,7 @@ import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
+import { SyncSettings } from "../features/sync/SyncSettings";
 import { TextField } from "../shared/validation/Field";
 import { DatePicker } from "../shared/ui/DatePicker";
 import {
@@ -64,6 +65,7 @@ import {
   ShieldIcon,
   StoreIcon,
   DownloadIcon,
+  UploadIcon,
   WalletIcon,
   XIcon,
 } from "../shared/ui/icons";
@@ -124,7 +126,7 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "updates" | "shortcuts">("appearance");
+  const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "sync" | "updates" | "shortcuts">("appearance");
   const [showSettingsPassword, setShowSettingsPassword] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [unlocked, setUnlocked] = useState(!isDesktop());
@@ -302,6 +304,33 @@ export function App() {
       events.forEach((event) => window.removeEventListener(event, reset));
     };
   }, [unlocked, authStatus?.auto_lock_minutes, lockNow]);
+
+  // Automatic cloud upload (owner's own account; off by default).
+  useEffect(() => {
+    if (!unlocked || !isDesktop()) return;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      ticks += 1;
+      void api.syncStatus().then((config) => {
+        if (!config.provider || config.encrypt) return;
+        const due =
+          config.auto_mode === "15m" || (config.auto_mode === "1h" && ticks % 4 === 0);
+        if (due) void api.syncUpload(null).catch(() => undefined);
+      }).catch(() => undefined);
+    }, 15 * 60 * 1000);
+    const onClose = () => {
+      void api.syncStatus().then((config) => {
+        if (config.provider && config.auto_mode === "close" && !config.encrypt) {
+          void api.syncUpload(null).catch(() => undefined);
+        }
+      }).catch(() => undefined);
+    };
+    window.addEventListener("beforeunload", onClose);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("beforeunload", onClose);
+    };
+  }, [unlocked]);
 
   useEffect(() => {
     if (settingsOpen && authStatus?.store) {
@@ -732,7 +761,7 @@ export function App() {
               role="tablist"
               aria-label={t.settings}
               onKeyDown={(event) => {
-                const tabs = ["appearance", "store", "security", "updates", "shortcuts"] as const;
+                const tabs = ["appearance", "store", "security", "sync", "updates", "shortcuts"] as const;
                 const index = tabs.indexOf(settingsTab);
                 let next: number | null = null;
                 if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
@@ -753,6 +782,7 @@ export function App() {
                 ["appearance", t.appearance, <SettingsIcon key="i" size={15} />],
                 ["store", t.storeProfile, <StoreIcon key="i" size={15} />],
                 ["security", t.security, <ShieldIcon key="i" size={15} />],
+                ["sync", t.syncTab, <UploadIcon key="i" size={15} />],
                 ["updates", t.appUpdates, <DownloadIcon key="i" size={15} />],
                 ["shortcuts", t.keyboardShortcuts, <KeyboardIcon key="i" size={15} />],
               ] as const).map(([value, label, icon]) => (
@@ -914,6 +944,11 @@ export function App() {
               })()}>{t.changePassword}</button>
               {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
                   <p className="hint">{t.recoveryNote}</p>
+                </section>
+              )}
+              {settingsTab === "sync" && (
+                <section className="settings-panel" role="tabpanel" aria-label={t.syncTab}>
+                  <SyncSettings t={t} notify={notify} onImported={() => { setSettingsOpen(false); void lockNow(false); }} />
                 </section>
               )}
               {settingsTab === "updates" && (

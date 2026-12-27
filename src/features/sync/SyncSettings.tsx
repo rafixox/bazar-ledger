@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  api,
+  isDesktop,
+  type BackupPreview,
+  type RemoteBackup,
+  type SyncConfig,
+} from "../../shared/api/client";
+import { errorText, type MessageKey } from "../../shared/i18n/messages";
+import { SearchableSelect } from "../../shared/ui/SearchableSelect";
+import { Checkbox } from "../../shared/ui/Checkbox";
+import { TextField } from "../../shared/validation/Field";
+
+/**
+ * Cloud backup sync settings (Phase A: Google Drive). The owner
+ * connects their own account; nothing is stored by us and there is
+ * no server. Download always previews first and only replaces data
+ * after explicit confirmation, with a safety backup.
+ */
+export function SyncSettings({
+  t,
+  notify,
+  onImported,
+}: {
+  t: Record<MessageKey, string>;
+  notify: (message: string) => void;
+  onImported: () => void;
+}) {
+  const [config, setConfig] = useState<SyncConfig | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [remote, setRemote] = useState<RemoteBackup[]>([]);
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!isDesktop()) return;
+    try {
+      const status = await api.syncStatus();
+      setConfig(status);
+      if (status.provider) {
+        setRemote(await api.syncListRemote());
+      }
+    } catch (err) {
+      setError(errorText(err, t));
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (!isDesktop()) return <p className="hint">{t.syncIntro}</p>;
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(errorText(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="sync-settings">
+      <p className="hint">{t.syncIntro}</p>
+      {!config?.provider ? (
+        <>
+          <p className="hint">{t.syncSetupHint}</p>
+          <TextField
+            label={t.syncClientId}
+            field="syncClientId"
+            value={clientId}
+            onChange={setClientId}
+          />
+          <TextField
+            label={t.syncClientSecret}
+            field="syncClientSecret"
+            type="password"
+            value={clientSecret}
+            onChange={setClientSecret}
+          />
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                setConfig(await api.syncConnectGoogle(clientId, clientSecret));
+                setClientSecret("");
+                await refresh();
+              })
+            }
+          >
+            {t.syncConnectGoogle}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            {t.syncConnectedAs}: <strong>{config.account}</strong>
+            {" · "}
+            {t.syncLastSync}: {config.last_sync_at ?? t.syncNever}
+          </p>
+          <SearchableSelect
+            label={t.syncAuto}
+            value={config.auto_mode}
+            searchable={false}
+            options={[
+              { value: "off", label: t.syncAutoOff },
+              { value: "15m", label: t.syncAuto15 },
+              { value: "1h", label: t.syncAuto1h },
+              { value: "close", label: t.syncAutoClose },
+            ]}
+            onChange={(value) =>
+              void run(async () =>
+                setConfig(await api.syncSetAuto(value, config.encrypt)),
+              )
+            }
+          />
+          <Checkbox
+            label={t.syncEncrypt}
+            checked={config.encrypt}
+            onChange={(checked) =>
+              void run(async () =>
+                setConfig(await api.syncSetAuto(config.auto_mode, checked)),
+              )
+            }
+          />
+          {config.encrypt && (
+            <TextField
+              label={t.syncPassphrase}
+              field="syncPassphrase"
+              type="password"
+              value={passphrase}
+              onChange={setPassphrase}
+            />
+          )}
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const result = await api.syncUpload(
+                    config.encrypt ? passphrase : null,
+                  );
+                  if (result.conflict) setError(t.syncConflict);
+                  notify(result.file_name);
+                  await refresh();
+                })
+              }
+            >
+              {t.syncUploadNow}
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  setConfig(await api.syncDisconnect());
+                  setRemote([]);
+                })
+              }
+            >
+              {t.syncDisconnect}
+            </button>
+          </div>
+          <h3>{t.syncRemoteBackups}</h3>
+          {remote.length === 0 ? (
+            <p className="hint">{t.syncNever}</p>
+          ) : (
+            <ul className="rows compact-rows">
+              {remote.map((item) => (
+                <li key={item.file.id}>
+                  <span>
+                    <strong>{item.file.name}</strong>
+                    <small>
+                      {" "}
+                      {item.manifest?.device_name ?? ""}{" "}
+                      {item.manifest?.uploaded_at ?? item.file.modified_at}
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () =>
+                        setPreview(
+                          await api.syncDownloadPreview(
+                            item.file.id,
+                            item.file.name,
+                            passphrase || null,
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    {t.syncDownload}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {preview && (
+            <div className="preview-card">
+              <h3>{t.syncPreviewTitle}</h3>
+              <p className="hint">
+                {preview.counts.parties} · {preview.counts.sales} ·{" "}
+                {preview.summary.first_business_date ?? ""} –{" "}
+                {preview.summary.last_business_date ?? ""}
+              </p>
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setPreview(null)}
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  className="primary danger-action"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await api.syncDownloadConfirm(preview.file_sha256);
+                      setPreview(null);
+                      onImported();
+                    })
+                  }
+                >
+                  {t.syncConfirmDownload}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

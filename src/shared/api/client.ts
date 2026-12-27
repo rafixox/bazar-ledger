@@ -89,6 +89,15 @@ export interface AuthStatus {
   unlocked: boolean;
 }
 export interface SetupResult { status: AuthStatus; recovery_code: string }
+export interface SyncConfig {
+  provider: string | null; account: string | null; auto_mode: string;
+  last_sync_at: string | null; last_synced_sha256: string | null;
+  device_id: string; encrypt: boolean;
+}
+export interface RemoteBackup {
+  file: { id: string; name: string; size: number; modified_at: string };
+  manifest: { device_name: string; uploaded_at: string; encrypted: boolean } | null;
+}
 export interface BackupFileResult {
   path: string;
   manifest: { created_at: string; schema_version: number; counts: BackupCounts };
@@ -162,6 +171,20 @@ export const api = {
   login: (username: string, password: string, staySignedIn: boolean) =>
     call<AuthStatus>("login", { username, password, staySignedIn }),
   lockApp: (revoke: boolean) => call<void>("lock_app", { revoke }),
+  syncStatus: () => call<SyncConfig>("sync_status"),
+  syncSetAuto: (autoMode: string, encrypt: boolean) =>
+    call<SyncConfig>("sync_set_auto", { autoMode, encrypt }),
+  syncConnectGoogle: (clientId: string, clientSecret: string) =>
+    call<SyncConfig>("sync_connect_google", { clientId, clientSecret }),
+  syncDisconnect: () => call<SyncConfig>("sync_disconnect"),
+  syncUpload: (passphrase: string | null) =>
+    call<{ file_name: string; uploaded_at: string; conflict: boolean; remote_device: string | null }>(
+      "sync_upload", { passphrase }),
+  syncListRemote: () => call<RemoteBackup[]>("sync_list_remote"),
+  syncDownloadPreview: (fileId: string, fileName: string, passphrase: string | null) =>
+    call<BackupPreview>("sync_download_preview", { fileId, fileName, passphrase }),
+  syncDownloadConfirm: (expectedFileSha256: string | null) =>
+    call<string>("sync_download_confirm", { expectedFileSha256 }),
   resetPasswordWithRecovery: (username: string, recoveryCode: string, newPassword: string) =>
     call<SetupResult>("reset_password_with_recovery", { username, recoveryCode, newPassword }),
   changePassword: (currentPassword: string, newPassword: string) =>

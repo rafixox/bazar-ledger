@@ -287,7 +287,7 @@ For each substantial task, add or link a detail section:
   and listed accurately.
   Evidence for TASK-452..455:
   phase-reports/2026-12-27-token-font-settings.md. Cargo 62, pnpm 112.
-- [ ] TASK-456 `NOT_STARTED` - Phase A: cloud backup sync abstraction
+- [x] TASK-456 `DONE` - Phase A: cloud backup sync abstraction
   in Rust, Google Drive provider (owner OAuth setup required),
   connect/disconnect, upload/download with preview and safety
   backup, auto sync options, conflict marker, mock tests.
@@ -295,3 +295,4 @@ For each substantial task, add or link a detail section:
   providers on the same contract, one active provider.
 - [ ] TASK-458 `NOT_STARTED` - Phase C: multi-device event sync
   design and merge engine with conflict inbox, no server.
+  Evidence: phase-reports/2026-12-27-cloud-sync-a.md. Cargo 67, pnpm 112.

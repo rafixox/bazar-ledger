@@ -1842,7 +1842,7 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 
 /* Settings organized in tabs (owner rule 2026-12-27): one task at a
    time, wide dialog, no long scroll, no void. */
-.settings-dialog { width: min(760px, calc(100vw - 36px)); }
+.settings-dialog { width: min(880px, calc(100vw - 36px)); }
 .settings-tabs {
   display: flex; gap: var(--gap-tab); flex-wrap: wrap;
   border-bottom: 1px solid var(--border); padding-bottom: var(--space-2);

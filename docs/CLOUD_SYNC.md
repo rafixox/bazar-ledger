@@ -1,0 +1,43 @@
+# Cloud backup sync
+
+Bazar Ledger stores nothing for you and runs no server. Cloud sync
+keeps a copy of your backup file in **your own** provider account,
+in a folder named `Bazar Ledger`. Only backup files move. Your
+provider credentials and sign-in tokens stay in OS secure storage on
+this computer (protected file on Linux), never in the database,
+backups, or logs.
+
+## Phase A: Google Drive (your own Google Cloud project)
+
+One-time setup, about five minutes:
+
+1. Go to https://console.cloud.google.com and create a project
+   (any name, for example "Bazar Ledger").
+2. APIs & Services -> Library -> enable **Google Drive API**.
+3. APIs & Services -> OAuth consent screen: choose External, fill
+   the app name and your email, add yourself as a test user.
+4. APIs & Services -> Credentials -> Create credentials ->
+   OAuth client ID -> Application type **Desktop app**.
+5. Copy the client ID and client secret into Bazar Ledger:
+   Settings -> Cloud sync -> Connect Google Drive. Your browser
+   opens Google sign-in; approve access to files this app creates
+   (`drive.file` scope only, it cannot see your other Drive files).
+
+Then: Upload backup now, or automatic upload every 15 minutes,
+every hour, or when the app closes. The newest 10 backups are kept.
+Each upload carries a manifest (device, time, checksum); downloads
+verify the checksum, show a preview with counts and dates, and only
+replace data after you confirm, with a safety backup first and a
+fresh login afterwards. If another device uploaded since your last
+sync, the app warns instead of silently overwriting. Optional
+passphrase encryption (AES-256-GCM) is available; without the
+passphrase nobody, including us, can read the backup.
+
+Disconnect removes the stored credentials and tokens from this
+computer. Backups already in your Drive stay yours.
+
+## Later phases
+
+Phase B adds Dropbox, OneDrive, and WebDAV on the same contract
+(one active provider). Phase C adds multi-device event sync with a
+conflict inbox, still with no server of ours.
