@@ -226,7 +226,7 @@ fn inactive_duplicate_can_be_reactivated_and_codes_are_never_reused() {
     )
     .expect("next farmer");
     assert_eq!(next.code, "F-0002", "deactivated codes are never reused");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 7);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 8);
 }
 
 #[test]

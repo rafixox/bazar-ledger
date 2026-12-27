@@ -1,6 +1,6 @@
 use crate::schema::{
     MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
-    SCHEMA_VERSION,
+    MIGRATION_V8, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity,
@@ -130,6 +130,9 @@ impl SqliteStore {
             }
             if current < 7 {
                 tx.execute_batch(MIGRATION_V7).map_err(storage)?;
+            }
+            if current < 8 {
+                tx.execute_batch(MIGRATION_V8).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -2349,8 +2352,22 @@ impl Store for SqliteStore {
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
         self.complete_setup_impl(input)
     }
-    fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError> {
-        self.login_impl(username, password)
+    fn login(
+        &self,
+        username: &str,
+        password: &str,
+        stay_signed_in: bool,
+    ) -> Result<bazar_application::LoginResult, AppError> {
+        self.login_impl(username, password, stay_signed_in)
+    }
+    fn resume_session(&self, token: &str) -> Result<Option<AuthStatus>, AppError> {
+        self.resume_session_impl(token)
+    }
+    fn revoke_session(&self, token: &str) -> Result<(), AppError> {
+        self.revoke_session_impl(token)
+    }
+    fn revoke_all_sessions(&self) -> Result<(), AppError> {
+        self.revoke_all_sessions_impl()
     }
     fn reset_password_with_recovery(
         &self,

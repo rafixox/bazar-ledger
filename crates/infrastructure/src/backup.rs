@@ -70,6 +70,25 @@ fn vacuum_into(conn: &Connection, destination: &Path) -> Result<(), AppError> {
         .map_err(storage)
 }
 
+/// Stay-signed-in sessions never travel in a backup file: remove every
+/// session row from a snapshot copy and vacuum so hashes leave the file.
+fn strip_sessions(path: &Path) -> Result<(), AppError> {
+    let conn = Connection::open(path).map_err(storage)?;
+    let exists: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='auth_sessions'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if exists > 0 {
+        conn.execute("DELETE FROM auth_sessions", [])
+            .map_err(storage)?;
+        conn.execute_batch("VACUUM;").map_err(storage)?;
+    }
+    Ok(())
+}
+
 pub fn verify_backup(path: &Path) -> Result<i64, AppError> {
     let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(storage)?;
@@ -138,6 +157,7 @@ impl SqliteStore {
             )
             .map_err(storage)?;
             let result = vacuum_into(conn, destination)
+                .and_then(|()| strip_sessions(destination))
                 .and_then(|()| verify_backup(destination).map(|_| ()));
             if let Err(error) = result {
                 match &previous {
@@ -181,6 +201,9 @@ impl SqliteStore {
             let mut conn = Connection::open(&staged).map_err(storage)?;
             Self::configure(&conn)?;
             let (market_id, _source_device) = Self::migrate(&mut conn, None)?;
+            // Imported data never brings a live session with it.
+            conn.execute("DELETE FROM auth_sessions", [])
+                .map_err(storage)?;
             let integrity: String = conn
                 .query_row("PRAGMA integrity_check", [], |row| row.get(0))
                 .map_err(storage)?;
@@ -699,6 +722,7 @@ impl SqliteStore {
         })?;
         let result = (|| -> Result<BackupManifest, AppError> {
             self.with_conn(|conn| vacuum_into(conn, &snapshot))?;
+            strip_sessions(&snapshot)?;
             let schema_version = verify_backup(&snapshot)?;
             let database_bytes = std::fs::read(&snapshot).map_err(storage)?;
             let manifest = {

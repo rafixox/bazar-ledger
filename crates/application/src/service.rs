@@ -619,8 +619,22 @@ impl LedgerService {
     pub fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
         self.store.complete_setup(input)
     }
-    pub fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError> {
-        self.store.login(username, password)
+    pub fn login(
+        &self,
+        username: &str,
+        password: &str,
+        stay_signed_in: bool,
+    ) -> Result<crate::LoginResult, AppError> {
+        self.store.login(username, password, stay_signed_in)
+    }
+    pub fn resume_session(&self, token: &str) -> Result<Option<AuthStatus>, AppError> {
+        self.store.resume_session(token)
+    }
+    pub fn revoke_session(&self, token: &str) -> Result<(), AppError> {
+        self.store.revoke_session(token)
+    }
+    pub fn revoke_all_sessions(&self) -> Result<(), AppError> {
+        self.store.revoke_all_sessions()
     }
     pub fn reset_password_with_recovery(
         &self,

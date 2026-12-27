@@ -1,7 +1,7 @@
 use crate::{
     AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
-    SaleView, SetupInput, SetupResult, StoreProfile, UnitView,
+    LedgerEntryView, LoginResult, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
+    PriceRuleView, SaleView, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -143,7 +143,15 @@ pub trait Store: Send + Sync {
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
     fn auth_status(&self) -> Result<AuthStatus, AppError>;
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError>;
-    fn login(&self, username: &str, password: &str) -> Result<AuthStatus, AppError>;
+    fn login(
+        &self,
+        username: &str,
+        password: &str,
+        stay_signed_in: bool,
+    ) -> Result<LoginResult, AppError>;
+    fn resume_session(&self, token: &str) -> Result<Option<AuthStatus>, AppError>;
+    fn revoke_session(&self, token: &str) -> Result<(), AppError>;
+    fn revoke_all_sessions(&self) -> Result<(), AppError>;
     fn reset_password_with_recovery(
         &self,
         username: &str,

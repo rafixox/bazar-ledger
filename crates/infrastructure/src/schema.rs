@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -269,4 +269,16 @@ CREATE TABLE IF NOT EXISTS app_users (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+"#;
+
+pub const MIGRATION_V8: &str = r#"
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES app_users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
 "#;

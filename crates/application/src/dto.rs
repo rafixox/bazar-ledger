@@ -289,6 +289,20 @@ pub struct AuthStatus {
     pub store: Option<StoreProfile>,
     pub username: Option<String>,
     pub auto_lock_minutes: i64,
+    /// Unix seconds when the stay-signed-in session ends, if one is valid.
+    pub session_expires_at: Option<i64>,
+    /// True when a stored session token had expired at app start.
+    pub session_expired: bool,
+    /// True when the desktop session is currently unlocked.
+    pub unlocked: bool,
+}
+
+/// Result of a password login. The raw session token is for the desktop
+/// shell's secure storage only; it is never sent to the UI.
+#[derive(Debug, Clone)]
+pub struct LoginResult {
+    pub status: AuthStatus,
+    pub session_token: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -296,4 +310,8 @@ pub struct SetupResult {
     pub status: AuthStatus,
     /// Shown once to the owner; only its Argon2id hash is stored.
     pub recovery_code: String,
+    /// Raw stay-signed-in token for the desktop shell's secure storage.
+    /// Never serialized to the UI.
+    #[serde(skip)]
+    pub session_token: Option<String>,
 }
