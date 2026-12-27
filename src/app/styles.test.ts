@@ -152,3 +152,52 @@ describe("design system compliance", () => {
     expect(styles).toContain(".profile-balance {\n  margin-left: 0;");
   });
 });
+
+describe("no visible scrollbars rule", () => {
+  it("hides scrollbar track and thumb globally for every engine", () => {
+    // Standard (Firefox) and legacy Edge/IE properties on all elements.
+    expect(styles).toContain("html, body, * {");
+    expect(styles).toContain("scrollbar-width: none;");
+    expect(styles).toContain("-ms-overflow-style: none;");
+    // WebKit/Chromium (Tauri webviews on macOS, Windows, Linux).
+    expect(styles).toContain("*::-webkit-scrollbar {");
+    expect(styles).toContain("display: none;");
+    expect(styles).toContain("width: 0;");
+    expect(styles).toContain("height: 0;");
+  });
+
+  it("never reserves scrollbar space or styles a visible thumb", () => {
+    expect(styles).not.toContain("scrollbar-gutter: stable");
+    expect(styles).not.toContain("scrollbar-color:");
+    expect(styles).not.toContain("::-webkit-scrollbar-thumb");
+    expect(styles).not.toContain("::-webkit-scrollbar-track");
+  });
+});
+
+describe("2026-12-27 combined round", () => {
+  it("portals popovers above dialogs with internal scroll", () => {
+    expect(styles).toContain(".portal-popover {");
+    expect(styles).toContain("z-index: 200");
+    expect(styles).toContain("position: fixed; z-index: 200; overflow-y: auto;");
+  });
+
+  it("keeps every control on the one height token", () => {
+    expect(styles).toContain(".payments-mode-btn, .payments-methods button,");
+    expect(styles).toContain("min-height: var(--control-h);\n  height: var(--control-h);");
+    expect(styles).not.toContain("min-height: 52px");
+    expect(styles).not.toContain("min-height: 48px");
+  });
+
+  it("payments and master fill the width, no centered narrow column", () => {
+    expect(styles).toContain(".payments-simple { max-width: none; margin: 0; width: 100%; }");
+    expect(styles).toContain("grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);");
+    expect(styles).toContain(".master-panel { max-width: none; margin: 0; }");
+  });
+
+  it("ledger never truncates names, items, or amounts", () => {
+    expect(styles).toContain("overflow: visible; text-overflow: clip; white-space: normal;");
+    expect(styles).toContain(".ledger-line { display: block;");
+    expect(styles).toContain("@media (max-width: 760px)");
+    expect(styles).toContain("content: attr(data-label);");
+  });
+});

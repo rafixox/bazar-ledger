@@ -7,7 +7,7 @@ import type { Party } from "../api/client";
 const party: Party = {
   id: "p1", code: "F-0001", kind: "farmer", name: "Rahim Uddin",
   phone: "01700000101", address: "Charpara", active: true,
-  merged_into_id: null, balance: "1250.00", revision: 1,
+  merged_into_id: null, balance: "1250.00", revision: 1, has_photo: false
 };
 
 describe("party due and advance labels", () => {

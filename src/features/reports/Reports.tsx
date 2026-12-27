@@ -77,6 +77,7 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
     [t.sales, summary.counts.sales],
     [t.farmerPayments, summary.counts.farmer_payments],
     [t.wholesalerReceipts, summary.counts.wholesaler_receipts],
+    [t.photo, summary.counts.party_photos ?? 0],
   ] as const;
   const money = [
     [t.turnoverAll, current.turnover, summary.turnover],

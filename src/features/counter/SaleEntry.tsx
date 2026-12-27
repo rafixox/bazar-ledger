@@ -102,6 +102,7 @@ export function SaleEntry({
     symbol: addKind === "unit" ? requiredText(addSymbol, "valEnterSymbol") : undefined,
   };
   const [editReasonOpen, setEditReasonOpen] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
@@ -303,6 +304,29 @@ export function SaleEntry({
     }
   }
 
+  const editDirty = Boolean(
+    editing &&
+      (farmerId !== editing.farmer_id ||
+        wholesalerId !== editing.wholesaler_id ||
+        note !== (editing.note ?? "") ||
+        lines.length !== editing.lines.length ||
+        lines.some((line, index) => {
+          const original = editing.lines[index];
+          return (
+            !original ||
+            line.itemId !== original.item_id ||
+            line.unitId !== original.unit_id ||
+            line.quantity !== original.quantity ||
+            line.unitPrice !== original.unit_price
+          );
+        })),
+  );
+
+  function cancelEdit() {
+    if (editDirty) setConfirmDiscard(true);
+    else onCancelEdit();
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (editing && !validation.attempt(errors)) {
@@ -340,11 +364,6 @@ export function SaleEntry({
               {items.length === 0 && <p className="hint">3. {t.addItemFirst}</p>}
             </div>
           )}
-        {editing && (
-          <button type="button" className="ghost" onClick={onCancelEdit}>
-            {t.cancelEdit}
-          </button>
-        )}
         <SearchableSelect
           label={t.farmer}
           emptyText={t.noFarmersPicker}
@@ -503,9 +522,30 @@ export function SaleEntry({
             <span>{t.total}</span>
             <strong>{formatMoney(total.toFixed(2))}</strong>
           </div>
-          <button className="primary" disabled={saving} type="submit">
-            {editing ? t.edit : t.saveSale}
-          </button>
+          {editing && !confirmDiscard && (
+            <button type="button" className="ghost" onClick={cancelEdit}>
+              {t.cancelEdit}
+            </button>
+          )}
+          {editing && confirmDiscard ? (
+            <span className="discard-confirm" role="alert">
+              <span>{t.discardChanges}</span>
+              <button type="button" className="ghost" onClick={() => setConfirmDiscard(false)}>
+                {t.keepEditing}
+              </button>
+              <button
+                type="button"
+                className="danger-solid"
+                onClick={() => { setConfirmDiscard(false); onCancelEdit(); }}
+              >
+                {t.discard}
+              </button>
+            </span>
+          ) : (
+            <button className="primary" disabled={saving} type="submit">
+              {editing ? t.saveChanges : t.saveSale}
+            </button>
+          )}
         </div>
       </form>
       {quickEnroll && (

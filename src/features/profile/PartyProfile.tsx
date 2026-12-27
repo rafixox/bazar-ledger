@@ -37,11 +37,13 @@ import {
   type FieldErrors,
 } from "../../shared/validation/validation";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
+import { PartyAvatar, clearPartyPhotoCache } from "../../shared/party/PartyAvatar";
+import { PhotoField } from "../../shared/party/PhotoField";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
-import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, FileTextIcon, LeafIcon, StoreIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
+import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -89,6 +91,7 @@ export function PartyProfile({
   const [reference, setReference] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
+  const [photoError, setPhotoError] = useState<string | undefined>(undefined);
   const editValidation = useValidation(["name", "phone", "address"]);
   const editErrors: FieldErrors = {
     name: requiredText(editName, "valEnterName"),
@@ -201,9 +204,7 @@ export function PartyProfile({
           <button type="button" className="ghost" onClick={onBack} autoFocus>
             <ChevronLeftIcon size={14} /> {t.back}
           </button>
-          <span className="profile-kind" aria-hidden="true">
-            {farmer ? <LeafIcon size={22} /> : <StoreIcon size={22} />}
-          </span>
+          <PartyAvatar partyId={party.id} name={party.name} hasPhoto={party.has_photo} size={52} />
           <div>
             <h2>
               {party.name} <small>{party.code}</small>
@@ -313,6 +314,43 @@ export function PartyProfile({
               );
             }}
           >
+            <PhotoField
+              t={t}
+              partyId={party.id}
+              name={editName || party.name}
+              hasPhoto={party.has_photo}
+              pending={false}
+              error={photoError}
+              busy={busy}
+              onPick={() => {
+                void (async () => {
+                  try {
+                    const path = await api.pickPartyPhotoFile();
+                    if (!path) return;
+                    await api.setPartyPhoto(party.id, path);
+                    clearPartyPhotoCache(party.id);
+                    setPhotoError(undefined);
+                    await onChanged();
+                    await load();
+                  } catch (error) {
+                    setPhotoError(errorText(error, t));
+                  }
+                })();
+              }}
+              onRemove={() => {
+                void (async () => {
+                  try {
+                    await api.removePartyPhoto(party.id);
+                    clearPartyPhotoCache(party.id);
+                    setPhotoError(undefined);
+                    await onChanged();
+                    await load();
+                  } catch (error) {
+                    setPhotoError(errorText(error, t));
+                  }
+                })();
+              }}
+            />
             <TextField label={t.name} required field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={setEditName} />
             <TextField label={t.phone} inputMode="tel" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={setEditPhone} />
             <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={setEditAddress} />

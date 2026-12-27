@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
+import { useCloseOtherPopovers } from "./usePopover";
+import { PortalPopover, insidePortalPopover } from "./PortalPopover";
 import { ClockIcon } from "./icons";
 import type { Locale } from "../i18n/messages";
 
@@ -46,7 +47,6 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
   const number = (part: number) =>
     new Intl.NumberFormat(intlLocale, { minimumIntegerDigits: 2, useGrouping: false }).format(part);
   const popoverId = useId();
-  const flipUp = usePopoverFlip(open, rootRef);
   useCloseOtherPopovers(popoverId, open, () => setOpen(false));
   const minutes = Array.from(new Set([...Array.from({ length: 12 }, (_, i) => i * 5), minute])).sort(
     (a, b) => a - b,
@@ -55,7 +55,7 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node) && !insidePortalPopover(event)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
@@ -133,8 +133,7 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
           <span>{formatTime(value, locale)}</span>
           <ClockIcon size={15} />
         </button>
-        {open && (
-          <div className={flipUp ? "picker-popover time-popover popover-up" : "picker-popover time-popover"} role="dialog" aria-label={label}>
+        <PortalPopover open={open} anchorRef={rootRef} className="time-popover" role="dialog" ariaLabel={label}>
             {column("Hour", Array.from({ length: 12 }, (_, i) => i + 1), hour12, number, (next) =>
               setParts(next, minute, period),
             )}
@@ -142,8 +141,7 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
             {column("AM/PM", ["AM", "PM"], period, (item) => item, (next) =>
               setParts(hour12, minute, next),
             )}
-          </div>
-        )}
+        </PortalPopover>
       </div>
     </div>
   );

@@ -10,6 +10,8 @@ import {
 import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
+import { PhotoField } from "../../shared/party/PhotoField";
+import { clearPartyPhotoCache } from "../../shared/party/PartyAvatar";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
@@ -42,6 +44,8 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
   const [checkFailed, setCheckFailed] = useState(false);
   const [differentPerson, setDifferentPerson] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     setDifferentPerson(false);
@@ -104,15 +108,26 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
         openingBalance,
         date,
       );
-      notify(`${t.enrolledAs} ${party.code} ${party.name}`);
+      let enrolled = party;
+      if (photoPath) {
+        try {
+          enrolled = await api.setPartyPhoto(party.id, photoPath);
+          clearPartyPhotoCache(party.id);
+        } catch (error) {
+          setPhotoError(errorText(error, t));
+          notify(errorText(error, t), true);
+        }
+      }
+      notify(`${t.enrolledAs} ${enrolled.code} ${enrolled.name}`);
       setName("");
       setPhone("");
       setAddress("");
       setOpeningBalance("");
+      setPhotoPath(null);
       setCheck(null);
       setDifferentPerson(false);
       validation.reset();
-      await onEnrolled(party);
+      await onEnrolled(enrolled);
       if (!addAnother) {
         // Caller decides whether to close (quick enroll) or stay (master data).
       }
@@ -201,6 +216,30 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
         value={name}
         onBlur={() => validation.touch("name")}
         onChange={setName}
+      />
+      <PhotoField
+        t={t}
+        partyId="new-party"
+        name={name}
+        hasPhoto={false}
+        pending={photoPath !== null}
+        error={photoError}
+        busy={saving}
+        onPick={() => {
+          void api
+            .pickPartyPhotoFile()
+            .then((path) => {
+              if (path) {
+                setPhotoPath(path);
+                setPhotoError(undefined);
+              }
+            })
+            .catch((error: unknown) => setPhotoError(errorText(error, t)));
+        }}
+        onRemove={() => {
+          setPhotoPath(null);
+          setPhotoError(undefined);
+        }}
       />
       <TextField
         label={t.phone}

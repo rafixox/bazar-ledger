@@ -14,7 +14,7 @@ const existing = {
   active: true,
   merged_into_id: null,
   balance: "750.00",
-  revision: 1,
+  revision: 1, has_photo: false
 };
 
 const checkPartyDuplicates = vi.fn();
@@ -62,7 +62,7 @@ describe("Enrollment duplicate prevention", () => {
     await typeName("Rahim Uddin");
     expect(screen.getByText(/Already enrolled/)).toBeTruthy();
     expect(screen.getByText(/F-0001 Rahim Uddin/)).toBeTruthy();
-    const enrollButton = screen.getByRole("button", { name: "Enroll farmer" });
+    const enrollButton = screen.getByRole("button", { name: "Add farmer" });
     expect((enrollButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Use existing" }));
     expect(onEnrolled).toHaveBeenCalledWith(existing);
@@ -81,7 +81,7 @@ describe("Enrollment duplicate prevention", () => {
     );
     await typeName("Rahim Uddin");
     expect(screen.getByText(/Possible duplicate/)).toBeTruthy();
-    const enrollButton = screen.getByRole("button", { name: "Enroll farmer" });
+    const enrollButton = screen.getByRole("button", { name: "Add farmer" });
     // Button stays enabled; pressing it explains the confirmation.
     expect((enrollButton as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(enrollButton);

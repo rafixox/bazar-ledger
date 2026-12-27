@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "./icons";
 import { FieldError } from "../validation/Field";
-import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
+import { useCloseOtherPopovers } from "./usePopover";
+import { PortalPopover, insidePortalPopover } from "./PortalPopover";
+import { PartyAvatar } from "../party/PartyAvatar";
 
 export interface SelectOption {
   value: string;
@@ -11,6 +13,7 @@ export interface SelectOption {
   detailTone?: "due" | "advance" | "settled";
   subtitle?: string;
   disabled?: boolean;
+  avatar?: { partyId: string; name: string; hasPhoto: boolean };
 }
 
 export function optionDisplayLabel(option: SelectOption): string {
@@ -86,7 +89,6 @@ export function SearchableSelect({
   const labelId = `${baseId}-label`;
   const errorId = `${baseId}-error`;
 
-  const flipUp = usePopoverFlip(open, rootRef);
   useCloseOtherPopovers(baseId, open, () => {
     setOpen(false);
     setQuery("");
@@ -100,7 +102,7 @@ export function SearchableSelect({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      if (!rootRef.current?.contains(event.target as Node) && !insidePortalPopover(event)) {
         setOpen(false);
         setQuery("");
       }
@@ -280,8 +282,7 @@ export function SearchableSelect({
         >
           <ChevronDownIcon size={14} />
         </button>
-        {open && (
-          <ul className={flipUp ? "picker-popover popover-up" : "picker-popover"} role="listbox" id={listboxId} ref={listRef} aria-labelledby={labelId}>
+        <PortalPopover open={open} anchorRef={rootRef} asList listRef={listRef} role="listbox" id={listboxId} ariaLabelledBy={labelId}>
             {visible.length === 0 && (
               <li className="picker-empty">
                 <span>{options.length === 0 ? emptyText : (noMatchText ?? emptyText)}</span>
@@ -332,6 +333,9 @@ export function SearchableSelect({
                 }}
               >
                 <span className="picker-option-main">
+                  {option.avatar && (
+                    <PartyAvatar partyId={option.avatar.partyId} name={option.avatar.name} hasPhoto={option.avatar.hasPhoto} size={26} />
+                  )}
                   {option.code && <span className="picker-option-code">{option.code}</span>}
                   <span className="picker-option-label" title={optionDisplayLabel(option)}>{option.label}</span>
                   {option.value === value && (
@@ -348,8 +352,7 @@ export function SearchableSelect({
                 )}
               </li>
             ))}
-          </ul>
-        )}
+        </PortalPopover>
       </div>
       {addLabel && onAdd && (
         <button

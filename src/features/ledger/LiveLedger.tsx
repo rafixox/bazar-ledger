@@ -9,6 +9,7 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
 import { BanIcon, BookIcon, PencilIcon } from "../../shared/ui/icons";
+import { PartyAvatar } from "../../shared/party/PartyAvatar";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -133,22 +134,13 @@ export function LiveLedger({
               <th>{t.dateTime}</th>
               <th>{t.farmer}</th>
               <th>{t.wholesaler}</th>
-              <th>{t.item}</th>
-              <th className="num">{t.quantity}</th>
-              <th className="num">{t.unitPrice}</th>
+              <th>{t.item} · {t.quantity} · {t.unitPrice}</th>
               <th className="num">{t.total}</th>
               <th aria-label={t.options}></th>
             </tr>
           </thead>
           <tbody>
             {sales.map((sale) => {
-              const items = sale.lines.map((line) => line.item_name).join(", ");
-              const quantities = sale.lines
-                .map((line) => `${line.quantity} ${line.unit_name === "Kilogram" ? "kg" : line.unit_name}`)
-                .join(", ");
-              const prices = sale.lines
-                .map((line) => formatMoney(line.unit_price))
-                .join(", ");
               return (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <td
@@ -158,44 +150,50 @@ export function LiveLedger({
                     {formatDisplayDate(sale.business_date, locale, dateFormat)}
                     <small>{formatDisplayTime(sale.created_at, locale, timeFormat)}</small>
                   </td>
-                  <td className="cell-name">
+                  <td className="cell-name" data-label={t.farmer}>
                     <button
                       type="button"
                       className="party-link"
                       title={`${sale.farmer_name}${sale.farmer_code ? ` ${sale.farmer_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.farmer_id)}
                     >
-                      <span className="party-name">{sale.farmer_name}</span>
+<PartyAvatar partyId={sale.farmer_id} name={sale.farmer_name} hasPhoto={sale.farmer_has_photo} size={24} /><span className="party-name">{sale.farmer_name}</span>
                       {sale.farmer_code && <small className="party-code">{sale.farmer_code}</small>}
                     </button>
                   </td>
-                  <td className="cell-name">
+                  <td className="cell-name" data-label={t.wholesaler}>
                     <button
                       type="button"
                       className="party-link"
                       title={`${sale.wholesaler_name}${sale.wholesaler_code ? ` ${sale.wholesaler_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.wholesaler_id)}
                     >
-                      <span className="party-name">{sale.wholesaler_name}</span>
+<PartyAvatar partyId={sale.wholesaler_id} name={sale.wholesaler_name} hasPhoto={sale.wholesaler_has_photo} size={24} /><span className="party-name">{sale.wholesaler_name}</span>
                       {sale.wholesaler_code && (
                         <small className="party-code">{sale.wholesaler_code}</small>
                       )}
                     </button>
                   </td>
-                  <td className="cell-item" title={sale.note ? `${items} · ${sale.note}` : items}>
-                    {items}
-                    {sale.note && <small> · {sale.note}</small>}
+                  <td className="cell-lines" data-label={t.item}>
+                    {sale.lines.map((line) => (
+                      <span className="ledger-line" key={line.id}>
+                        <span className="ledger-line-item">{line.item_name}</span>
+                        <span className="ledger-line-math">
+                          {line.quantity} {line.unit_name === "Kilogram" ? "kg" : line.unit_name}
+                          {" × "}
+                          {formatMoney(line.unit_price)}
+                          {" = "}
+                          <strong>{formatMoney(line.line_total)}</strong>
+                        </span>
+                      </span>
+                    ))}
+                    {sale.note && <small className="ledger-note">{sale.note}</small>}
                   </td>
-                  <td className="num cell-qty" title={quantities}>
-                    {quantities}
-                  </td>
-                  <td className="num" title={prices}>
-                    {prices}
-                  </td>
-                  <td className="num cell-total">
+                  <td className="num cell-total" data-label={t.total}>
                     <strong>{formatMoney(sale.total)}</strong>{" "}
-                    <small className={sale.status === "voided" ? "stamp voided" : "stamp"}>
+                    <small className={sale.status === "voided" ? "stamp voided" : "stamp"} title={sale.revision > 1 ? t.edited : undefined}>
                       {sale.status === "voided" ? t.voided : t.posted}
+                      {sale.revision > 1 ? ` · ${t.edited}` : ""}
                     </small>
                   </td>
                   <td className="cell-actions">

@@ -72,7 +72,7 @@ describe("Reports tabs", () => {
 describe("Backup preview redesign", () => {
   it("labels every count and gates replace behind the checkbox", () => {
     const summary = {
-      counts: { parties: 32, items: 18, sales: 237, payments: 254, ledger_entries: 765, farmers: 20, wholesalers: 12, farmer_payments: 115, wholesaler_receipts: 139 },
+      counts: { parties: 32, items: 18, sales: 237, payments: 254, ledger_entries: 765, farmers: 20, wholesalers: 12, farmer_payments: 115, wholesaler_receipts: 139, party_photos: 0 },
       turnover: "2562846.00", received: "2345610.00", paid: "2020030.00",
       farmer_payable: "581495.00", wholesaler_outstanding: "292746.00",
       first_business_date: "2026-11-21", last_business_date: "2026-12-24",

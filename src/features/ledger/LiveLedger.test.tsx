@@ -61,7 +61,7 @@ describe("LiveLedger", () => {
       />,
     );
     const edit = await screen.findByRole("button", { name: "Edit" });
-    const voidButton = screen.getByRole("button", { name: "Void" });
+    const voidButton = screen.getByRole("button", { name: "Cancel" });
     expect(edit.textContent).toBe("");
     expect(voidButton.textContent).toBe("");
     expect(edit.getAttribute("title")).toBe("Edit");

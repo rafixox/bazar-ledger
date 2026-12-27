@@ -11,6 +11,7 @@ import {
 import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
+import { PartyAvatar } from "../../shared/party/PartyAvatar";
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -310,9 +311,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
             {parties.map((party) => (
               <li key={party.id}>
                 <span className="master-row-main">
-                  <span className="master-row-icon">
-                    {party.kind === "farmer" ? <LeafIcon size={16} /> : <StoreIcon size={16} />}
-                  </span>
+                  <PartyAvatar partyId={party.id} name={party.name} hasPhoto={party.has_photo} size={34} />
                   <span className="master-row-text">
                     <button
                       type="button"

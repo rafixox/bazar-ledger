@@ -28,7 +28,7 @@ const farmer = {
   active: true,
   merged_into_id: null,
   balance: "1500.00",
-  revision: 1,
+  revision: 1, has_photo: false
 };
 
 function profileWith(overrides: Record<string, unknown>) {
@@ -136,7 +136,7 @@ describe("PartyProfile", () => {
     expect(screen.getByText("Receipts from wholesaler")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Items/ }));
     expect(screen.getByText("Items bought")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: /Price rules/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Set prices/ }));
     expect(screen.getByText("Potato")).toBeTruthy();
     expect(screen.getByText("For this wholesaler")).toBeTruthy();
   });

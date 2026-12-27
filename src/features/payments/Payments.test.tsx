@@ -34,7 +34,7 @@ const farmer = {
   active: true,
   merged_into_id: null,
   balance: "1000.00",
-  revision: 1,
+  revision: 1, has_photo: false
 };
 const wholesaler = {
   ...farmer,
@@ -91,7 +91,7 @@ describe("Payments simple flow", () => {
     renderPayments();
     pickParty(/Abdul Karim/);
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "400" } });
-    expect(screen.getByText(/Due left after this/)).toBeTruthy();
+    expect(screen.getAllByText(/Due left after this/)[0]).toBeTruthy();
     const save = screen.getByRole("button", {
       name: "Save payment to Abdul Karim",
     });
@@ -111,7 +111,7 @@ describe("Payments simple flow", () => {
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe(
       "1000.00",
     );
-    expect(screen.getByText("Due will be fully settled")).toBeTruthy();
+    expect(screen.getAllByText("Due will be fully settled")[0]).toBeTruthy();
   });
 
   it("paying more than due warns about advance, does not block", () => {
@@ -121,7 +121,7 @@ describe("Payments simple flow", () => {
     expect(
       screen.getByText(/More than the due amount\. The extra will be kept as advance/),
     ).toBeTruthy();
-    expect(screen.getByText(/Advance after this/)).toBeTruthy();
+    expect(screen.getAllByText(/Advance after this/)[0]).toBeTruthy();
   });
 
   it("receive tab only lists wholesalers and saves a receipt", async () => {
@@ -141,11 +141,11 @@ describe("Payments simple flow", () => {
 
   it("opening balance is its own quiet tab with its own save", async () => {
     renderPayments();
-    fireEvent.click(screen.getByRole("tab", { name: /Opening balance/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Old due/ }));
     expect(screen.getByText(/Money owed from before this app/)).toBeTruthy();
     pickParty(/Abdul Karim/);
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "2000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save opening balance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save old due" }));
     await vi.waitFor(() => expect(openingBalance).toHaveBeenCalledTimes(1));
   });
 

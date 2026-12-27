@@ -20,6 +20,8 @@ import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
+import { PartyAvatar } from "../../shared/party/PartyAvatar";
+import { partyBalanceLabel } from "../../shared/party/partyBalance";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
 import {
@@ -235,6 +237,8 @@ export function Payments({
         </button>
       </div>
 
+      {(tab === "pay" || tab === "receive" || tab === "opening") && (
+      <div className="payments-layout">
       {(tab === "pay" || tab === "receive") && (
         <section className="panel payments-card">
           <form
@@ -430,6 +434,67 @@ export function Payments({
         </section>
       )}
 
+        <aside className="payments-side">
+          <section className="panel payments-summary">
+            <h3>{t.dueSummary}</h3>
+            {selected ? (
+              <>
+                <div className="payments-summary-party">
+                  <PartyAvatar partyId={selected.id} name={selected.name} hasPhoto={selected.has_photo} size={40} />
+                  <span>
+                    <strong>{selected.name}</strong>
+                    <small>{selected.code}</small>
+                  </span>
+                </div>
+                <p className="payments-summary-due">{partyBalanceLabel(t, selected.kind, selected.balance)}</p>
+                {remaining !== null && (
+                  <p className="payments-remaining" role="status">
+                    {remaining > 0
+                      ? `${t.dueLeftAfter}: ${formatMoney(remaining.toFixed(2))}`
+                      : remaining === 0
+                        ? t.fullySettledAfter
+                        : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining).toFixed(2))}`}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="hint">{kind === "farmer" ? t.payFarmer : t.receiveWholesaler}</p>
+            )}
+          </section>
+          <section className="panel payments-recent">
+            <div className="panel-head compact-head">
+              <h3>{t.recentPayments}</h3>
+              <button type="button" className="ghost" onClick={() => pickTab("history")}>
+                {t.viewAllHistory}
+              </button>
+            </div>
+            <ul className="rows compact-rows">
+              {payments
+                .filter((payment) => payment.party_kind === kind)
+                .slice(0, 6)
+                .map((payment) => (
+                  <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
+                    <span className="payments-recent-main">
+                      <PartyAvatar partyId={payment.party_id} name={payment.party_name} hasPhoto={payment.party_has_photo} size={26} />
+                      <span>
+                        <span className="party-name">{payment.party_name}</span>
+                        <small>
+                          {formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)} · {methodLabel(t, payment.method)}
+                        </small>
+                      </span>
+                    </span>
+                    <strong>{formatMoney(payment.amount)}</strong>
+                  </li>
+                ))}
+            </ul>
+            {payments.filter((payment) => payment.party_kind === kind).length === 0 && (
+              <p className="hint">{t.noPaymentsYet}</p>
+            )}
+          </section>
+        </aside>
+      </div>
+      )}
+
       {tab === "history" && (
         <section className="panel payments-history">
           <div className="panel-head compact-head">
@@ -455,7 +520,7 @@ export function Payments({
                     title={t.viewProfile}
                     onClick={() => onOpenProfile(payment.party_id)}
                   >
-                    <span className="party-name">{payment.party_name}</span>
+<PartyAvatar partyId={payment.party_id} name={payment.party_name} hasPhoto={payment.party_has_photo} size={26} /><span className="party-name">{payment.party_name}</span>
                     {payment.party_code && (
                       <small className="party-code">{payment.party_code}</small>
                     )}

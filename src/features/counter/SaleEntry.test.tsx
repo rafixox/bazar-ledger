@@ -30,7 +30,7 @@ const wholesaler = {
   active: true,
   merged_into_id: null,
   balance: "10190.00",
-  revision: 1,
+  revision: 1, has_photo: false
 };
 
 const farmer = {
@@ -43,7 +43,7 @@ const farmer = {
   active: true,
   merged_into_id: null,
   balance: "0.00",
-  revision: 1,
+  revision: 1, has_photo: false
 };
 
 describe("SaleEntry", () => {
@@ -62,8 +62,8 @@ describe("SaleEntry", () => {
         onCancelEdit={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Enroll farmer/ }));
-    const dialog = screen.getByRole("dialog", { name: "Enroll farmer" });
+    fireEvent.click(screen.getByRole("button", { name: /Add farmer/ }));
+    const dialog = screen.getByRole("dialog", { name: "Add farmer" });
     expect(dialog.closest("form")).toBeNull();
     const forms = container.querySelectorAll("form");
     for (const form of forms) {

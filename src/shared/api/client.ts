@@ -10,7 +10,11 @@ export interface Page<T> {
 export interface Party {
   id: string; code: string; kind: PartyKind; name: string; phone: string | null;
   address: string | null; active: boolean; merged_into_id: string | null;
-  balance: string; revision: number;
+  balance: string; revision: number; has_photo: boolean;
+}
+export interface PartyPhoto {
+  party_id: string; mime: string; width: number; height: number;
+  byte_size: number; updated_at: string; data_url: string;
 }
 export interface DuplicateCandidate {
   party: Party; match_type: string; last_activity: string | null;
@@ -33,12 +37,14 @@ export interface Sale {
   wholesaler_id: string; wholesaler_name: string; wholesaler_code: string | null; business_date: string; created_at: string;
   total: string; status: RecordStatus; revision: number;
   note: string | null; lines: SaleLine[];
+  farmer_has_photo: boolean; wholesaler_has_photo: boolean;
 }
 export interface Payment {
   id: string; party_kind: PartyKind; party_id: string; party_name: string; party_code: string | null;
   direction: PaymentDirection; amount: string; method: string;
   reference: string | null;
   business_date: string; created_at: string; status: RecordStatus; revision: number;
+  party_has_photo: boolean;
 }
 export interface LedgerEntry {
   id: string; party_kind: PartyKind; party_id: string; source_type: string;
@@ -58,7 +64,7 @@ export interface Diagnostics {
 }
 export interface BackupCounts {
   parties: number; items: number; sales: number; payments: number; ledger_entries: number;
-  farmers: number; wholesalers: number; farmer_payments: number; wholesaler_receipts: number;
+  farmers: number; wholesalers: number; farmer_payments: number; wholesaler_receipts: number; party_photos: number;
 }
 export interface BackupSummary {
   counts: BackupCounts; turnover: string; received: string; paid: string;
@@ -171,6 +177,10 @@ export const api = {
     call<Party>("merge_parties", { primaryId, duplicateId, reason }),
   updateParty: (party: Party, active: boolean) =>
     call<Party>("update_party", { id: party.id, name: party.name, phone: party.phone, address: party.address, active }),
+  pickPartyPhotoFile: () => call<string | null>("pick_party_photo_file", { locale: dialogLocale() }),
+  setPartyPhoto: (id: string, path: string) => call<Party>("set_party_photo", { id, path }),
+  removePartyPhoto: (id: string) => call<Party>("remove_party_photo", { id }),
+  getPartyPhoto: (id: string) => call<PartyPhoto | null>("get_party_photo", { id }),
   listItems: (search: string) => call<Item[]>("list_items", { search }),
   createItem: (name: string) => call<Item>("create_item", { name }),
   updateItem: (id: string, name: string, active: boolean) =>

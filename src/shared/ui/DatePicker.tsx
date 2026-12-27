@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Locale } from "../i18n/messages";
 import { formatDisplayDate, type DateFormatPreference } from "../date/dateFormat";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
-import { useCloseOtherPopovers, usePopoverFlip } from "./usePopover";
+import { useCloseOtherPopovers } from "./usePopover";
+import { PortalPopover, insidePortalPopover } from "./PortalPopover";
 import { FieldError } from "../validation/Field";
 
 export function parseIso(value: string): Date | null {
@@ -94,13 +95,12 @@ export function DatePicker({
   const gridRef = useRef<HTMLDivElement>(null);
   const intlLocale = locale === "bn" ? "bn-BD" : "en-GB";
   const popoverId = useId();
-  const flipUp = usePopoverFlip(open, rootRef);
   useCloseOtherPopovers(popoverId, open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node) && !insidePortalPopover(event)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
@@ -223,8 +223,7 @@ export function DatePicker({
           <span>{formatDate(value, locale, dateFormat)}</span>
           <CalendarIcon size={15} />
         </button>
-        {open && (
-          <div className={flipUp ? "picker-popover calendar popover-up" : "picker-popover calendar"} role="dialog" aria-label={label}>
+        <PortalPopover open={open} anchorRef={rootRef} className="calendar" role="dialog" ariaLabel={label}>
             <div className="calendar-head">
               <button
                 type="button"
@@ -317,8 +316,7 @@ export function DatePicker({
                 {todayLabel}
               </button>
             </div>
-          </div>
-        )}
+        </PortalPopover>
       </div>
       <FieldError id={errorId} message={error} />
     </div>

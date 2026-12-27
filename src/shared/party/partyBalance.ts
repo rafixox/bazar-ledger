@@ -47,6 +47,7 @@ export function partyOption(
     label: party.name,
     detail,
     detailTone: balanceTone(party.balance),
+    avatar: { partyId: party.id, name: party.name, hasPhoto: party.has_photo },
     ...(subtitleParts.length ? { subtitle: subtitleParts.join(" · ") } : {}),
   };
 }
