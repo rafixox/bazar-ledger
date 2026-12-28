@@ -71,8 +71,9 @@ pub fn start_session(
     target_id: Uuid,
     locale_bn: bool,
 ) -> Result<(WirelessSession, WirelessStart), String> {
-    let listener = TcpListener::bind("0.0.0.0:0")
-        .map_err(|_| "validation: could not start the phone photo page on this computer".to_string())?;
+    let listener = TcpListener::bind("0.0.0.0:0").map_err(|_| {
+        "validation: could not start the phone photo page on this computer".to_string()
+    })?;
     let port = listener
         .local_addr()
         .map_err(|_| "validation: could not start the phone photo page".to_string())?
@@ -171,7 +172,12 @@ fn handle(mut stream: TcpStream, session: WirelessSession) {
     }
     if method == "GET" && path == page_path {
         let html = phone_page(session.locale_bn, &session.kind);
-        respond(&mut stream, "200 OK", "text/html; charset=utf-8", html.as_bytes());
+        respond(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            html.as_bytes(),
+        );
         return;
     }
     if method == "POST" && path == upload_path {
@@ -179,7 +185,12 @@ fn handle(mut stream: TcpStream, session: WirelessSession) {
             let mut attempts = session.attempts.lock().unwrap_or_else(|e| e.into_inner());
             *attempts += 1;
             if *attempts > MAX_ATTEMPTS {
-                respond(&mut stream, "429 Too Many Requests", "text/plain", b"Too many tries");
+                respond(
+                    &mut stream,
+                    "429 Too Many Requests",
+                    "text/plain",
+                    b"Too many tries",
+                );
                 return;
             }
         }
@@ -195,7 +206,12 @@ fn handle(mut stream: TcpStream, session: WirelessSession) {
             })
             .unwrap_or(0);
         if length == 0 || length > MAX_UPLOAD {
-            respond(&mut stream, "413 Payload Too Large", "text/plain", b"Photo is too large");
+            respond(
+                &mut stream,
+                "413 Payload Too Large",
+                "text/plain",
+                b"Photo is too large",
+            );
             return;
         }
         let mut body = buffer[header_end..].to_vec();
@@ -206,7 +222,12 @@ fn handle(mut stream: TcpStream, session: WirelessSession) {
                 Err(_) => break,
             }
             if body.len() > MAX_UPLOAD {
-                respond(&mut stream, "413 Payload Too Large", "text/plain", b"Photo is too large");
+                respond(
+                    &mut stream,
+                    "413 Payload Too Large",
+                    "text/plain",
+                    b"Photo is too large",
+                );
                 return;
             }
         }

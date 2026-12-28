@@ -1,10 +1,8 @@
 use bazar_application::{
-    AppError, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp, DuplicateCheck,
-    ItemActivity, ItemView,
-    LedgerEntryView, LedgerService, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
-    PriceRuleView,
-    RecordPayment,
-    RecordSale, AuthStatus, SetupInput, SetupResult, StoreProfile, SaleView, SetPriceRule, UnitView,
+    AppError, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp,
+    DuplicateCheck, ItemActivity, ItemView, LedgerEntryView, LedgerService, Page, PartyPhoto,
+    PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView,
+    SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::PartyKind;
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
@@ -12,10 +10,10 @@ use bazar_infrastructure::pdf::{
     daily_pdf_filename, daily_summary_pdf, party_ledger_pdf, party_pdf_filename, PdfOptions,
 };
 use bazar_infrastructure::SqliteStore;
-use tauri_plugin_dialog::DialogExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
 mod sync;
@@ -93,14 +91,20 @@ fn set_session_expired(state: &AppState, value: bool) {
 }
 
 pub(crate) fn require_unlocked(state: &AppState) -> Result<(), String> {
-    if *state.unlocked.lock().map_err(|_| "validation: session is locked".to_string())? {
+    if *state
+        .unlocked
+        .lock()
+        .map_err(|_| "validation: session is locked".to_string())?
+    {
         Ok(())
     } else {
         Err("validation: log in first".to_string())
     }
 }
 pub(crate) fn set_unlocked(state: &AppState, value: bool) {
-    if let Ok(mut guard) = state.unlocked.lock() { *guard = value; }
+    if let Ok(mut guard) = state.unlocked.lock() {
+        *guard = value;
+    }
 }
 
 fn dialog_title(locale: Option<&str>, english: &str, bangla: &str) -> String {
@@ -224,17 +228,15 @@ fn set_party_photo(
 ) -> Result<PartyView, String> {
     require_unlocked(&state)?;
     // Rust reads and validates the file; the UI never supplies bytes.
-    let metadata = std::fs::metadata(&path).map_err(|_| {
-        "validation: photo file could not be read; choose it again".to_string()
-    })?;
+    let metadata = std::fs::metadata(&path)
+        .map_err(|_| "validation: photo file could not be read; choose it again".to_string())?;
     if metadata.len() > 15 * 1024 * 1024 {
         return Err(
             "validation: photo file is larger than 15 MB; choose a smaller photo".to_string(),
         );
     }
-    let bytes = std::fs::read(&path).map_err(|_| {
-        "validation: photo file could not be read; choose it again".to_string()
-    })?;
+    let bytes = std::fs::read(&path)
+        .map_err(|_| "validation: photo file could not be read; choose it again".to_string())?;
     state.service.set_party_photo(id, &bytes).map_err(map_error)
 }
 
@@ -276,8 +278,7 @@ fn start_wireless_photo(
         return Err("validation: unknown photo type".to_string());
     }
     stop_wireless(&state);
-    let (session, start) =
-        wireless::start_session(&kind, id, locale.as_deref() == Some("bn"))?;
+    let (session, start) = wireless::start_session(&kind, id, locale.as_deref() == Some("bn"))?;
     if let Ok(mut slot) = state.wireless.lock() {
         *slot = Some(session);
     }
@@ -295,15 +296,9 @@ fn stop_wireless(state: &AppState) {
 }
 
 #[tauri::command]
-fn wireless_photo_status(
-    state: State<'_, AppState>,
-) -> Result<wireless::WirelessStatus, String> {
+fn wireless_photo_status(state: State<'_, AppState>) -> Result<wireless::WirelessStatus, String> {
     require_unlocked(&state)?;
-    let session = state
-        .wireless
-        .lock()
-        .ok()
-        .and_then(|slot| slot.clone());
+    let session = state.wireless.lock().ok().and_then(|slot| slot.clone());
     let Some(session) = session else {
         return Ok(wireless::WirelessStatus {
             state: "stopped".to_string(),
@@ -317,18 +312,11 @@ fn wireless_photo_status(
             preview_data_url: None,
         });
     }
-    let received = session
-        .received
-        .lock()
-        .ok()
-        .and_then(|slot| slot.clone());
+    let received = session.received.lock().ok().and_then(|slot| slot.clone());
     match received {
         Some(bytes) => Ok(wireless::WirelessStatus {
             state: "received".to_string(),
-            preview_data_url: Some(format!(
-                "data:image/jpeg;base64,{}",
-                base64_encode(&bytes)
-            )),
+            preview_data_url: Some(format!("data:image/jpeg;base64,{}", base64_encode(&bytes))),
         }),
         None => Ok(wireless::WirelessStatus {
             state: "waiting".to_string(),
@@ -341,7 +329,11 @@ fn base64_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         out.push(TABLE[(b[0] >> 2) as usize] as char);
         out.push(TABLE[(((b[0] & 3) << 4) | (b[1] >> 4)) as usize] as char);
         out.push(if chunk.len() > 1 {
@@ -400,17 +392,19 @@ fn get_receipt_photo(
     id: Uuid,
 ) -> Result<Option<PartyPhoto>, String> {
     require_unlocked(&state)?;
-    state.service.get_receipt_photo(&kind, id).map_err(map_error)
+    state
+        .service
+        .get_receipt_photo(&kind, id)
+        .map_err(map_error)
 }
 
 #[tauri::command]
-fn remove_receipt_photo(
-    state: State<'_, AppState>,
-    kind: String,
-    id: Uuid,
-) -> Result<(), String> {
+fn remove_receipt_photo(state: State<'_, AppState>, kind: String, id: Uuid) -> Result<(), String> {
     require_unlocked(&state)?;
-    state.service.remove_receipt_photo(&kind, id).map_err(map_error)
+    state
+        .service
+        .remove_receipt_photo(&kind, id)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -427,10 +421,7 @@ fn remove_party_photo(state: State<'_, AppState>, id: Uuid) -> Result<PartyView,
 }
 
 #[tauri::command]
-fn get_party_photo(
-    state: State<'_, AppState>,
-    id: Uuid,
-) -> Result<Option<PartyPhoto>, String> {
+fn get_party_photo(state: State<'_, AppState>, id: Uuid) -> Result<Option<PartyPhoto>, String> {
     require_unlocked(&state)?;
     state.service.get_party_photo(id).map_err(map_error)
 }
@@ -443,7 +434,10 @@ fn update_item(
     active: bool,
 ) -> Result<ItemView, String> {
     require_unlocked(&state)?;
-    state.service.update_item(id, &name, active).map_err(map_error)
+    state
+        .service
+        .update_item(id, &name, active)
+        .map_err(map_error)
 }
 
 #[tauri::command]
@@ -560,14 +554,14 @@ fn edit_sale(
     reason: String,
 ) -> Result<SaleView, String> {
     require_unlocked(&state)?;
-    state.service.edit_sale(id, input, &reason).map_err(map_error)
+    state
+        .service
+        .edit_sale(id, input, &reason)
+        .map_err(map_error)
 }
 
 #[tauri::command]
-fn record_payment(
-    state: State<'_, AppState>,
-    input: RecordPayment,
-) -> Result<PaymentView, String> {
+fn record_payment(state: State<'_, AppState>, input: RecordPayment) -> Result<PaymentView, String> {
     require_unlocked(&state)?;
     state.service.record_payment(input).map_err(map_error)
 }
@@ -665,7 +659,14 @@ fn party_profile(
     require_unlocked(&state)?;
     state
         .service
-        .party_profile(party_id, from.as_deref(), to.as_deref(), &search, limit, offset)
+        .party_profile(
+            party_id,
+            from.as_deref(),
+            to.as_deref(),
+            &search,
+            limit,
+            offset,
+        )
         .map_err(map_error)
 }
 
@@ -769,10 +770,7 @@ fn import_backup_file(
     require_unlocked(&state)?;
     let result = state
         .store
-        .import_backup_file(
-            &PathBuf::from(path),
-            expected_file_sha256.as_deref(),
-        )
+        .import_backup_file(&PathBuf::from(path), expected_file_sha256.as_deref())
         .map_err(map_error)?;
     // The backup may carry a different store login; lock and log in again.
     clear_token(&state.data_dir);
@@ -810,10 +808,7 @@ fn auto_backup_source(state: &AppState, name: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-fn preview_auto_backup(
-    state: State<'_, AppState>,
-    name: String,
-) -> Result<BackupPreview, String> {
+fn preview_auto_backup(state: State<'_, AppState>, name: String) -> Result<BackupPreview, String> {
     require_unlocked(&state)?;
     let source = auto_backup_source(&state, &name)?;
     state.store.preview_backup_file(&source).map_err(map_error)
@@ -845,7 +840,10 @@ async fn export_sales_csv(
     locale: Option<String>,
 ) -> Result<Option<String>, String> {
     require_unlocked(&state)?;
-    let csv = state.service.export_sales_csv(&from, &to).map_err(map_error)?;
+    let csv = state
+        .service
+        .export_sales_csv(&from, &to)
+        .map_err(map_error)?;
     let Some(path) = app
         .dialog()
         .file()
@@ -973,7 +971,10 @@ async fn export_party_ledger_pdf(
 #[tauri::command]
 fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
     let mut status = state.service.auth_status().map_err(map_error)?;
-    status.unlocked = *state.unlocked.lock().map_err(|_| "validation: session is locked".to_string())?;
+    status.unlocked = *state
+        .unlocked
+        .lock()
+        .map_err(|_| "validation: session is locked".to_string())?;
     status.session_expired = *state
         .session_expired
         .lock()
@@ -1064,13 +1065,19 @@ fn update_store_profile(
     profile: StoreProfile,
 ) -> Result<AuthStatus, String> {
     require_unlocked(&state)?;
-    state.service.update_store_profile(profile).map_err(map_error)
+    state
+        .service
+        .update_store_profile(profile)
+        .map_err(map_error)
 }
 
 #[tauri::command]
 fn set_auto_lock_minutes(state: State<'_, AppState>, minutes: i64) -> Result<AuthStatus, String> {
     require_unlocked(&state)?;
-    state.service.set_auto_lock_minutes(minutes).map_err(map_error)
+    state
+        .service
+        .set_auto_lock_minutes(minutes)
+        .map_err(map_error)
 }
 
 pub fn run() {
