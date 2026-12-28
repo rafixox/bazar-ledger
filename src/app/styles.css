@@ -3037,3 +3037,20 @@ tr.voided, li.voided { opacity: 1; }
 .photo-field-actions { display: block; }
 .photo-field-actions .hint { display: none; }
 .profile-form > button, .profile-form .primary { align-self: end; }
+
+/* Owner 2026-12-28 hierarchy: one filled primary, quiet secondary,
+   borderless utility, destructive separated. */
+.profile-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.profile-actions .utility { border-color: transparent; background: transparent; }
+.profile-actions .utility:hover { background: var(--surface-muted); }
+.profile-actions .danger-zone { margin-left: auto; display: flex; gap: var(--space-2); }
+.profile-actions .danger-zone button { border-color: transparent; background: transparent; }
+
+.tab-count {
+  display: inline-grid; place-items: center; min-width: calc(var(--space-4) + var(--space-1));
+  height: calc(var(--space-4) + 2px); padding: 0 var(--space-1);
+  border-radius: var(--radius-sm); background: var(--surface-muted);
+  color: var(--muted); font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1;
+}
+[aria-selected="true"] .tab-count { background: var(--selected-bg); color: var(--accent); }

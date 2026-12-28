@@ -91,7 +91,7 @@ export function PartyProfile({
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
-  const [tab, setTab] = useState<"overview" | "sales" | "payments" | "ledger" | "items" | "price" | "details">("overview");
+  const [tab, setTab] = useState<"overview" | "recent" | "sales" | "payments" | "ledger" | "items" | "price" | "details">("overview");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editAddress, setEditAddress] = useState("");
@@ -299,6 +299,7 @@ export function PartyProfile({
           >
             {t.addOpeningBalance}
           </button>
+          <span className="danger-zone">
           <button
             type="button"
             className={panel === "merge" ? "ghost selected" : "ghost"}
@@ -319,11 +320,12 @@ export function PartyProfile({
           >
             {party.active ? t.deactivate : t.activate}
           </button>
+          </span>
             </>
           )}
           <button
             type="button"
-            className="ghost"
+            className="ghost utility"
             disabled={busy}
             onClick={() => {
               void copyText(balanceProofText({ ...party, balance: totals.current_balance }, date, { t, locale, dateFormat, timeFormat, store })).then((ok) =>
@@ -528,7 +530,7 @@ export function PartyProfile({
             </>
           )}
           <SearchInput label={t.searchItemName} placeholder={t.searchItemName} clearLabel={t.clear} value={search} onChange={(value) => { setSearch(value); setPage(0); }} />
-          {tab !== "overview" && tab !== "details" && (
+          {tab !== "overview" && tab !== "recent" && tab !== "details" && (
             <SearchableSelect
               label={t.filterAll}
               hideLabel
@@ -556,17 +558,17 @@ export function PartyProfile({
         onChange={(id) => { setTab(id); setPage(0); }}
         tabs={[
           { id: "overview" as const, label: t.overview },
-          { id: "sales" as const, label: <>{farmer ? t.selling : t.buying} {formatCount(profile.total_sales)}</> },
-          { id: "payments" as const, label: <>{farmer ? t.paymentsTab : t.receiptsTab} {formatCount(profile.total_payments)}</> },
-          { id: "ledger" as const, label: <>{t.ledger} {formatCount(profile.total_ledger)}</> },
-          { id: "items" as const, label: <>{t.itemsTab} {formatCount(profile.item_summary.length)}</> },
-          ...(!farmer ? [{ id: "price" as const, label: <>{t.priceRules} {formatCount(profile.price_rules.length)}</> }] : []),
+          { id: "recent" as const, label: t.recentActivity },
+          { id: "sales" as const, label: <>{farmer ? t.selling : t.buying} <span className="tab-count">{formatCount(profile.total_sales)}</span></> },
+          { id: "payments" as const, label: <>{farmer ? t.paymentsTab : t.receiptsTab} <span className="tab-count">{formatCount(profile.total_payments)}</span></> },
+          { id: "ledger" as const, label: <>{t.ledger} <span className="tab-count">{formatCount(profile.total_ledger)}</span></> },
+          { id: "items" as const, label: <>{t.itemsTab} <span className="tab-count">{formatCount(profile.item_summary.length)}</span></> },
+          ...(!farmer ? [{ id: "price" as const, label: <>{t.priceRules} <span className="tab-count">{formatCount(profile.price_rules.length)}</span></> }] : []),
           { id: "details" as const, label: t.details },
         ]}
       />
 
       {tab === "overview" && (
-      <div className="grid two profile-grid">
         <section className="panel" aria-label={t.overview}>
           <SectionHeader icon={<ChartIcon size={18} />} title={t.overview} />
           <dl className="stats">
@@ -600,7 +602,9 @@ export function PartyProfile({
             </div>
           </dl>
         </section>
+      )}
 
+      {tab === "recent" && (
         <section className="panel" aria-label={t.recentActivity}>
           <SectionHeader icon={<BookIcon size={18} />} title={t.recentActivity} />
           {profile.sales.length === 0 && profile.payments.length === 0 ? (
@@ -637,7 +641,6 @@ export function PartyProfile({
             <button type="button" className="ghost" onClick={() => setTab("payments")}>{t.viewAll}: {farmer ? t.paymentsTab : t.receiptsTab}</button>
           </div>
         </section>
-      </div>
       )}
 
       {tab === "sales" && (
