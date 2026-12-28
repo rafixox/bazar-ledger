@@ -1,5 +1,6 @@
 use bazar_application::{
-    AppError, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
+    AppError, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp, DuplicateCheck,
+    ItemActivity, ItemView,
     LedgerEntryView, LedgerService, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
     PriceRuleView,
     RecordPayment,
@@ -491,6 +492,18 @@ fn dashboard(state: State<'_, AppState>, business_date: String) -> Result<Dashbo
 }
 
 #[tauri::command]
+fn due_follow_up(state: State<'_, AppState>, as_of: String) -> Result<DueFollowUp, String> {
+    require_unlocked(&state)?;
+    state.service.due_follow_up(&as_of).map_err(map_error)
+}
+
+#[tauri::command]
+fn day_close(state: State<'_, AppState>, business_date: String) -> Result<DayClose, String> {
+    require_unlocked(&state)?;
+    state.service.day_close(&business_date).map_err(map_error)
+}
+
+#[tauri::command]
 fn item_activity(
     state: State<'_, AppState>,
     from: String,
@@ -963,6 +976,8 @@ pub fn run() {
             party_ledger_page,
             party_profile,
             dashboard,
+            due_follow_up,
+            day_close,
             item_activity,
             diagnostics,
             backup_to_file,

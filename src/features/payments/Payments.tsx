@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, isDesktop, type Party, type PartyKind, type Payment } from "../../shared/api/client";
+import { api, isDesktop, type Party, type PartyKind, type Payment, type StoreProfile } from "../../shared/api/client";
 import {
   errorText,
   formatMoney,
@@ -22,6 +22,7 @@ import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
 import { PartyAvatar, PartyIdentity } from "../../shared/party/PartyAvatar";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
+import { copyText, paymentReceiptText } from "../../shared/receipt/receiptText";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
 import {
@@ -36,6 +37,7 @@ import {
   ArrowUpRightIcon,
   BanIcon,
   BookIcon,
+  CopyIcon,
   LeafIcon,
   PencilIcon,
   StoreIcon,
@@ -52,6 +54,8 @@ interface Props {
   farmers: Party[];
   wholesalers: Party[];
   refreshKey: number;
+  initialParty?: { id: string; kind: PartyKind; nonce: number } | null | undefined;
+  store?: StoreProfile | null | undefined;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
@@ -75,6 +79,8 @@ export function Payments({
   farmers,
   wholesalers,
   refreshKey,
+  initialParty,
+  store,
   onOpenProfile,
   onChanged,
   notify,
@@ -127,6 +133,15 @@ export function Payments({
     const timer = window.setTimeout(() => setDebounced(search), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    if (!initialParty) return;
+    setTab(initialParty.kind === "farmer" ? "pay" : "receive");
+    setPartyId(initialParty.id);
+    setAmount("");
+    setReference("");
+  }, [initialParty]);
+
 
   useEffect(() => {
     if (!isDesktop()) return;
@@ -202,7 +217,7 @@ export function Payments({
   }
 
   const kindParties = (kind === "farmer" ? farmers : wholesalers).filter(
-    (party) => party.active,
+    (party) => party.active || party.id === partyId,
   );
   const openingOptions = parties
     .filter((party) => party.active)
@@ -544,8 +559,23 @@ export function Payments({
                 </span>
                 <span className="row-end">
                   <strong>{formatMoney(payment.amount)}</strong>
+                  <span className="row-actions">
+                    <button
+                      type="button"
+                      className="ghost icon-only"
+                      aria-label={t.copyReceipt}
+                      title={t.copyReceipt}
+                      disabled={busy}
+                      onClick={() => {
+                        void copyText(paymentReceiptText(payment, { t, locale, dateFormat, timeFormat, store })).then((ok) =>
+                          notify(ok ? t.receiptCopied : t.copyFailed, !ok),
+                        );
+                      }}
+                    >
+                      <CopyIcon size={14} />
+                    </button>
                   {payment.status === "posted" && (
-                    <span className="row-actions">
+                    <>
                       <button
                         type="button"
                         className="ghost icon-only"
@@ -566,8 +596,9 @@ export function Payments({
                       >
                         <BanIcon size={14} />
                       </button>
-                    </span>
+                    </>
                   )}
+                  </span>
                 </span>
               </li>
             ))}

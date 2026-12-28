@@ -79,9 +79,17 @@ sections say so and point to the next step.
 
 ### Reports
 
-Daily report, party ledger, backup and restore, and diagnostics, one
-tab at a time. Backup is the primary action on its tab; import shows a
-preview and saves a safety copy before replacing anything.
+Day close and dues, daily report, party ledger, backup and restore,
+and app health, one tab at a time. Day close checks the selected sale
+date, recorded received and paid, oldest dues first, advance shown
+separately, top items, cancelled records, and backup age. It does not
+claim a cash-in-hand count. Backup is the primary action on its tab;
+import shows a preview and saves a safety copy before replacing
+anything.
+
+![Day close and due follow-up](docs/screenshots/day-close-dues.png)
+
+![Day close and dues in Bangla with dark burgundy theme](docs/screenshots/day-close-bangla-dark.png)
 
 ![Daily report tab](docs/screenshots/reports-light.png)
 
@@ -108,6 +116,11 @@ is generated from it, or keep the default.
 - Keeps farmer payments and wholesaler receipts separate, with opening
   balances for people who already owe or are owed money.
 - Shows each party's ledger with a running balance.
+- Shows oldest farmer and wholesaler dues first, with due age, last
+  payment or receipt, phone, and a direct record-money action. Advance
+  is shown separately from due.
+- Copies plain sale, payment, balance, and day-summary receipt text in
+  Bangla or English. The app sends nothing; paste it into any chat app.
 - Lets you correct a sale without losing the old version. The ledger is
   reversed and reposted, and posted records are voided, never deleted.
 - Merges a duplicate party into the real one, moving their sales,

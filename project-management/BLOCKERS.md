@@ -11,6 +11,7 @@ Status: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `DEFERRED`.
 - Question: Does the operator receive money from wholesalers and pay farmers, or do the parties settle directly while the operator only records it?
 - Why it matters: Determines cash movement, payment screens, and whether the system tracks operator cash-in-hand.
 - Safe interim approach: Keep farmer payments and wholesaler receipts as separate explicit events. Do not assume automatic settlement.
+- Branch note 2026-12-28: Day close shows recorded received and paid only. It does not claim cash in hand.
 - Owner answer:
 - Decision reference:
 
@@ -59,6 +60,7 @@ Status: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `DEFERRED`.
 - Question: Does the operator deduct commission, rent, weighing charges, or another fee from each sale?
 - Why it matters: Changes accounting and settlement calculations.
 - Safe interim approach: Exclude fees from MVP until the business rule is defined.
+- Branch note 2026-12-28: Research confirms commission and charges matter, but rate, payer, base, and rounding vary. Decision-ready design is in phase-reports/2026-12-28-senior-pm-improvements.md. No commission is posted on the branch.
 - Owner answer:
 - Decision reference:
 
@@ -67,6 +69,7 @@ Status: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `DEFERRED`.
 - Question: Is a printed or shareable transaction receipt required in the first release?
 - Why it matters: Affects printer support and layout.
 - Safe interim approach: Defer to P1 unless required for daily operation.
+- Branch note 2026-12-28: Copyable sale, payment, balance, and day-summary text is built on the branch. Printed receipt still needs paper, printer, and Bangla rendering decision.
 - Owner answer:
 - Decision reference:
 

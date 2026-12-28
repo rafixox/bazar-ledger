@@ -56,6 +56,28 @@ export interface Dashboard {
   business_date: string; turnover: string; received: string; paid: string;
   farmer_payable: string; wholesaler_outstanding: string; sale_count: number;
 }
+export interface DueFollowUpEntry {
+  party_id: string; party_code: string; party_kind: PartyKind; party_name: string;
+  phone: string | null; active: boolean; balance: string; due_amount: string;
+  oldest_due_date: string; age_days: number;
+  last_activity_date: string | null; last_payment_date: string | null;
+}
+export interface DueFollowUp {
+  as_of: string; farmer_due_total: string; wholesaler_due_total: string;
+  farmer_due_count: number; wholesaler_due_count: number;
+  farmer_advance_total: string; wholesaler_advance_total: string;
+  farmer_advance_count: number; wholesaler_advance_count: number;
+  entries: DueFollowUpEntry[];
+}
+export interface DayClose {
+  business_date: string; turnover: string; received: string; paid: string;
+  farmer_payable: string; wholesaler_outstanding: string;
+  sale_count: number; cancelled_sale_count: number;
+  farmer_payment_count: number; wholesaler_receipt_count: number;
+  cancelled_payment_count: number; top_items: ItemActivity[];
+  due_follow_up: DueFollowUp; last_backup_at: string | null;
+  backup_age_days: number | null; backup_status: string;
+}
 export interface Diagnostics {
   database_healthy: boolean; schema_version: number;
   last_backup_at: string | null;
@@ -303,6 +325,8 @@ export const api = {
     offset: number,
   ) => call<PartyProfile>("party_profile", { partyId, from, to, search, limit, offset }),
   dashboard: (businessDate: string) => call<Dashboard>("dashboard", { businessDate }),
+  dueFollowUp: (asOf: string) => call<DueFollowUp>("due_follow_up", { asOf }),
+  dayClose: (businessDate: string) => call<DayClose>("day_close", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),
   backupToFile: () => call<BackupFileResult | null>("backup_to_file", { locale: dialogLocale() }),

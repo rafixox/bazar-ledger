@@ -1,7 +1,8 @@
 use crate::{
-    AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCheck, ItemActivity, ItemView,
-    LedgerEntryView, LoginResult, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
-    PriceRuleView, SaleView, SetupInput, SetupResult, StoreProfile, UnitView,
+    AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DuplicateCheck,
+    ItemActivity, ItemView, LedgerEntryView, LoginResult, Page, PartyPhoto, PartyProfile,
+    PartyView, PaymentView, PriceRuleView, SaleView, SetupInput, SetupResult, StoreProfile,
+    UnitView,
 };
 use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
 use uuid::Uuid;
@@ -140,6 +141,8 @@ pub trait Store: Send + Sync {
         offset: i64,
     ) -> Result<PartyProfile, AppError>;
     fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError>;
+    fn due_follow_up(&self, as_of: &str) -> Result<DueFollowUp, AppError>;
+    fn day_close(&self, business_date: &str) -> Result<DayClose, AppError>;
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
     fn auth_status(&self) -> Result<AuthStatus, AppError>;
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError>;

@@ -4,9 +4,49 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
 import { BackupPreviewCard, Reports } from "./Reports";
 
+const dayClose = {
+  business_date: "2026-12-26",
+  turnover: "4000.00",
+  received: "2500.00",
+  paid: "3000.00",
+  farmer_payable: "1000.00",
+  wholesaler_outstanding: "1500.00",
+  sale_count: 1,
+  cancelled_sale_count: 1,
+  farmer_payment_count: 1,
+  wholesaler_receipt_count: 1,
+  cancelled_payment_count: 0,
+  top_items: [{ item_name: "Potato", unit_name: "Bag", quantity: "10", total: "4000.00", sale_count: 1 }],
+  due_follow_up: {
+    as_of: "2026-12-26",
+    farmer_due_total: "1000.00",
+    wholesaler_due_total: "1500.00",
+    farmer_due_count: 1,
+    wholesaler_due_count: 1,
+    farmer_advance_total: "0.00",
+    wholesaler_advance_total: "0.00",
+    farmer_advance_count: 0,
+    wholesaler_advance_count: 0,
+    entries: [
+      {
+        party_id: "wholesaler-1", party_code: "W-0001", party_kind: "wholesaler",
+        party_name: "Akter Enterprise", phone: "01700000002", active: true,
+        balance: "1500.00", due_amount: "1500.00", oldest_due_date: "2026-12-10",
+        age_days: 16, last_activity_date: "2026-12-26", last_payment_date: "2026-12-12",
+      },
+    ],
+  },
+  last_backup_at: null,
+  backup_age_days: null,
+  backup_status: "missing",
+};
+
 vi.mock("../../shared/api/client", () => ({
-  isDesktop: () => false,
-  api: {},
+  isDesktop: () => true,
+  api: {
+    dayClose: vi.fn(async () => dayClose),
+    listAutoBackups: vi.fn(async () => []),
+  },
 }));
 
 const t = messages("en");
@@ -38,13 +78,17 @@ function renderReports() {
 afterEach(cleanup);
 
 describe("Reports tabs", () => {
-  it("shows one job at a time, daily first", () => {
+  it("shows day close and dues first, one job at a time", async () => {
     renderReports();
-    for (const label of [t.dailyReport, t.partyLedger, t.backupRestore, t.diagnostics]) {
+    for (const label of [t.dayClose, t.dailyReport, t.partyLedger, t.backupRestore, t.diagnostics]) {
       expect(screen.getByRole("tab", { name: new RegExp(label) })).toBeTruthy();
     }
+    expect(await screen.findByText("Akter Enterprise")).toBeTruthy();
+    expect(screen.getByText(t.backupMissing)).toBeTruthy();
+    expect(screen.getByRole("button", { name: new RegExp(t.copyDaySummary) })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.recordMoney })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.dailyReport) }));
     expect(screen.getByText(t.noItemActivity)).toBeTruthy();
-    expect(screen.queryByText(t.backupToFile)).toBeNull();
   });
 
   it("party ledger tab asks for a party first", () => {

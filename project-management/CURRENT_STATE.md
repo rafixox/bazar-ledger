@@ -1,7 +1,6 @@
 # Current Project State
 
-Last updated: 2026-12-28 (dense tables + compact PDFs, v0.6.6)
-
+Last updated: 2026-12-28 (senior PM branch rebased onto v0.6.6; not merged)
 ## Latest (2026-12-28)
 
 v0.6.6 dense tables, chronology, compact PDFs: owner rejected the
@@ -29,6 +28,13 @@ DEC-009 superseded by DEC-013; research in docs/PDF_LAYOUT.md; report
 phase-reports/2026-12-28-professional-pdf.md. Cargo 75, pnpm 136.
 Owner Mac retest pending: generate daily and party PDFs with Bangla
 names and a long period.
+
+Branch `feature/senior-pm-improvements` rebased onto main v0.6.5 is in
+review: senior PM research, Reports Day close and dues, FIFO due ageing
+with advance separated, backup health, and copy receipt text. No schema
+change, no merge, no tag, no release. Sebastian must review and decide
+merge. Report:
+phase-reports/2026-12-28-senior-pm-improvements.md.
 
 v0.6.4 searchable dropdown Add row: farmer, wholesaler, item, and
 unit entry pickers show `+ Add farmer "name"` when the searched

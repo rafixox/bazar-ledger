@@ -1,8 +1,12 @@
 # Backlog - Smart Features
 
 Owner decision, 2026-12-26: add all 15 features to the backlog first.
-Do not implement any of them until the owner gives the go-ahead for a
-specific item. Every item is `NOT_STARTED` and awaiting go-ahead.
+Owner decision, 2026-12-28: act as senior product manager, research the
+category, add necessary features and solutions in a new branch. Branch
+`feature/senior-pm-improvements` builds TASK-425, TASK-426, TASK-430,
+and TASK-433 in safe form, plus the safe recorded-money part of
+TASK-429. Those items are `IN_REVIEW` on the branch only. Do not merge
+or release until Sebastian reviews. Other items remain `NOT_STARTED`.
 
 Rules for every item when its turn comes:
 
@@ -70,7 +74,7 @@ Impact is judged for a busy market counter operator.
 - Effort M. Impact high. Dependencies: none. Closes the deferred
   recent-parties-first item from the product audit.
 
-### TASK-425 Due radar - NOT_STARTED, awaiting go-ahead
+### TASK-425 Due radar - IN_REVIEW on feature/senior-pm-improvements
 
 - Problem: money owed hides in party lists. The operator cannot see
   who is oldest, biggest, or over a safe limit.
@@ -86,7 +90,7 @@ Impact is judged for a busy market counter operator.
   teaches the next step.
 - Effort M. Impact high. Dependencies: party profiles done.
 
-### TASK-426 Day closing - NOT_STARTED, awaiting go-ahead
+### TASK-426 Day closing - IN_REVIEW on feature/senior-pm-improvements
 
 - Problem: end of day has no single check that the day is complete
   and backed up.
@@ -129,7 +133,7 @@ Impact is judged for a busy market counter operator.
   figure; works with one day of data without fake trends.
 - Effort M. Impact medium. Dependencies: item activity report done.
 
-### TASK-429 Cash truth - NOT_STARTED, awaiting go-ahead
+### TASK-429 Cash truth - IN_REVIEW partly on feature/senior-pm-improvements; cash-in-hand not built
 
 - Problem: turnover looks like income, but cash in hand is different.
 - Offline behavior: one panel separating turnover, cash received,
@@ -141,7 +145,7 @@ Impact is judged for a busy market counter operator.
   the same definitions; Bangla labels checked with the owner.
 - Effort S. Impact medium. Dependencies: none.
 
-### TASK-430 Receipt sharing - NOT_STARTED, awaiting go-ahead
+### TASK-430 Receipt sharing - IN_REVIEW on feature/senior-pm-improvements
 
 - Problem: farmers and wholesalers ask for proof of a sale, payment,
   or balance, and the operator retypes it into chat apps.
@@ -189,7 +193,7 @@ Impact is judged for a busy market counter operator.
 - Effort M. Impact medium. Dependencies: TASK-434 roles would add
   the who.
 
-### TASK-433 Backup health - NOT_STARTED, awaiting go-ahead
+### TASK-433 Backup health - IN_REVIEW on feature/senior-pm-improvements
 
 - Problem: a backup habit fails silently until the file is needed.
 - Offline behavior: show last backup age in the drawer and Reports,

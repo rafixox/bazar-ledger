@@ -3,10 +3,10 @@ use crate::schema::{
     MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
-    AppError, AuthStatus, Dashboard, Diagnostics, DuplicateCandidate, DuplicateCheck, ItemActivity,
-    ItemView, LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
-    PriceRuleView, ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, SetupInput,
-    SetupResult, Store, StoreProfile, UnitView,
+    AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DueFollowUpEntry,
+    DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView, Page, PartyPhoto,
+    PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule, ProfileTotals,
+    SaleLineView, SaleView, SetupInput, SetupResult, Store, StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -2332,6 +2332,312 @@ impl Store for SqliteStore {
                 farmer_payable: balance_for("farmer")?,
                 wholesaler_outstanding: balance_for("wholesaler")?,
                 sale_count,
+            })
+        })
+    }
+
+    fn due_follow_up(&self, as_of: &str) -> Result<DueFollowUp, AppError> {
+        self.with_conn(|conn| {
+            let as_of_date = chrono::NaiveDate::parse_from_str(as_of, "%Y-%m-%d")
+                .map_err(|_| AppError::Validation("invalid date".to_string()))?;
+
+            #[derive(Clone)]
+            struct PartyRow {
+                id: String,
+                code: String,
+                kind: String,
+                name: String,
+                phone: Option<String>,
+                active: bool,
+            }
+
+            let parties = {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id,code,kind,name,phone,active FROM parties WHERE merged_into_id IS NULL ORDER BY kind,name,code",
+                    )
+                    .map_err(storage)?;
+                let rows = stmt
+                    .query_map([], |row| {
+                        Ok(PartyRow {
+                            id: row.get(0)?,
+                            code: row.get(1)?,
+                            kind: row.get(2)?,
+                            name: row.get(3)?,
+                            phone: row.get(4)?,
+                            active: row.get::<_, i64>(5)? != 0,
+                        })
+                    })
+                    .map_err(storage)?;
+                let mut parties = Vec::new();
+                for row in rows {
+                    parties.push(row.map_err(storage)?);
+                }
+                parties
+            };
+
+            let mut entries_by_party: std::collections::BTreeMap<String, Vec<(String, Decimal)>> =
+                std::collections::BTreeMap::new();
+            let mut last_activity_by_party: std::collections::BTreeMap<String, String> =
+                std::collections::BTreeMap::new();
+            {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT party_id,business_date,amount FROM ledger_entries ORDER BY party_id,business_date,created_at,id",
+                    )
+                    .map_err(storage)?;
+                let rows = stmt
+                    .query_map([], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                        ))
+                    })
+                    .map_err(storage)?;
+                for row in rows {
+                    let (party_id, business_date, amount) = row.map_err(storage)?;
+                    let amount = Decimal::from_str(&amount).map_err(storage)?;
+                    last_activity_by_party
+                        .entry(party_id.clone())
+                        .and_modify(|current| {
+                            if business_date > *current {
+                                *current = business_date.clone();
+                            }
+                        })
+                        .or_insert_with(|| business_date.clone());
+                    entries_by_party
+                        .entry(party_id)
+                        .or_default()
+                        .push((business_date, amount));
+                }
+            }
+
+            let mut last_payment_by_party: std::collections::BTreeMap<String, String> =
+                std::collections::BTreeMap::new();
+            {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT party_id,MAX(business_date) FROM payments WHERE status='posted' GROUP BY party_id",
+                    )
+                    .map_err(storage)?;
+                let rows = stmt
+                    .query_map([], |row| {
+                        Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+                    })
+                    .map_err(storage)?;
+                for row in rows {
+                    let (party_id, business_date) = row.map_err(storage)?;
+                    if let Some(business_date) = business_date {
+                        last_payment_by_party.insert(party_id, business_date);
+                    }
+                }
+            }
+
+            let mut entries = Vec::new();
+            let mut farmer_due_total = Money::zero();
+            let mut wholesaler_due_total = Money::zero();
+            let mut farmer_due_count = 0_i64;
+            let mut wholesaler_due_count = 0_i64;
+            let mut farmer_advance_total = Money::zero();
+            let mut wholesaler_advance_total = Money::zero();
+            let mut farmer_advance_count = 0_i64;
+            let mut wholesaler_advance_count = 0_i64;
+
+            for party in parties {
+                let movements = entries_by_party
+                    .get(&party.id)
+                    .cloned()
+                    .unwrap_or_default();
+                let balance_decimal = movements
+                    .iter()
+                    .fold(Decimal::ZERO, |total, (_, amount)| total + *amount);
+                if balance_decimal <= Decimal::ZERO {
+                    if balance_decimal < Decimal::ZERO {
+                        let advance = Money::new(-balance_decimal);
+                        match PartyKind::parse(&party.kind) {
+                            Some(PartyKind::Farmer) => {
+                                farmer_advance_total = farmer_advance_total + advance;
+                                farmer_advance_count += 1;
+                            }
+                            Some(PartyKind::Wholesaler) => {
+                                wholesaler_advance_total = wholesaler_advance_total + advance;
+                                wholesaler_advance_count += 1;
+                            }
+                            None => {
+                                return Err(AppError::Storage(
+                                    "invalid stored party kind".to_string(),
+                                ));
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                // FIFO ageing: a payment or receipt clears the oldest due
+                // first. An advance is kept as credit and offsets the next
+                // sale or old-due entry. This is read-only reporting; the
+                // ledger itself is never rewritten.
+                let mut lots: std::collections::VecDeque<(String, Decimal)> =
+                    std::collections::VecDeque::new();
+                let mut advance = Decimal::ZERO;
+                for (business_date, amount) in movements {
+                    if amount > Decimal::ZERO {
+                        let mut remaining = amount;
+                        if advance > Decimal::ZERO {
+                            let used = advance.min(remaining);
+                            advance -= used;
+                            remaining -= used;
+                        }
+                        if remaining > Decimal::ZERO {
+                            lots.push_back((business_date, remaining));
+                        }
+                    } else if amount < Decimal::ZERO {
+                        let mut remaining = -amount;
+                        while remaining > Decimal::ZERO {
+                            let Some((_, lot_amount)) = lots.front_mut() else {
+                                break;
+                            };
+                            let used = (*lot_amount).min(remaining);
+                            *lot_amount -= used;
+                            remaining -= used;
+                            if *lot_amount <= Decimal::ZERO {
+                                lots.pop_front();
+                            }
+                        }
+                        if remaining > Decimal::ZERO {
+                            advance += remaining;
+                        }
+                    }
+                }
+
+                let Some((oldest_due_date, _)) = lots.front().cloned() else {
+                    continue;
+                };
+                let oldest_date =
+                    chrono::NaiveDate::parse_from_str(&oldest_due_date, "%Y-%m-%d")
+                        .map_err(|_| AppError::Storage("invalid stored business date".to_string()))?;
+                let age_days = (as_of_date - oldest_date).num_days().max(0);
+                let balance = Money::new(balance_decimal);
+                let party_kind = PartyKind::parse(&party.kind)
+                    .ok_or_else(|| AppError::Storage("invalid stored party kind".to_string()))?;
+                match party_kind {
+                    PartyKind::Farmer => {
+                        farmer_due_total = farmer_due_total + balance;
+                        farmer_due_count += 1;
+                    }
+                    PartyKind::Wholesaler => {
+                        wholesaler_due_total = wholesaler_due_total + balance;
+                        wholesaler_due_count += 1;
+                    }
+                }
+                entries.push(DueFollowUpEntry {
+                    party_id: parse_uuid(&party.id)?,
+                    party_code: party.code,
+                    party_kind,
+                    party_name: party.name,
+                    phone: party.phone,
+                    active: party.active,
+                    balance,
+                    due_amount: balance,
+                    oldest_due_date,
+                    age_days,
+                    last_activity_date: last_activity_by_party.get(&party.id).cloned(),
+                    last_payment_date: last_payment_by_party.get(&party.id).cloned(),
+                });
+            }
+
+            entries.sort_by(|left, right| {
+                right
+                    .age_days
+                    .cmp(&left.age_days)
+                    .then_with(|| right.due_amount.cmp(&left.due_amount))
+                    .then_with(|| left.party_name.cmp(&right.party_name))
+            });
+
+            Ok(DueFollowUp {
+                as_of: as_of.to_string(),
+                farmer_due_total,
+                wholesaler_due_total,
+                farmer_due_count,
+                wholesaler_due_count,
+                farmer_advance_total,
+                wholesaler_advance_total,
+                farmer_advance_count,
+                wholesaler_advance_count,
+                entries,
+            })
+        })
+    }
+
+    fn day_close(&self, business_date: &str) -> Result<DayClose, AppError> {
+        let dashboard = self.dashboard(business_date)?;
+        let due_follow_up = self.due_follow_up(business_date)?;
+        let mut top_items = self.item_activity(business_date, business_date)?;
+        top_items.sort_by(|left, right| {
+            right
+                .total
+                .cmp(&left.total)
+                .then_with(|| left.item_name.cmp(&right.item_name))
+                .then_with(|| left.unit_name.cmp(&right.unit_name))
+        });
+        top_items.truncate(5);
+
+        self.with_conn(|conn| {
+            let count = |sql: &str| -> Result<i64, AppError> {
+                conn.query_row(sql, params![business_date], |row| row.get(0))
+                    .map_err(storage)
+            };
+            let cancelled_sale_count = count(
+                "SELECT COUNT(*) FROM transactions WHERE business_date=?1 AND status='voided'",
+            )?;
+            let farmer_payment_count = count(
+                "SELECT COUNT(*) FROM payments WHERE business_date=?1 AND status='posted' AND direction='paid_to_farmer'",
+            )?;
+            let wholesaler_receipt_count = count(
+                "SELECT COUNT(*) FROM payments WHERE business_date=?1 AND status='posted' AND direction='received_from_wholesaler'",
+            )?;
+            let cancelled_payment_count = count(
+                "SELECT COUNT(*) FROM payments WHERE business_date=?1 AND status='voided'",
+            )?;
+            let last_backup_at: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key='last_backup_at'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            let backup_age_days = last_backup_at.as_deref().and_then(|value| {
+                let date_text = value.get(0..10)?;
+                let backup_date = chrono::NaiveDate::parse_from_str(date_text, "%Y-%m-%d").ok()?;
+                let today = Utc::now().date_naive();
+                Some((today - backup_date).num_days().max(0))
+            });
+            let backup_status = match backup_age_days {
+                None => "missing",
+                Some(days) if days <= 7 => "recent",
+                Some(_) => "old",
+            }
+            .to_string();
+
+            Ok(DayClose {
+                business_date: business_date.to_string(),
+                turnover: dashboard.turnover,
+                received: dashboard.received,
+                paid: dashboard.paid,
+                farmer_payable: dashboard.farmer_payable,
+                wholesaler_outstanding: dashboard.wholesaler_outstanding,
+                sale_count: dashboard.sale_count,
+                cancelled_sale_count,
+                farmer_payment_count,
+                wholesaler_receipt_count,
+                cancelled_payment_count,
+                top_items,
+                due_follow_up,
+                last_backup_at,
+                backup_age_days,
+                backup_status,
             })
         })
     }
