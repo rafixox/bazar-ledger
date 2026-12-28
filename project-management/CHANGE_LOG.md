@@ -1,5 +1,20 @@
 # Change Log
 
+## 2026-12-28 - Fresh dummy 2-month backup delivered (not in repo)
+
+- New fictional backup `bazar-ledger-dummy-2-months-2026-12-28.bazarledger`
+  for testing all use cases on v0.6.5 and the senior PM branch:
+  28 Oct to 27 Dec 2026, Fridays light or empty, Bangla conjunct and
+  long English names, party photos, settled and advance parties,
+  old and recent dues, empty party/item/day, large and small sales,
+  edited and cancelled records, notes and receipt references.
+  Generated through the real service and backup export (generator
+  deleted, not committed), verified by preview, fresh import, dummy
+  login, diagnostics, totals reconciliation, re-export round trip,
+  and rendered Bangla daily and party ledger PDFs. Schema 9.
+  Import replaces current data and login after preview and safety
+  backup; export a real backup first.
+
 ## 2026-12-28 - v0.6.5 professional PDF layout
 
 - Daily summary and party ledger PDFs rebuilt as proper A4 documents:
