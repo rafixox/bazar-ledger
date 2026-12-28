@@ -1,7 +1,13 @@
 # Current Project State
 
-Last updated: 2026-12-28 (v0.7.2: edit dialog, QR disconnect, Backup drawer, instant entry)
+Last updated: 2026-12-28 (v0.7.3: destructive confirmation)
 ## Latest (2026-12-28)
+
+v0.7.3 destructive confirmation for delete/remove/cancel/stop/join/
+restore/reset/discard, with Undo snackbars where safely restorable
+(set price, stopped party, sale line). Report:
+phase-reports/2026-12-28-destructive-confirmation.md.
+
 
 v0.7.2 edit dialog, QR disconnect/rescan, segmented outlines removed,
 advance clipping fixed, Backup and restore moved to the left drawer,

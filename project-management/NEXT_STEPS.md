@@ -75,3 +75,7 @@ CHANGE_LOG, and the relevant phase report. Never claim completion without eviden
 ## v0.7.2 owner retest
 
 Update in-app; edit profile dialog and dirty cancel; advance amount fully visible; date presets one outline; drawer Backup and restore; Reports has no backup tab; sign-in restore preview/confirm and export sign-in rule; fresh data opens instantly with create-login prompt, Later, Settings create, restart token, Lock now; wireless phone close and desktop close both disconnect and ask rescan.
+
+## v0.7.3 owner retest
+
+Set prices trash: cancel/Escape keeps price, Delete set price removes, Undo restores. Stop party/item/unit, remove photo, cancel sale/payment, disconnect cloud, reset color, discard dirty dialog: each asks once with exact wording.
