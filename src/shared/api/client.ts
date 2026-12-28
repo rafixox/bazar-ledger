@@ -65,6 +65,8 @@ export interface DueFollowUpEntry {
 export interface DueFollowUp {
   as_of: string; farmer_due_total: string; wholesaler_due_total: string;
   farmer_due_count: number; wholesaler_due_count: number;
+  farmer_advance_total: string; wholesaler_advance_total: string;
+  farmer_advance_count: number; wholesaler_advance_count: number;
   entries: DueFollowUpEntry[];
 }
 export interface DayClose {

@@ -23,6 +23,10 @@ const dayClose = {
     wholesaler_due_total: "1500.00",
     farmer_due_count: 1,
     wholesaler_due_count: 1,
+    farmer_advance_total: "0.00",
+    wholesaler_advance_total: "0.00",
+    farmer_advance_count: 0,
+    wholesaler_advance_count: 0,
     entries: [
       {
         party_id: "wholesaler-1", party_code: "W-0001", party_kind: "wholesaler",

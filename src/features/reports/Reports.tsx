@@ -352,31 +352,14 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                 <ShieldIcon size={14} /> {t.backupToFile}
               </button>
             </div>
-            <dl className="stats">
-              <div><dt>{t.cancelledSales}</dt><dd>{dayClose.cancelled_sale_count}</dd></div>
-              <div><dt>{t.cancelledPayments}</dt><dd>{dayClose.cancelled_payment_count}</dd></div>
-            </dl>
-            <section aria-label={t.topItems}>
-              <h3>{t.topItems}</h3>
-              {dayClose.top_items.length === 0 ? (
-                <EmptyState compact icon={<ChartIcon size={18} />} text={t.noItemActivity} />
-              ) : (
-                <ul className="rows compact-rows due-list">
-                  {dayClose.top_items.map((row) => (
-                    <li key={`${row.item_name}-${row.unit_name}`}>
-                      <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {row.sale_count} {t.sales}</small></span>
-                      <strong>{formatMoney(row.total)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
             <section aria-label={t.dueFollowUp}>
               <h3>{t.dueFollowUp}</h3>
               <p className="hint">{t.dueFollowUpHelp}</p>
-              <dl className="stats">
+              <dl className="stats due-stats">
                 <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(dayClose.due_follow_up.farmer_due_total)}</dd></div>
+                <div><dt>{t.farmerAdvancePaid}</dt><dd>{formatMoney(dayClose.due_follow_up.farmer_advance_total)}</dd></div>
                 <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dayClose.due_follow_up.wholesaler_due_total)}</dd></div>
+                <div><dt>{t.wholesalerAdvanceReceived}</dt><dd>{formatMoney(dayClose.due_follow_up.wholesaler_advance_total)}</dd></div>
               </dl>
               {dayClose.due_follow_up.entries.length === 0 ? (
                 <EmptyState compact icon={<WalletIcon size={18} />} title={t.dueFollowUp} text={t.noDues} />
@@ -420,6 +403,25 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                           {t.recordMoney}
                         </button>
                       </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <dl className="stats">
+              <div><dt>{t.cancelledSales}</dt><dd>{dayClose.cancelled_sale_count}</dd></div>
+              <div><dt>{t.cancelledPayments}</dt><dd>{dayClose.cancelled_payment_count}</dd></div>
+            </dl>
+            <section aria-label={t.topItems}>
+              <h3>{t.topItems}</h3>
+              {dayClose.top_items.length === 0 ? (
+                <EmptyState compact icon={<ChartIcon size={18} />} text={t.noItemActivity} />
+              ) : (
+                <ul className="rows compact-rows due-list">
+                  {dayClose.top_items.map((row) => (
+                    <li key={`${row.item_name}-${row.unit_name}`}>
+                      <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {row.sale_count} {t.sales}</small></span>
+                      <strong>{formatMoney(row.total)}</strong>
                     </li>
                   ))}
                 </ul>

@@ -3,8 +3,8 @@
 Date: 2026-12-28
 Branch: `feature/senior-pm-improvements`
 Base: main `7d54c32`, v0.6.4
-Status: branch review only. Do not merge, tag, or release until Sebastian
-reviews it.
+Status: branch review only. P0 work is built on this branch. Do not
+merge, tag, or release until Sebastian reviews it.
 
 ## Executive decision
 
@@ -603,3 +603,46 @@ Accounting impact: none if warning only.
 - Screenshots checked for normal, small Extra large, Bangla, and dark or
   custom theme where relevant.
 - Branch pushed and CI green. No merge, tag, or release.
+
+
+## Built on this branch
+
+- Reports opens on **Day close and dues**.
+- Rust `due_follow_up` computes FIFO ageing, gross due totals, advance
+  totals, counts, oldest due date, age, last activity, and last payment
+  or receipt date. No schema change.
+- Rust `day_close` computes selected-date totals, sale and payment
+  counts, cancelled counts, top items, due follow-up, and backup health.
+  Backup recent means within 7 days; old means more than 7 days.
+- Record money from a due row opens Payments with that farmer or
+  wholesaler preselected. Stopped parties with due can still be settled.
+- Copy receipt buttons on sale and payment rows, copy balance on party
+  profile, and copy day summary in Reports. Text is plain Bangla or
+  English and uses store profile plus Rust amounts.
+- Screenshots with fictional dummy data:
+  `docs/screenshots/day-close-dues.png`,
+  `docs/screenshots/day-close-small-xlarge.png`,
+  `docs/screenshots/day-close-bangla-dark.png`.
+- Temporary screenshot patch was reverted and verified absent. Isolated
+  screenshot HOME was used; real app data was not touched.
+
+## Not built on this branch
+
+Commission and market charges, cash-in-hand count, credit limit,
+mistake guard, smart price range, frequent pair memory, audit timeline,
+fuzzy search, party health, item intelligence, Excel import, roles,
+print receipts, lot and weighing flow, returns and spoilage, and expense
+entry. Reasons and decisions are in the P1, P2, and what-not-to-build
+sections above.
+
+## Verification
+
+- `cargo fmt --all --check`: passed.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
+- `cargo test --workspace`: 74 passed, 0 failed.
+- `pnpm lint`: passed.
+- `pnpm typecheck`: passed.
+- `pnpm test`: 139 passed, 0 failed.
+- `pnpm build`: passed.
+- Real Tauri app under Xvfb with fictional dummy data: normal English,
+  small window Extra large, Bangla dark burgundy screenshots checked.

@@ -24,12 +24,14 @@ dropdown/date/time/checkbox/search components (OS file dialogs are fine).
 - [ ] `cargo test --workspace` and `pnpm build`
 - [ ] Check CI status on `rafixox/bazar-ledger`
 
-## Backlog awaiting go-ahead
+## Senior PM branch awaiting owner review
 
-15 smart features (TASK-422 to TASK-436) are recorded in
-`project-management/BACKLOG.md` by owner decision on 2026-12-26.
-All are NOT_STARTED. Do not implement any of them until the owner
-gives the go-ahead for a specific item.
+Branch `feature/senior-pm-improvements` builds TASK-425, TASK-426,
+TASK-430, TASK-433, and the safe recorded-money part of TASK-429.
+Status is IN_REVIEW on the branch only. Sebastian reviews the research
+report, screenshots, and app behavior, then decides merge or changes.
+Do not merge, tag, or release before that decision. Other backlog items
+remain NOT_STARTED.
 
 ## Next task
 
@@ -47,15 +49,21 @@ Until then, in order:
    Then v0.6.4
    checks: search a new farmer,
    wholesaler, and item and use the Add row (name prefilled, save
+2. Owner review of `feature/senior-pm-improvements` (rebased onto
+   v0.6.6): research report, Day close and dues, due ageing, backup
+   warning, copy receipt text, commission and cash-custody
+   decisions. Merge only after approval.
+3. Owner Mac retest of v0.6.4: search a new farmer, wholesaler, and
+   item and use the Add row (name prefilled, save
    auto-selects, cancel keeps search); partial vs exact match;
    Payments and price-rule paths; small window Extra large;
    screenshots. (v0.6.3 clean New sale counter checks still open.)
-2. Phase A cloud backup sync (TASK-456): owner creates Google Cloud
+4. Phase A cloud backup sync (TASK-456): owner creates Google Cloud
    OAuth client per setup steps in docs when delivered; then B and C.
-2. BLK-012: owner adds Apple and Windows signing secrets
+5. BLK-012: owner adds Apple and Windows signing secrets
    (`docs/CODE_SIGNING.md`), dispatch the release workflow, verify signed
    and notarized installers on real machines.
-3. TASK-1005/1006 manual smoke: fresh install, upgrade, and
+6. TASK-1005/1006 manual smoke: fresh install, upgrade, and
    uninstall/reinstall per OS using `docs/RELEASE_CHECKLIST.md`, record
    OS version, artifact, and result, then close the tasks.
 

@@ -250,3 +250,11 @@ drawer, optional auto-lock, change password in Settings. Store name
 shows in the drawer, top bar, and report/PDF headers. Backup preview
 warns when the login will change. Dropdown popovers in dialogs no
 longer stretch to the window width.
+
+
+## Unreleased branch feature/senior-pm-improvements (2026-12-28)
+
+Senior PM research and P0 improvements for owner review: Reports Day
+close and dues, oldest-due follow-up with advance separated, backup
+health, copy sale/payment/balance/day-summary receipt text. No schema
+change. Not merged, tagged, or released.

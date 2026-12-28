@@ -360,3 +360,12 @@ For each substantial task, add or link a detail section:
   reports. Rendered: 14 rows visible at 1600x1000. Evidence:
   docs/UI_UX_GUIDELINES.md, phase-reports/2026-12-28-dense-tables.md,
   docs/screenshots/ledger-dense-*.png. Cargo 77, pnpm 139. v0.6.6.
+
+- [ ] TASK-464 `IN_REVIEW` - Senior PM branch
+  `feature/senior-pm-improvements`: category research, due follow-up
+  with FIFO ageing and advance separated, day closing check, backup
+  health, copy sale/payment/balance/day-summary receipt text, Record
+  money preselect from due row. No schema change, no commission or
+  cash-in-hand claim. Evidence:
+  phase-reports/2026-12-28-senior-pm-improvements.md. Cargo 74, pnpm 139. Owner review and
+  merge decision required; do not tag or release from this branch.

@@ -2847,3 +2847,10 @@ tr.voided .cell-total-amount, li.voided > .row-end strong { text-decoration: lin
   .ledger-table thead th:nth-child(1), .ledger-table thead th:nth-child(5),
   .ledger-table thead th:nth-child(6) { display: none; }
 }
+.due-party .party-link {
+  justify-self: start;
+  text-align: left;
+}
+.master-panel .due-stats {
+  max-width: none;
+}

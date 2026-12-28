@@ -268,3 +268,13 @@ phase-reports/2026-12-27-combined-round.md
 Bengali, Settings five tabs, Alt shortcuts removed. Cargo 62,
 pnpm 112, Xvfb journey setup/login/resume/expired. Detail:
 phase-reports/2026-12-27-token-font-settings.md
+
+
+## 2026-12-28 senior PM branch
+
+Branch `feature/senior-pm-improvements` from v0.6.4 main `7d54c32`.
+Research report with Bangladesh aratdar, khata, and mandi sources.
+Built P0: due follow-up ageing, day closing check, backup health, copy
+receipt and balance text. No schema change. No merge, tag, or release.
+Owner review required. Detail:
+phase-reports/2026-12-28-senior-pm-improvements.md

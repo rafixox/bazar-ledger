@@ -231,6 +231,10 @@ pub struct DueFollowUp {
     pub wholesaler_due_total: Money,
     pub farmer_due_count: i64,
     pub wholesaler_due_count: i64,
+    pub farmer_advance_total: Money,
+    pub wholesaler_advance_total: Money,
+    pub farmer_advance_count: i64,
+    pub wholesaler_advance_count: i64,
     pub entries: Vec<DueFollowUpEntry>,
 }
 

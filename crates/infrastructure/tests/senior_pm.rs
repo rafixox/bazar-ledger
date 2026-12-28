@@ -130,6 +130,8 @@ fn due_follow_up_ages_oldest_unpaid_first_and_reconciles() {
     assert_eq!(follow_up.wholesaler_due_total.to_string(), "3500.00");
     assert_eq!(follow_up.farmer_due_count, 1);
     assert_eq!(follow_up.wholesaler_due_count, 1);
+    assert_eq!(follow_up.farmer_advance_total.to_string(), "0.00");
+    assert_eq!(follow_up.wholesaler_advance_total.to_string(), "0.00");
     assert_eq!(follow_up.entries.len(), 2);
     assert_eq!(follow_up.entries[0].party_name, "Abdul Karim");
     assert_eq!(follow_up.entries[0].oldest_due_date, "2026-12-10");
@@ -169,6 +171,16 @@ fn due_follow_up_advance_offsets_later_sale() {
         "1500",
         "2026-12-01",
     );
+    let advance_only = seed
+        .service
+        .due_follow_up("2026-12-02")
+        .expect("advance follow up");
+    assert_eq!(advance_only.farmer_advance_total.to_string(), "1000.00");
+    assert_eq!(advance_only.wholesaler_advance_total.to_string(), "1500.00");
+    assert_eq!(advance_only.farmer_advance_count, 1);
+    assert_eq!(advance_only.wholesaler_advance_count, 1);
+    assert!(advance_only.entries.is_empty());
+
     sale(&seed, "2026-12-10", "10", "400");
 
     let follow_up = seed

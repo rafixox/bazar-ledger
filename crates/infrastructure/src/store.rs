@@ -2439,6 +2439,10 @@ impl Store for SqliteStore {
             let mut wholesaler_due_total = Money::zero();
             let mut farmer_due_count = 0_i64;
             let mut wholesaler_due_count = 0_i64;
+            let mut farmer_advance_total = Money::zero();
+            let mut wholesaler_advance_total = Money::zero();
+            let mut farmer_advance_count = 0_i64;
+            let mut wholesaler_advance_count = 0_i64;
 
             for party in parties {
                 let movements = entries_by_party
@@ -2449,6 +2453,24 @@ impl Store for SqliteStore {
                     .iter()
                     .fold(Decimal::ZERO, |total, (_, amount)| total + *amount);
                 if balance_decimal <= Decimal::ZERO {
+                    if balance_decimal < Decimal::ZERO {
+                        let advance = Money::new(-balance_decimal);
+                        match PartyKind::parse(&party.kind) {
+                            Some(PartyKind::Farmer) => {
+                                farmer_advance_total = farmer_advance_total + advance;
+                                farmer_advance_count += 1;
+                            }
+                            Some(PartyKind::Wholesaler) => {
+                                wholesaler_advance_total = wholesaler_advance_total + advance;
+                                wholesaler_advance_count += 1;
+                            }
+                            None => {
+                                return Err(AppError::Storage(
+                                    "invalid stored party kind".to_string(),
+                                ));
+                            }
+                        }
+                    }
                     continue;
                 }
 
@@ -2539,6 +2561,10 @@ impl Store for SqliteStore {
                 wholesaler_due_total,
                 farmer_due_count,
                 wholesaler_due_count,
+                farmer_advance_total,
+                wholesaler_advance_total,
+                farmer_advance_count,
+                wholesaler_advance_count,
                 entries,
             })
         })
