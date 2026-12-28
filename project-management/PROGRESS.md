@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-28 (searchable dropdown Add row, v0.6.4)
+Last updated: 2026-12-28 (professional PDF layout, v0.6.5)
 Timezone: Asia/Dhaka
 
 ## Overall status

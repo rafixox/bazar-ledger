@@ -113,8 +113,9 @@ is generated from it, or keep the default.
 - Merges a duplicate party into the real one, moving their sales,
   payments, and balance across and keeping an audit note.
 - Exports sales to CSV, and prints a daily summary or a party ledger as
-  PDF. The PDF uses a Latin font, so Bangla names show as "?" there. Full
-  names stay in the app and in the CSV.
+  a proper A4 PDF with the store header, summary totals, tables, and
+  page numbers. Bangla names and labels render correctly in the PDF
+  with embedded fonts, in the app language and date format.
 - Backs up to a file you keep, imports it back after a preview and a
   safety copy of the current data, and keeps an automatic daily backup
   (the last 7) in the app data folder.

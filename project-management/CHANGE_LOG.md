@@ -1,5 +1,14 @@
 # Change Log
 
+## 2026-12-28 - v0.6.5 professional PDF layout
+
+- Daily summary and party ledger PDFs rebuilt as proper A4 documents:
+  store header with logo, summary band, tables with repeating headers,
+  reconciliation totals, signature lines, Page X of Y. Embedded IBM
+  Plex Sans and Noto Sans Bengali with correct Bangla shaping; app
+  language and date/time preferences honored; professional filenames.
+  Cargo 75, pnpm 136.
+
 ## 2026-12-28 - v0.6.4 searchable dropdown Add row
 
 - Farmer, wholesaler, item, and unit entry pickers show an Add row

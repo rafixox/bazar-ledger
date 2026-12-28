@@ -119,8 +119,10 @@ Do not release with:
 - `crates/infrastructure/tests/enrollment.rs`: normalization, codes,
   exact-duplicate blocking, same-name and similar-name warnings, inactive
   reactivation, merge reconciliation and audit, backup duplicate counts.
-- `crates/infrastructure/tests/pdf_reports.rs`: PDF structure, xref
-  offsets, reconciled totals, pagination.
+- `crates/infrastructure/tests/pdf_reports.rs`: A4 pages, embedded IBM
+  Plex Sans and Noto Sans Bengali with ToUnicode, reconciled totals,
+  empty states, multi-page pagination. Rendered sample pages are
+  inspected visually before release (docs/PDF_LAYOUT.md).
 - Frontend: first-run defaults, stored Bangla/dark, divider keyboard
   resize and persistence, maximize/restore with form preserved, drawer
   collapse/persistence/navigation, enrollment duplicate flows.

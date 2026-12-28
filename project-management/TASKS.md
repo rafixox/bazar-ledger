@@ -331,3 +331,12 @@ For each substantial task, add or link a detail section:
   search text. Filter/merge pickers left unchanged. Evidence:
   phase-reports/2026-12-28-search-add.md. Cargo 70, pnpm 136.
   v0.6.4.
+
+- [x] TASK-463 `DONE` - Professional PDF layout: research-backed A4
+  daily summary and party ledger with store header, summary band,
+  repeating table headers, reconciliation, signature lines, page
+  numbers, embedded IBM Plex Sans and Noto Sans Bengali with shaped
+  Bangla, app language and date/time preferences, professional
+  filenames. Evidence: docs/PDF_LAYOUT.md,
+  phase-reports/2026-12-28-professional-pdf.md. Cargo 75, pnpm 136.
+  v0.6.5.

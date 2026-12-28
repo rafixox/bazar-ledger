@@ -104,11 +104,22 @@ reports duplicate groups in the preview instead of silently merging.
 
 ## DEC-009 - PDF reports use a Latin font for now (2026-12-26)
 
-Daily summary and party ledger PDFs are generated in Rust with no new
-dependency. Bangla text needs an embedded font plus complex-script shaping
-to render correctly, so the PDF is English with a Latin font and says so in
-the document when non-Latin names appear as "?". Full names remain in the
-app and CSV export. Revisit if a reliable Bangla PDF path is chosen.
+Superseded 2026-12-28 by DEC-013 below. The Latin-only PDF rendered
+Bangla names as "?" and read as a plain text dump; the owner rejected it
+as low effort and asked for a professional layout with deep research.
+
+## DEC-013 - Professional A4 PDFs with shaped Bangla (2026-12-28)
+
+Daily summary and party ledger PDFs (the profile button prints the party
+ledger) share one A4 layout system: store header with the hand-drawn
+logo, summary band, tables with repeating headers, reconciliation
+totals, signature lines on party statements, and Page X of Y footers.
+Krilla writes the PDF with subset embedded IBM Plex Sans and Noto Sans
+Bengali (OFL, offline); text is split into single-script runs and shaped
+so Bengali conjuncts and vowel signs render correctly, with ToUnicode
+maps for selectable text. Documents follow the app language and the
+user date and time format preferences. Research and layout rules are in
+docs/PDF_LAYOUT.md.
 
 ## DEC-010 - Hand-made identity, no AI look (2026-12-26)
 

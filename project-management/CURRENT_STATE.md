@@ -4,6 +4,17 @@ Last updated: 2026-12-28 (searchable dropdown Add row, v0.6.4)
 
 ## Latest (2026-12-28)
 
+v0.6.5 professional PDFs: daily summary and party ledger share one A4
+layout system with store header and logo, summary band, repeating
+table headers, reconciliation totals, signature lines, and Page X of Y
+footers. IBM Plex Sans and Noto Sans Bengali are embedded and subset
+offline; Bangla conjuncts and vowel signs shape correctly and text is
+selectable. Documents follow app language and date/time preferences.
+DEC-009 superseded by DEC-013; research in docs/PDF_LAYOUT.md; report
+phase-reports/2026-12-28-professional-pdf.md. Cargo 75, pnpm 136.
+Owner Mac retest pending: generate daily and party PDFs with Bangla
+names and a long period.
+
 v0.6.4 searchable dropdown Add row: farmer, wholesaler, item, and
 unit entry pickers show `+ Add farmer "name"` when the searched
 entry has no exact match; the add form opens with the name
@@ -179,7 +190,7 @@ server/sync without a new owner decision.
   installers are unsigned until secrets are added.
 - Manual install/upgrade smoke on real macOS/Windows machines pending
   (TASK-1005/1006 IN_REVIEW; checklist in `docs/RELEASE_CHECKLIST.md`).
-- PDF reports use a Latin font; Bangla names show as "?" in PDF (DEC-009).
+- PDF Bangla fixed 2026-12-28 (DEC-013); extraction may split conjunct clusters.
 - Merge-import intentionally not implemented; backup import is replace-only
   and reports duplicate groups in the preview.
 
