@@ -105,6 +105,43 @@ pub fn process_party_photo(bytes: &[u8]) -> Result<ProcessedPhoto, AppError> {
     ))
 }
 
+/// Receipt photo: keep the whole frame (no square crop), at most
+/// 1200px on the long side and 250 KB stored. EXIF stripped by
+/// re-encoding, original never stored.
+pub fn process_receipt_photo(bytes: &[u8]) -> Result<ProcessedPhoto, AppError> {
+    if bytes.is_empty() {
+        return Err(invalid("choose a photo first"));
+    }
+    if bytes.len() > MAX_INPUT_BYTES {
+        return Err(invalid("photo file is larger than 15 MB; choose a smaller photo"));
+    }
+    if sniff_format(bytes).is_none() {
+        return Err(invalid("photo must be a JPG, PNG, or WebP image"));
+    }
+    let image = image::load_from_memory(bytes)
+        .map_err(|_| invalid("photo file is damaged or not a real image"))?;
+    for max_side in [1200u32, 1000, 800, 640] {
+        let resized = image.thumbnail(max_side, max_side);
+        for quality in [80u8, 70, 60, 50] {
+            let data = encode_jpeg(&resized, quality)?;
+            if data.len() <= 250 * 1024 {
+                let sha256 = Sha256::digest(&data)
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect();
+                return Ok(ProcessedPhoto {
+                    mime: "image/jpeg",
+                    width: resized.width(),
+                    height: resized.height(),
+                    sha256,
+                    data,
+                });
+            }
+        }
+    }
+    Err(invalid("photo could not be made small enough; choose a simpler photo"))
+}
+
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Base64 for the single-photo IPC response only. Stored data stays a

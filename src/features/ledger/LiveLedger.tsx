@@ -3,12 +3,13 @@ import { api, isDesktop, type Item, type Sale, type StoreProfile } from "../../s
 import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type DateFormatPreference, type TimeFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
-import { BanIcon, BookIcon, CopyIcon, PencilIcon } from "../../shared/ui/icons";
+import { BanIcon, BookIcon, CameraIcon, CopyIcon, PencilIcon } from "../../shared/ui/icons";
 import { copyText, saleReceiptText } from "../../shared/receipt/receiptText";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
 
@@ -48,6 +49,7 @@ export function LiveLedger({
   const [sales, setSales] = useState<Sale[]>([]);
   const [total, setTotal] = useState(0);
   const [voiding, setVoiding] = useState<Sale | null>(null);
+  const [receiptFor, setReceiptFor] = useState<string | null>(null);
   const { busy, run } = useBusy();
   const seq = useRef(0);
 
@@ -211,6 +213,16 @@ export function LiveLedger({
                       >
                         <CopyIcon size={14} />
                       </button>
+                      <button
+                        type="button"
+                        className="ghost icon-only"
+                        aria-label={t.receiptPhoto}
+                        title={t.receiptPhoto}
+                        disabled={busy}
+                        onClick={() => setReceiptFor(sale.id)}
+                      >
+                        <CameraIcon size={14} />
+                      </button>
                       {sale.status === "posted" && (
                         <>
                           <button
@@ -268,6 +280,16 @@ export function LiveLedger({
           setPage(0);
         }}
       />
+        {receiptFor && (
+          <WirelessPhotoDialog
+            t={t}
+            kind="receipt_sale"
+            targetId={receiptFor}
+            notify={notify}
+            onClose={() => setReceiptFor(null)}
+            onAccepted={() => notify(t.receiptPhotoSaved)}
+          />
+        )}
       {voiding && (
         <ReasonDialog
           t={t}

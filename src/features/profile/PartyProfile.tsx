@@ -39,6 +39,7 @@ import {
 } from "../../shared/validation/validation";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { PartyAvatar, PartyIdentity, clearPartyPhotoCache } from "../../shared/party/PartyAvatar";
+import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
 import { PhotoField } from "../../shared/party/PhotoField";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -100,6 +101,7 @@ export function PartyProfile({
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
   const [photoError, setPhotoError] = useState<string | undefined>(undefined);
+  const [wirelessOpen, setWirelessOpen] = useState(false);
   const editValidation = useValidation(["name", "phone", "address"]);
   const editErrors: FieldErrors = {
     name: requiredText(editName, "valEnterName"),
@@ -391,6 +393,7 @@ export function PartyProfile({
                   }
                 })();
               }}
+              onWireless={() => setWirelessOpen(true)}
               onRemove={() => {
                 void (async () => {
                   try {
@@ -766,6 +769,20 @@ export function PartyProfile({
             <div><dt>{t.status}</dt><dd>{party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</dd></div>
           </dl>
         </section>
+      )}
+    {wirelessOpen && (
+        <WirelessPhotoDialog
+          t={t}
+          kind="party"
+          targetId={party.id}
+          notify={notify}
+          onClose={() => setWirelessOpen(false)}
+          onAccepted={() => {
+            clearPartyPhotoCache(party.id);
+            void onChanged();
+            void load();
+          }}
+        />
       )}
     </div>
   );

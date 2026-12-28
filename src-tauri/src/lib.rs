@@ -19,12 +19,14 @@ use tauri::{Manager, State};
 use uuid::Uuid;
 
 mod sync;
+mod wireless;
 
 pub struct AppState {
     pub(crate) service: LedgerService,
     pub(crate) store: Arc<SqliteStore>,
     pub(crate) data_dir: PathBuf,
     unlocked: std::sync::Mutex<bool>,
+    wireless: std::sync::Mutex<Option<wireless::WirelessSession>>,
     session_expired: std::sync::Mutex<bool>,
 }
 
@@ -259,6 +261,162 @@ fn open_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
         .arg(path)
         .spawn()
         .map_err(|_| "validation: could not open the file on this computer".to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn start_wireless_photo(
+    state: State<'_, AppState>,
+    kind: String,
+    id: Uuid,
+    locale: Option<String>,
+) -> Result<wireless::WirelessStart, String> {
+    require_unlocked(&state)?;
+    if kind != "party" && kind != "receipt_sale" && kind != "receipt_payment" {
+        return Err("validation: unknown photo type".to_string());
+    }
+    stop_wireless(&state);
+    let (session, start) =
+        wireless::start_session(&kind, id, locale.as_deref() == Some("bn"))?;
+    if let Ok(mut slot) = state.wireless.lock() {
+        *slot = Some(session);
+    }
+    Ok(start)
+}
+
+fn stop_wireless(state: &AppState) {
+    if let Ok(mut slot) = state.wireless.lock() {
+        if let Some(session) = slot.take() {
+            session
+                .stop
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+#[tauri::command]
+fn wireless_photo_status(
+    state: State<'_, AppState>,
+) -> Result<wireless::WirelessStatus, String> {
+    require_unlocked(&state)?;
+    let session = state
+        .wireless
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone());
+    let Some(session) = session else {
+        return Ok(wireless::WirelessStatus {
+            state: "stopped".to_string(),
+            preview_data_url: None,
+        });
+    };
+    if std::time::Instant::now() >= session.expires {
+        stop_wireless(&state);
+        return Ok(wireless::WirelessStatus {
+            state: "expired".to_string(),
+            preview_data_url: None,
+        });
+    }
+    let received = session
+        .received
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone());
+    match received {
+        Some(bytes) => Ok(wireless::WirelessStatus {
+            state: "received".to_string(),
+            preview_data_url: Some(format!(
+                "data:image/jpeg;base64,{}",
+                base64_encode(&bytes)
+            )),
+        }),
+        None => Ok(wireless::WirelessStatus {
+            state: "waiting".to_string(),
+            preview_data_url: None,
+        }),
+    }
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        out.push(TABLE[(b[0] >> 2) as usize] as char);
+        out.push(TABLE[(((b[0] & 3) << 4) | (b[1] >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(((b[1] & 15) << 2) | (b[2] >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(b[2] & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Accept the received photo. Party photos go through the existing
+/// 256px / 30 KB pipeline; receipt photos are stored optimized.
+#[tauri::command]
+fn accept_wireless_photo(state: State<'_, AppState>) -> Result<(), String> {
+    require_unlocked(&state)?;
+    let session = state
+        .wireless
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone())
+        .ok_or_else(|| "validation: phone photo page is not running".to_string())?;
+    let bytes = session
+        .received
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone())
+        .ok_or_else(|| "validation: no photo received yet".to_string())?;
+    let result = if session.kind == "party" {
+        state
+            .service
+            .set_party_photo(session.target_id, &bytes)
+            .map(|_| ())
+            .map_err(map_error)
+    } else {
+        state
+            .service
+            .set_receipt_photo(&session.kind, session.target_id, &bytes)
+            .map_err(map_error)
+    };
+    if result.is_ok() {
+        stop_wireless(&state);
+    }
+    result
+}
+
+#[tauri::command]
+fn get_receipt_photo(
+    state: State<'_, AppState>,
+    kind: String,
+    id: Uuid,
+) -> Result<Option<PartyPhoto>, String> {
+    require_unlocked(&state)?;
+    state.service.get_receipt_photo(&kind, id).map_err(map_error)
+}
+
+#[tauri::command]
+fn remove_receipt_photo(
+    state: State<'_, AppState>,
+    kind: String,
+    id: Uuid,
+) -> Result<(), String> {
+    require_unlocked(&state)?;
+    state.service.remove_receipt_photo(&kind, id).map_err(map_error)
+}
+
+#[tauri::command]
+fn stop_wireless_photo(state: State<'_, AppState>) -> Result<(), String> {
+    require_unlocked(&state)?;
+    stop_wireless(&state);
     Ok(())
 }
 
@@ -956,6 +1114,7 @@ pub fn run() {
                 store,
                 data_dir,
                 unlocked: std::sync::Mutex::new(unlocked),
+                wireless: std::sync::Mutex::new(None),
                 session_expired: std::sync::Mutex::new(session_expired),
             });
             Ok(())
@@ -980,6 +1139,12 @@ pub fn run() {
             remove_party_photo,
             get_party_photo,
             open_file,
+            start_wireless_photo,
+            wireless_photo_status,
+            accept_wireless_photo,
+            stop_wireless_photo,
+            get_receipt_photo,
+            remove_receipt_photo,
             list_items,
             create_item,
             update_item,

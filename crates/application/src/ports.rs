@@ -52,6 +52,9 @@ pub trait Store: Send + Sync {
     fn set_party_photo(&self, id: Uuid, bytes: &[u8]) -> Result<PartyView, AppError>;
     fn remove_party_photo(&self, id: Uuid) -> Result<PartyView, AppError>;
     fn get_party_photo(&self, id: Uuid) -> Result<Option<PartyPhoto>, AppError>;
+    fn set_receipt_photo(&self, kind: &str, id: Uuid, bytes: &[u8]) -> Result<(), AppError>;
+    fn get_receipt_photo(&self, kind: &str, id: Uuid) -> Result<Option<PartyPhoto>, AppError>;
+    fn remove_receipt_photo(&self, kind: &str, id: Uuid) -> Result<(), AppError>;
     fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
     fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError>;
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError>;

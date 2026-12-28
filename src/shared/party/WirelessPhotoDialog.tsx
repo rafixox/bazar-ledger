@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api/client";
+import type { MessageKey } from "../i18n/messages";
+import { useModalFocus } from "../ui/useModalFocus";
+
+interface Props {
+  t: Record<MessageKey, string>;
+  kind: "party" | "receipt_sale" | "receipt_payment";
+  targetId: string;
+  onAccepted: () => void;
+  onClose: () => void;
+  notify: (message: string, error?: boolean) => void;
+}
+
+/** QR dialog for the temporary phone photo page. The server runs only
+ * while this dialog is open. */
+export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, notify }: Props) {
+  const [url, setUrl] = useState("");
+  const [qrSvg, setQrSvg] = useState("");
+  const [state, setState] = useState<"starting" | "waiting" | "received" | "expired">("starting");
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const close = useCallback(() => {
+    void api.stopWirelessPhoto().catch(() => undefined);
+    onClose();
+  }, [onClose]);
+  const panelRef = useModalFocus<HTMLDivElement>(close);
+
+  const start = useCallback(async () => {
+    setState("starting");
+    setPreview(null);
+    try {
+      const result = await api.startWirelessPhoto(kind, targetId);
+      setUrl(result.url);
+      setQrSvg(result.qr_svg);
+      setState("waiting");
+    } catch {
+      notify(t.wirelessExpired, true);
+      onClose();
+    }
+  }, [kind, targetId, notify, onClose, t]);
+
+  useEffect(() => {
+    void start();
+    return () => {
+      void api.stopWirelessPhoto().catch(() => undefined);
+    };
+    // Start once when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (state !== "waiting") return;
+    const timer = window.setInterval(() => {
+      void api
+        .wirelessPhotoStatus()
+        .then((status) => {
+          if (status.state === "received") {
+            setPreview(status.preview_data_url);
+            setState("received");
+          } else if (status.state === "expired" || status.state === "stopped") {
+            setState("expired");
+          }
+        })
+        .catch(() => undefined);
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [state]);
+
+  const accept = async () => {
+    setBusy(true);
+    try {
+      await api.acceptWirelessPhoto();
+      onAccepted();
+      onClose();
+    } catch {
+      notify(t.wirelessExpired, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+      <div ref={panelRef} className="modal-panel wireless-panel" role="dialog" aria-modal="true" aria-label={t.wirelessTitle} tabIndex={-1}>
+        <h3>{t.wirelessTitle}</h3>
+        {state === "received" && preview ? (
+          <>
+            <img className="wireless-preview" src={preview} alt="" />
+            <p>{t.wirelessReceived}</p>
+            <div className="dialog-actions">
+              <button type="button" className="ghost" disabled={busy} onClick={() => void start()}>
+                {t.wirelessRetake}
+              </button>
+              <button type="button" className="ghost danger" disabled={busy} onClick={close}>
+                {t.removePhoto}
+              </button>
+              <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>
+                {t.wirelessAccept}
+              </button>
+            </div>
+          </>
+        ) : state === "expired" ? (
+          <>
+            <p>{t.wirelessExpired}</p>
+            <div className="dialog-actions">
+              <button type="button" className="ghost" onClick={close}>{t.cancel}</button>
+              <button type="button" className="primary" onClick={() => void start()}>{t.wirelessRetake}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{t.wirelessHint}</p>
+            {qrSvg && (
+              <div
+                className="wireless-qr"
+                role="img"
+                aria-label={url}
+                dangerouslySetInnerHTML={{ __html: qrSvg }}
+              />
+            )}
+            <p className="wireless-waiting" role="status">{t.wirelessWaiting}</p>
+            <small className="hint">{t.wirelessAddress} {url}</small>
+            <small className="hint">{t.wirelessFirewall}</small>
+            <div className="dialog-actions">
+              <button type="button" className="ghost" onClick={close}>{t.cancel}</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

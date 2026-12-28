@@ -250,6 +250,13 @@ export const KeyboardIcon = ({ size }: { size?: number | undefined }) => (
 export const InfoIcon = ({ size }: { size?: number | undefined }) => (
   <Icon size={size}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.7" fill="currentColor" /></Icon>
 );
+export const CameraIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+    <circle cx="12" cy="13" r="3.2" />
+  </Icon>
+);
+
 export const CopyIcon = ({ size }: { size?: number | undefined }) => (
   <Icon size={size}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></Icon>
 );

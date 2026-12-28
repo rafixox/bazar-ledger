@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -304,5 +304,20 @@ CREATE TABLE IF NOT EXISTS device_sync_state (
     device_id TEXT PRIMARY KEY,
     revision INTEGER NOT NULL DEFAULT 0,
     last_poll_at TEXT
+);
+"#;
+
+pub const MIGRATION_V10: &str = r#"
+CREATE TABLE IF NOT EXISTS receipt_photos (
+    kind TEXT NOT NULL CHECK (kind IN ('receipt_sale','receipt_payment')),
+    target_id TEXT NOT NULL,
+    mime TEXT NOT NULL CHECK (mime = 'image/jpeg'),
+    width INTEGER NOT NULL CHECK (width BETWEEN 1 AND 1200),
+    height INTEGER NOT NULL CHECK (height BETWEEN 1 AND 1200),
+    byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND 256000),
+    sha256 TEXT NOT NULL,
+    data BLOB NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (kind, target_id)
 );
 "#;

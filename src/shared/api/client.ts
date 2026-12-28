@@ -283,6 +283,14 @@ export const api = {
   pickPartyPhotoFile: () => call<string | null>("pick_party_photo_file", { locale: dialogLocale() }),
   setPartyPhoto: (id: string, path: string) => call<Party>("set_party_photo", { id, path }),
   removePartyPhoto: (id: string) => call<Party>("remove_party_photo", { id }),
+  startWirelessPhoto: (kind: string, id: string) =>
+    call<{ url: string; qr_svg: string; expires_in_seconds: number }>("start_wireless_photo", { kind, id, locale: dialogLocale() }),
+  wirelessPhotoStatus: () =>
+    call<{ state: string; preview_data_url: string | null }>("wireless_photo_status"),
+  acceptWirelessPhoto: () => call<void>("accept_wireless_photo"),
+  stopWirelessPhoto: () => call<void>("stop_wireless_photo"),
+  getReceiptPhoto: (kind: string, id: string) => call<PartyPhoto | null>("get_receipt_photo", { kind, id }),
+  removeReceiptPhoto: (kind: string, id: string) => call<void>("remove_receipt_photo", { kind, id }),
   getPartyPhoto: (id: string) => call<PartyPhoto | null>("get_party_photo", { id }),
   listItems: (search: string) => call<Item[]>("list_items", { search }),
   createItem: (name: string) => call<Item>("create_item", { name }),

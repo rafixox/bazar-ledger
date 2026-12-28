@@ -184,6 +184,22 @@ impl LedgerService {
         self.store.get_party_photo(id)
     }
 
+    pub fn set_receipt_photo(&self, kind: &str, id: Uuid, bytes: &[u8]) -> Result<(), AppError> {
+        self.store.set_receipt_photo(kind, id, bytes)
+    }
+
+    pub fn get_receipt_photo(
+        &self,
+        kind: &str,
+        id: Uuid,
+    ) -> Result<Option<crate::PartyPhoto>, AppError> {
+        self.store.get_receipt_photo(kind, id)
+    }
+
+    pub fn remove_receipt_photo(&self, kind: &str, id: Uuid) -> Result<(), AppError> {
+        self.store.remove_receipt_photo(kind, id)
+    }
+
     pub fn list_parties(
         &self,
         kind: Option<PartyKind>,

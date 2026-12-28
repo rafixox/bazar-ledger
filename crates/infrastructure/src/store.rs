@@ -1,6 +1,6 @@
 use crate::schema::{
     MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
-    MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
+    MIGRATION_V10, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DueFollowUpEntry,
@@ -137,6 +137,9 @@ impl SqliteStore {
             }
             if current < 9 {
                 tx.execute_batch(MIGRATION_V9).map_err(storage)?;
+            }
+            if current < 10 {
+                tx.execute_batch(MIGRATION_V10).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -1383,6 +1386,64 @@ impl Store for SqliteStore {
                 byte_size,
                 updated_at,
             }))
+        })
+    }
+
+    fn set_receipt_photo(&self, kind: &str, id: Uuid, bytes: &[u8]) -> Result<(), AppError> {
+        if kind != "receipt_sale" && kind != "receipt_payment" {
+            return Err(AppError::Validation("unknown receipt type".to_string()));
+        }
+        let photo = crate::photo::process_receipt_photo(bytes)?;
+        self.with_conn(|conn| {
+            let table = if kind == "receipt_sale" { "transactions" } else { "payments" };
+            let exists: i64 = conn
+                .query_row(
+                    &format!("SELECT COUNT(*) FROM {table} WHERE id=?1"),
+                    params![id.to_string()],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if exists == 0 {
+                return Err(AppError::NotFound("sale or payment not found".to_string()));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "INSERT INTO receipt_photos(kind,target_id,mime,width,height,byte_size,sha256,data,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(kind,target_id) DO UPDATE SET mime=excluded.mime,width=excluded.width,height=excluded.height,byte_size=excluded.byte_size,sha256=excluded.sha256,data=excluded.data,updated_at=excluded.updated_at",
+                params![kind, id.to_string(), photo.mime, photo.width, photo.height,
+                    photo.data.len() as i64, photo.sha256, photo.data, now()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"kind": kind, "target_id": id, "byte_size": photo.data.len()});
+            Self::audit(&tx, "receipt_photo", id, "photo_set", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Ok(())
+        })
+    }
+
+    fn get_receipt_photo(&self, kind: &str, id: Uuid) -> Result<Option<PartyPhoto>, AppError> {
+        self.with_conn(|conn| {
+            let row = conn.query_row(
+                "SELECT mime,width,height,byte_size,updated_at,data FROM receipt_photos WHERE kind=?1 AND target_id=?2",
+                params![kind, id.to_string()],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?, row.get::<_, String>(4)?, row.get::<_, Vec<u8>>(5)?)),
+            ).optional().map_err(storage)?;
+            Ok(row.map(|(mime, width, height, byte_size, updated_at, data)| PartyPhoto {
+                party_id: id,
+                data_url: format!("data:{mime};base64,{}", crate::photo::base64_encode(&data)),
+                mime, width, height, byte_size, updated_at,
+            }))
+        })
+    }
+
+    fn remove_receipt_photo(&self, kind: &str, id: Uuid) -> Result<(), AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute("DELETE FROM receipt_photos WHERE kind=?1 AND target_id=?2",
+                params![kind, id.to_string()]).map_err(storage)?;
+            let payload = serde_json::json!({"kind": kind, "target_id": id});
+            Self::audit(&tx, "receipt_photo", id, "photo_removed", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Ok(())
         })
     }
 

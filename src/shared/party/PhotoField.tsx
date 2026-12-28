@@ -10,6 +10,7 @@ interface Props {
   error?: string | undefined;
   busy?: boolean;
   onPick: () => void;
+  onWireless?: () => void;
   onRemove: () => void;
 }
 
@@ -23,6 +24,7 @@ export function PhotoField({
   error,
   busy = false,
   onPick,
+  onWireless,
   onRemove,
 }: Props) {
   return (
@@ -35,6 +37,11 @@ export function PhotoField({
             <button type="button" className="ghost" disabled={busy} onClick={onPick}>
               {hasPhoto || pending ? t.changePhoto : t.addPhoto}
             </button>
+            {onWireless && (
+              <button type="button" className="ghost" disabled={busy} onClick={onWireless}>
+                {t.wirelessPhoto}
+              </button>
+            )}
             {(hasPhoto || pending) && (
               <button
                 type="button"

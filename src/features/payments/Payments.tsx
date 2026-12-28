@@ -14,6 +14,7 @@ import {
 } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
 import { Enrollment } from "../master-data/Enrollment";
+import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -39,6 +40,7 @@ import {
   ArrowUpRightIcon,
   BanIcon,
   BookIcon,
+  CameraIcon,
   CopyIcon,
   LeafIcon,
   PencilIcon,
@@ -100,6 +102,7 @@ export function Payments({
   const [openingReference, setOpeningReference] = useState("");
   const [editing, setEditing] = useState<Payment | null>(null);
   const [voiding, setVoiding] = useState<Payment | null>(null);
+  const [receiptFor, setReceiptFor] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(0);
@@ -561,6 +564,16 @@ export function Payments({
                     >
                       <CopyIcon size={14} />
                     </button>
+                    <button
+                      type="button"
+                      className="ghost icon-only"
+                      aria-label={t.receiptPhoto}
+                      title={t.receiptPhoto}
+                      disabled={busy}
+                      onClick={() => setReceiptFor(payment.id)}
+                    >
+                      <CameraIcon size={14} />
+                    </button>
                   {payment.status === "posted" && (
                     <>
                       <button
@@ -647,6 +660,16 @@ export function Payments({
           }
         />
       )}
+        {receiptFor && (
+          <WirelessPhotoDialog
+            t={t}
+            kind="receipt_payment"
+            targetId={receiptFor}
+            notify={notify}
+            onClose={() => setReceiptFor(null)}
+            onAccepted={() => notify(t.receiptPhotoSaved)}
+          />
+        )}
       {voiding && (
         <ReasonDialog
           t={t}
