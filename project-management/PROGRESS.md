@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-27 (remove add-three-things banner, v0.6.3)
+Last updated: 2026-12-28 (searchable dropdown Add row, v0.6.4)
 Timezone: Asia/Dhaka
 
 ## Overall status

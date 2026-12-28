@@ -1,8 +1,18 @@
 # Current Project State
 
-Last updated: 2026-12-27 (remove add-three-things banner, v0.6.3)
+Last updated: 2026-12-28 (searchable dropdown Add row, v0.6.4)
 
-## Latest (2026-12-27)
+## Latest (2026-12-28)
+
+v0.6.4 searchable dropdown Add row: farmer, wholesaler, item, and
+unit entry pickers show `+ Add farmer "name"` when the searched
+entry has no exact match; the add form opens with the name
+prefilled, saving auto-selects and preserves the original form,
+cancelling keeps the search text. Filter/merge pickers unchanged.
+Report: phase-reports/2026-12-28-search-add.md. Cargo 70,
+pnpm 136. Owner Mac retest pending.
+
+## Earlier (2026-12-27)
 
 v0.6.3 remove add-three-things banner: New sale counter starts
 clean with the sale form and live ledger, no setup checklist

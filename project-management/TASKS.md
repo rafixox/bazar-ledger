@@ -322,3 +322,12 @@ For each substantial task, add or link a detail section:
   dead CSS and i18n keys removed, regression test. Evidence:
   phase-reports/2026-12-27-remove-banner.md. Cargo 70, pnpm 124.
   v0.6.3.
+
+- [x] TASK-462 `DONE` - Searchable dropdown Add row: farmer,
+  wholesaler, item (and unit) entry pickers show
+  `+ Add farmer "name"` when the searched entry has no exact
+  match; add form opens with the name prefilled, save
+  auto-selects and preserves the original form, cancel keeps the
+  search text. Filter/merge pickers left unchanged. Evidence:
+  phase-reports/2026-12-28-search-add.md. Cargo 70, pnpm 136.
+  v0.6.4.

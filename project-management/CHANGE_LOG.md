@@ -1,5 +1,14 @@
 # Change Log
 
+## 2026-12-28 - v0.6.4 searchable dropdown Add row
+
+- Farmer, wholesaler, item, and unit entry pickers show an Add row
+  beside the searched name when there is no exact match; the add
+  form opens with the name prefilled, saving auto-selects and
+  preserves the original form, cancelling keeps the search text.
+  Exact matches hide the Add row; duplicate prevention unchanged.
+  Filter/merge pickers left unchanged. Cargo 70, pnpm 136.
+
 ## 2026-12-27 - Dummy 2-month backup delivered (not in repo)
 
 - Fictional 2-month backup generated through the real service and
