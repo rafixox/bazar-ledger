@@ -16,6 +16,7 @@ import { partyOption } from "../../shared/party/partyBalance";
 import { Enrollment } from "../master-data/Enrollment";
 import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
+import { fill } from "../../shared/ui/ConfirmDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { Tabs } from "../../shared/ui/Tabs";
@@ -673,7 +674,9 @@ export function Payments({
       {voiding && (
         <ReasonDialog
           t={t}
-          title={`${t.void}: ${voiding.party_name}`}
+          title={t.cancelPayment}
+          body={fill(t.cancelPaymentBody, { name: voiding.party_name, amount: formatMoney(voiding.amount) })}
+          confirmLabel={t.cancelPayment}
           reasonLabel={t.voidReason}
           danger
           busy={busy}

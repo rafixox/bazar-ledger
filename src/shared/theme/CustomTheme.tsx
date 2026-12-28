@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../ui/icons";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FieldError } from "../validation/Field";
 import type { MessageKey } from "../i18n/messages";
 import {
@@ -90,6 +91,7 @@ function Slider({
 
 export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
   const [open, setOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [draft, setDraft] = useState<Hsl>(() => hexToHsl(customColor ?? "#176b3a"));
   const [hexText, setHexText] = useState(customColor ?? "#176b3a");
   const [hexError, setHexError] = useState(false);
@@ -203,9 +205,23 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
         </button>
       </div>
       {customColor && (
-        <button type="button" className="ghost theme-reset" onClick={() => onApply(null)}>
+        <button type="button" className="ghost theme-reset" onClick={() => setConfirmReset(true)}>
           {t.resetDefaultColor}
         </button>
+      )}
+      {confirmReset && (
+        <ConfirmDialog
+          t={t}
+          title={t.resetDefaultColor}
+          body={t.resetColorBody}
+          confirmLabel={t.resetDefaultColor}
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            setConfirmReset(false);
+            onApply(null);
+            setOpen(false);
+          }}
+        />
       )}
       {open &&
         createPortal(
@@ -319,10 +335,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
               <button
                 type="button"
                 className="ghost"
-                onClick={() => {
-                  onApply(null);
-                  closeDialog();
-                }}
+                onClick={() => setConfirmReset(true)}
               >
                 {t.resetDefaultColor}
               </button>

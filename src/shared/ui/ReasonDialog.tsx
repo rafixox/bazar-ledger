@@ -21,6 +21,8 @@ interface Props {
   initialReference?: string;
   busy: boolean;
   danger?: boolean;
+  confirmLabel?: string;
+  body?: string;
   onCancel: () => void;
   onConfirm: (values: { reason: string; amount: string; reference: string }) => void;
 }
@@ -35,6 +37,8 @@ export function ReasonDialog({
   initialReference = "",
   busy,
   danger = false,
+  confirmLabel,
+  body,
   onCancel,
   onConfirm,
 }: Props) {
@@ -99,6 +103,7 @@ export function ReasonDialog({
             <XIcon />
           </button>
         </div>
+        {body && <p className="hint">{body}</p>}
         <form
           noValidate
           ref={validation.formRef}
@@ -152,7 +157,7 @@ export function ReasonDialog({
               {t.cancel}
             </button>
             <button className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={busy}>
-              {t.confirm}
+              {confirmLabel ?? t.confirm}
             </button>
           </div>
         </form>

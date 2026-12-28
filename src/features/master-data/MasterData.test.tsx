@@ -13,6 +13,9 @@ vi.mock("../../shared/api/client", () => ({
     createUnit: vi.fn(),
     checkPartyDuplicates: vi.fn(async () => ({ exact: [], warnings: [] })),
     createParty: vi.fn(),
+    deletePriceRule: vi.fn(async () => undefined),
+    setPriceRule: vi.fn(async () => undefined),
+    updateParty: vi.fn(async () => undefined),
   },
 }));
 
@@ -117,5 +120,49 @@ describe("MasterData price-rule add-from-search", () => {
     );
     expect(itemInput.value).toBe("Green chilli");
     expect((screen.getByLabelText(/Unit price/) as HTMLInputElement).value).toBe("55");
+  });
+});
+
+describe("MasterData destructive confirmation", () => {
+  it("price trash asks once with exact details, then Undo restores", async () => {
+    const user = userEvent.setup();
+    const notify = vi.fn();
+    render(
+      <MasterData
+        t={t}
+        date="2026-12-26"
+        farmers={[]}
+        wholesalers={[{ id: "w-1", code: "W-0001", kind: "wholesaler", name: "Akter Traders", phone: null, address: null, active: true, merged_into_id: null, balance: "0.00", revision: 1, has_photo: false }]}
+        items={[{ id: "item-1", name: "Onion", active: true, revision: 1 }]}
+        units={[{ id: "unit-1", name: "Kilogram", symbol: "kg", active: true, revision: 1 }]}
+        priceRules={[{ id: "rule-1", item_id: "item-1", unit_id: "unit-1", wholesaler_id: "w-1", price: "55.00" }]}
+        refreshKey={0}
+        onChanged={vi.fn(async () => {})}
+        notify={notify}
+        partyKind="farmer"
+        onPartyKindChange={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.priceRules) }));
+    await user.click(screen.getByRole("button", { name: t.delete }));
+    expect(api.deletePriceRule).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog", { name: t.deleteSetPrice });
+    expect(dialog.textContent).toContain("Onion");
+    expect(dialog.textContent).toContain("Kilogram");
+    expect(dialog.textContent).toContain("Akter Traders");
+    expect(dialog.textContent).toContain("55");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.deletePriceRule).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: t.delete }));
+    await user.click(screen.getByRole("button", { name: t.deleteSetPrice }));
+    await vi.waitFor(() => expect(api.deletePriceRule).toHaveBeenCalledWith("rule-1"));
+    const undoCall = notify.mock.calls.find((call) => call[2]?.label === t.undo);
+    expect(undoCall).toBeTruthy();
+    undoCall?.[2]?.run();
+    await vi.waitFor(() =>
+      expect(api.setPriceRule).toHaveBeenCalledWith("item-1", "unit-1", "w-1", "55.00"),
+    );
   });
 });

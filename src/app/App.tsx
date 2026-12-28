@@ -34,6 +34,7 @@ import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { BackupRestore } from "../features/backup/BackupRestore";
 import { CreateCredentials } from "../shared/auth/CreateCredentials";
+import { ConfirmDialog } from "../shared/ui/ConfirmDialog";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SyncSettings } from "../features/sync/SyncSettings";
@@ -150,7 +151,9 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsPanelRef = useModalFocus<HTMLDivElement>(() => setSettingsOpen(false), settingsOpen);
+  const [confirmDiscardSettings, setConfirmDiscardSettings] = useState(false);
+  const settingsPanelRef = useModalFocus<HTMLDivElement>(() => requestCloseSettingsRef.current(), settingsOpen);
+  const requestCloseSettingsRef = useRef(() => setSettingsOpen(false));
   const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "sync" | "updates" | "shortcuts">("appearance");
   const [showSettingsPassword, setShowSettingsPassword] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
@@ -466,6 +469,23 @@ export function App() {
   const profileParty = profileId
     ? [...farmers, ...wholesalers].find((party) => party.id === profileId)
     : undefined;
+  const settingsDirty =
+    settingsOpen &&
+    ((authStatus?.store
+      ? storeDraft.store_name !== authStatus.store.store_name ||
+        storeDraft.owner_name !== authStatus.store.owner_name ||
+        storeDraft.phone !== (authStatus.store.phone ?? "") ||
+        storeDraft.address !== (authStatus.store.address ?? "")
+      : Boolean(storeDraft.store_name || storeDraft.owner_name || storeDraft.phone || storeDraft.address)) ||
+      Boolean(passwordDraft.current || passwordDraft.next || passwordDraft.confirm));
+  const requestCloseSettings = () => {
+    if (settingsDirty) setConfirmDiscardSettings(true);
+    else setSettingsOpen(false);
+  };
+
+  requestCloseSettingsRef.current = requestCloseSettings;
+
+
   const viewTitle = profileId
     ? profileParty?.kind === "wholesaler"
       ? t.wholesalerProfile
@@ -629,6 +649,19 @@ export function App() {
         </div>
       )}
 
+      {confirmDiscardSettings && (
+        <ConfirmDialog
+          t={t}
+          title={t.discardChanges}
+          body={t.discardChanges}
+          confirmLabel={t.discard}
+          onCancel={() => setConfirmDiscardSettings(false)}
+          onConfirm={() => {
+            setConfirmDiscardSettings(false);
+            setSettingsOpen(false);
+          }}
+        />
+      )}
       {copyFallback !== null && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCopyFallback(null)}>
           <div className="modal-panel" role="dialog" aria-modal="true" aria-label={t.copyFailed}>
@@ -874,7 +907,7 @@ export function App() {
       </div>
 
       {(
-        <div hidden={!settingsOpen} className="modal-backdrop" role="presentation" onClick={() => setSettingsOpen(false)}>
+        <div hidden={!settingsOpen} className="modal-backdrop" role="presentation" onClick={requestCloseSettings}>
           <div
             ref={settingsPanelRef}
             tabIndex={-1}
@@ -884,7 +917,7 @@ export function App() {
             aria-label={t.settings}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setSettingsOpen(false);
+              if (event.key === "Escape") requestCloseSettings();
             }}
           >
             <div className="panel-head">
@@ -894,7 +927,7 @@ export function App() {
                 className="ghost icon-action"
                 aria-label={t.cancel}
                 title={t.cancel}
-                onClick={() => setSettingsOpen(false)}
+                onClick={requestCloseSettings}
               >
                 <XIcon />
               </button>

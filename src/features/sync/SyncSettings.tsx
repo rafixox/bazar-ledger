@@ -10,6 +10,7 @@ import { errorText, type MessageKey } from "../../shared/i18n/messages";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { TextField } from "../../shared/validation/Field";
+import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 
 /**
  * Cloud backup sync settings (Phase A: Google Drive). The owner
@@ -40,6 +41,7 @@ export function SyncSettings({
   >([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!isDesktop()) return;
@@ -184,12 +186,7 @@ export function SyncSettings({
               type="button"
               className="ghost"
               disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  setConfig(await api.syncDisconnect());
-                  setRemote([]);
-                })
-              }
+              onClick={() => setConfirmDisconnect(true)}
             >
               {t.syncDisconnect}
             </button>
@@ -313,6 +310,23 @@ export function SyncSettings({
           {error}
         </p>
       )}
-    </div>
+          {confirmDisconnect && config && (
+        <ConfirmDialog
+          t={t}
+          title={t.disconnectCloud}
+          body={fill(t.disconnectCloudBody, { provider: config.provider ?? "" })}
+          confirmLabel={t.disconnectCloud}
+          busy={busy}
+          onCancel={() => setConfirmDisconnect(false)}
+          onConfirm={() => {
+            setConfirmDisconnect(false);
+            void run(async () => {
+              setConfig(await api.syncDisconnect());
+              setRemote([]);
+            });
+          }}
+        />
+      )}
+</div>
   );
 }

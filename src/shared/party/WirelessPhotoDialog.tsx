@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { MessageKey } from "../i18n/messages";
 import { useModalFocus } from "../ui/useModalFocus";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -20,6 +21,7 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
   const [state, setState] = useState<"starting" | "waiting" | "connected" | "received" | "expired" | "disconnected">("starting");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const close = useCallback(() => {
     void api.stopWirelessPhoto().catch(() => undefined);
     onClose();
@@ -85,6 +87,21 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
   };
 
   return (
+    <>
+    {confirmDiscard && (
+      <ConfirmDialog
+        t={t}
+        title={t.discardPhoto}
+        body={t.discardPhotoBody}
+        confirmLabel={t.discardPhoto}
+        busy={busy}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          close();
+        }}
+      />
+    )}
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div ref={panelRef} className="modal-panel wireless-panel" role="dialog" aria-modal="true" aria-label={t.wirelessTitle} tabIndex={-1}>
         <h3>{t.wirelessTitle}</h3>
@@ -96,8 +113,8 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
               <button type="button" className="ghost" disabled={busy} onClick={() => void start()}>
                 {t.wirelessRetake}
               </button>
-              <button type="button" className="ghost danger" disabled={busy} onClick={close}>
-                {t.removePhoto}
+              <button type="button" className="ghost danger" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+                {t.discardPhoto}
               </button>
               <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>
                 {t.wirelessAccept}
@@ -133,5 +150,6 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
         )}
       </div>
     </div>
+    </>
   );
 }

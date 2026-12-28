@@ -15,6 +15,7 @@ import {
   type MessageKey,
 } from "../../shared/i18n/messages";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
+import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 import { useModalFocus } from "../../shared/ui/useModalFocus";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../shared/ui/icons";
@@ -105,6 +106,7 @@ export function SaleEntry({
   };
   const [editReasonOpen, setEditReasonOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmRemoveLine, setConfirmRemoveLine] = useState<number | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
@@ -514,9 +516,10 @@ export function SaleEntry({
               <button
                 type="button"
                 className="ghost"
-                onClick={() =>
-                  setLines(lines.filter((entry) => entry.id !== line.id))
-                }
+                onClick={() => {
+                  if (line.itemId || line.quantity || line.unitPrice) setConfirmRemoveLine(line.id);
+                  else setLines(lines.filter((entry) => entry.id !== line.id));
+                }}
               >
                 {t.removeLine}
               </button>
@@ -699,6 +702,37 @@ export function SaleEntry({
           </div>
         </div>
       )}
+      {confirmRemoveLine !== null && (() => {
+        const index = lines.findIndex((entry) => entry.id === confirmRemoveLine);
+        const line = lines[index];
+        if (!line) return null;
+        const itemName = items.find((item) => item.id === line.itemId)?.name ?? t.item;
+        const unitName = units.find((unit) => unit.id === line.unitId)?.name ?? "";
+        return (
+          <ConfirmDialog
+            t={t}
+            title={t.removeLineTitle}
+            body={fill(t.removeLineBody, {
+              line: `${itemName} ${line.quantity} ${unitName}`.trim(),
+            })}
+            confirmLabel={t.removeLineTitle}
+            onCancel={() => setConfirmRemoveLine(null)}
+            onConfirm={() => {
+              setConfirmRemoveLine(null);
+              setLines(lines.filter((entry) => entry.id !== line.id));
+              notify(t.lineRemoved, false, {
+                label: t.undo,
+                run: () =>
+                  setLines((current) => {
+                    const next = [...current];
+                    next.splice(Math.min(index, next.length), 0, line);
+                    return next;
+                  }),
+              });
+            }}
+          />
+        );
+      })()}
       {editReasonOpen && editing && (
         <ReasonDialog
           t={t}

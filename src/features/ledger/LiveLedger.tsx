@@ -5,6 +5,7 @@ import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type Date
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
+import { fill } from "../../shared/ui/ConfirmDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
@@ -293,7 +294,9 @@ export function LiveLedger({
       {voiding && (
         <ReasonDialog
           t={t}
-          title={`${t.void}: ${voiding.id.slice(0, 8)}`}
+          title={t.cancelSale}
+          body={fill(t.cancelSaleBody, { id: voiding.id.slice(0, 8), amount: formatMoney(voiding.total) })}
+          confirmLabel={t.cancelSale}
           reasonLabel={t.voidReason}
           danger
           busy={busy}

@@ -3200,3 +3200,10 @@ tr.voided, li.voided { opacity: 1; }
 .create-credentials h3, .create-credentials p { margin: 0; }
 .create-credentials label { margin: 0; }
 .create-credentials .primary { width: auto; margin: 0; justify-self: start; }
+
+/* Destructive confirmation: safe focus, exact action, one height. */
+.confirm-backdrop { z-index: 90; }
+.confirm-panel { width: min(440px, 94vw); }
+.confirm-panel h3 { margin: 0 0 var(--gap-form); }
+.confirm-panel p { margin: 0; color: var(--muted); line-height: 1.5; }
+.confirm-panel .dialog-actions { margin-top: var(--gap-section); }

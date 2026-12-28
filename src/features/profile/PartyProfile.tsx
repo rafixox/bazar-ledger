@@ -44,6 +44,7 @@ import { PhotoField } from "../../shared/party/PhotoField";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { Tabs } from "../../shared/ui/Tabs";
+import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 import { formatCount } from "../../shared/i18n/messages";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
@@ -94,6 +95,7 @@ export function PartyProfile({
   const [panel, setPanel] = useState<"none" | "payment" | "opening" | "merge">("none");
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [tab, setTab] = useState<"overview" | "recent" | "sales" | "payments" | "ledger" | "items" | "price" | "details">("overview");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -181,11 +183,11 @@ export function PartyProfile({
   }, [load]);
 
   const { busy, run: runBusy } = useBusy();
-  async function run(action: () => Promise<unknown>, message: string) {
+  async function run(action: () => Promise<unknown>, message: string | null) {
     await runBusy(async () => {
       try {
         await action();
-        notify(message);
+        if (message) notify(message);
         setPanel("none");
         setAmount("");
         setReference("");
@@ -339,12 +341,10 @@ export function PartyProfile({
           <button
             type="button"
             className={party.active ? "ghost danger" : "ghost"}
-            onClick={() =>
-              void run(
-                () => api.updateParty(party, !party.active),
-                party.active ? t.deactivate : t.activate,
-              )
-            }
+            onClick={() => {
+              if (party.active) setConfirmStop(true);
+              else void run(() => api.updateParty(party, true), t.activate);
+            }}
           >
             {party.active ? t.deactivate : t.activate}
           </button>
@@ -847,6 +847,26 @@ export function PartyProfile({
             </div>
           </form>
         </div>
+      )}
+    {confirmStop && (
+        <ConfirmDialog
+          t={t}
+          title={t.deactivate}
+          body={fill(t.stopUsingBody, { name: party.name, code: party.code })}
+          confirmLabel={t.deactivate}
+          busy={busy}
+          onCancel={() => setConfirmStop(false)}
+          onConfirm={() => {
+            setConfirmStop(false);
+            void run(async () => {
+              await api.updateParty(party, false);
+              notify(fill(t.partyStopped, { name: party.name }), false, {
+                label: t.undo,
+                run: () => void run(() => api.updateParty(party, true), t.activate),
+              });
+            }, null);
+          }}
+        />
       )}
     {wirelessOpen && (
         <WirelessPhotoDialog

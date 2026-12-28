@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { MessageKey } from "../i18n/messages";
+import { ConfirmDialog, fill } from "../ui/ConfirmDialog";
 import { PartyAvatar } from "./PartyAvatar";
 
 interface Props {
@@ -27,7 +29,23 @@ export function PhotoField({
   onWireless,
   onRemove,
 }: Props) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
   return (
+    <>
+    {confirmRemove && (
+      <ConfirmDialog
+        t={t}
+        title={t.removePhoto}
+        body={fill(t.removePhotoBody, { name: name || "?" })}
+        confirmLabel={t.removePhoto}
+        busy={busy}
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() => {
+          setConfirmRemove(false);
+          onRemove();
+        }}
+      />
+    )}
     <div className={error ? "field field-invalid" : "field"} data-field="photo">
       <span className="field-label">{t.photo}</span>
       <div className="photo-field">
@@ -47,7 +65,7 @@ export function PhotoField({
                 type="button"
                 className="ghost danger"
                 disabled={busy}
-                onClick={onRemove}
+                onClick={() => setConfirmRemove(true)}
               >
                 {t.removePhoto}
               </button>
@@ -62,5 +80,6 @@ export function PhotoField({
         </span>
       )}
     </div>
+    </>
   );
 }

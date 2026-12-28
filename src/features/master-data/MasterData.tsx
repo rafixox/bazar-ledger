@@ -18,6 +18,7 @@ import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 import { Tabs } from "../../shared/ui/Tabs";
 import {
   AlertIcon,
@@ -84,6 +85,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   const [price, setPrice] = useState("");
   const [enrollName, setEnrollName] = useState("");
   const [pendingRuleField, setPendingRuleField] = useState<"item" | "unit" | "wholesaler" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string; body: string; confirmLabel: string; action: () => Promise<void>;
+  } | null>(null);
 
   function focusField(field: string) {
     window.setTimeout(() => {
@@ -115,7 +119,20 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
     }
   }
 
-  function closeDialog() {
+  const [confirmDiscardDialog, setConfirmDiscardDialog] = useState(false);
+  function dialogDirty() {
+    if (dialog === "item") return editingItem ? itemName !== editingItem.name || itemActive !== editingItem.active : itemName.trim().length > 0;
+    if (dialog === "unit") return editingUnit ? unitName !== editingUnit.name || unitSymbol !== editingUnit.symbol || unitActive !== editingUnit.active : unitName.trim().length > 0 || unitSymbol.trim().length > 0;
+    if (dialog === "rule") return Boolean(priceItem || priceUnit || priceWholesaler || price.trim());
+    if (dialog === "merge") return Boolean(mergePrimary || mergeDuplicate || mergeConfirmed);
+    return false;
+  }
+  function closeDialog(force = false) {
+    if (!force && dialogDirty()) {
+      setConfirmDiscardDialog(true);
+      return;
+    }
+    setConfirmDiscardDialog(false);
     if (pendingRuleField) {
       const field = pendingRuleField;
       setPendingRuleField(null);
@@ -370,7 +387,24 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     aria-label={party.active ? t.deactivate : t.activate}
                     title={party.active ? t.deactivate : t.activate}
                     disabled={busy}
-                    onClick={() => void run(() => api.updateParty(party, !party.active), party.name)}
+                    onClick={() => {
+                      if (!party.active) {
+                        void run(() => api.updateParty(party, true), party.name);
+                        return;
+                      }
+                      setConfirmAction({
+                        title: t.deactivate,
+                        body: fill(t.stopUsingBody, { name: party.name, code: party.code }),
+                        confirmLabel: t.deactivate,
+                        action: async () => {
+                          await api.updateParty(party, false);
+                          notify(fill(t.partyStopped, { name: party.name }), false, {
+                            label: t.undo,
+                            run: () => void run(() => api.updateParty(party, true), party.name),
+                          });
+                        },
+                      });
+                    }}
                   >
                     <PowerIcon size={14} />
                   </button>
@@ -555,7 +589,32 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   aria-label={t.delete}
                   title={t.delete}
                   disabled={busy}
-                  onClick={() => void run(() => api.deletePriceRule(rule.id), t.delete)}
+                  onClick={() =>
+                    setConfirmAction({
+                      title: t.deleteSetPrice,
+                      body: fill(t.deleteSetPriceBody, {
+                        item: itemNameById.get(rule.item_id) ?? rule.item_id,
+                        unit: unitNameById.get(rule.unit_id) ?? rule.unit_id,
+                        who: rule.wholesaler_id
+                          ? (wholesalerNameById.get(rule.wholesaler_id) ?? rule.wholesaler_id)
+                          : t.generalPrice,
+                        amount: formatMoney(rule.price),
+                      }),
+                      confirmLabel: t.deleteSetPrice,
+                      action: async () => {
+                        await api.deletePriceRule(rule.id);
+                        notify(t.setPriceDeleted, false, {
+                          label: t.undo,
+                          run: () => {
+                            void run(
+                              () => api.setPriceRule(rule.item_id, rule.unit_id, rule.wholesaler_id, rule.price),
+                              t.setPriceDeleted,
+                            );
+                          },
+                        });
+                      },
+                    })
+                  }
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -608,7 +667,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 className="ghost icon-action"
                 aria-label={t.cancel}
                 disabled={busy}
-                onClick={closeDialog}
+                onClick={() => closeDialog()}
               >
                 <XIcon />
               </button>
@@ -651,7 +710,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const active = itemActive;
                   const editing = editingItem;
                   const returning = pendingRuleField === "item";
-                  void run(async () => {
+                  const saveItem = () => run(async () => {
                     if (editing) {
                       await api.updateItem(editing.id, name, active);
                       setDialog(null);
@@ -666,6 +725,14 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   }, name).then(() => {
                     if (returning) focusField("unit");
                   });
+                  if (editing?.active && !active) {
+                    setConfirmAction({
+                      title: t.deactivate,
+                      body: fill(t.stopItemBody, { name }),
+                      confirmLabel: t.deactivate,
+                      action: async () => { await saveItem(); },
+                    });
+                  } else void saveItem();
                 }}
               >
                 <TextField
@@ -682,7 +749,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <Checkbox label={t.active} checked={itemActive} onChange={setItemActive} />
                 )}
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={closeDialog}>
+                  <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -704,7 +771,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const active = unitActive;
                   const editing = editingUnit;
                   const returning = pendingRuleField === "unit";
-                  void run(async () => {
+                  const saveUnit = () => run(async () => {
                     if (editing) {
                       await api.updateUnit(editing.id, name, symbol, active);
                       setDialog(null);
@@ -719,6 +786,14 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   }, name).then(() => {
                     if (returning) focusField("wholesaler");
                   });
+                  if (editing?.active && !active) {
+                    setConfirmAction({
+                      title: t.deactivate,
+                      body: fill(t.stopUnitBody, { name }),
+                      confirmLabel: t.deactivate,
+                      action: async () => { await saveUnit(); },
+                    });
+                  } else void saveUnit();
                 }}
               >
                 <TextField
@@ -745,7 +820,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <Checkbox label={t.active} checked={unitActive} onChange={setUnitActive} />
                 )}
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={closeDialog}>
+                  <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -837,7 +912,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   onChange={setPrice}
                 />
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={closeDialog}>
+                  <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -916,7 +991,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 )}
                 <div className="confirm-row"><Checkbox label={t.mergeConfirm} checked={mergeConfirmed} field="confirm" error={mergeValidation.visible(mergeErrors, t, "confirm")} onChange={setMergeConfirmed} /></div>
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={closeDialog}>
+                  <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
                   <button type="submit" className="danger-solid" disabled={busy}>
@@ -927,6 +1002,39 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
             )}
           </div>
         </div>
+      )}
+      {confirmDiscardDialog && (
+        <ConfirmDialog
+          t={t}
+          title={t.discardChanges}
+          body={t.discardChanges}
+          confirmLabel={t.discard}
+          busy={busy}
+          onCancel={() => setConfirmDiscardDialog(false)}
+          onConfirm={() => closeDialog(true)}
+        />
+      )}
+      {confirmAction && (
+        <ConfirmDialog
+          t={t}
+          title={confirmAction.title}
+          body={confirmAction.body}
+          confirmLabel={confirmAction.confirmLabel}
+          busy={busy}
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={() => {
+            const action = confirmAction.action;
+            setConfirmAction(null);
+            void runBusy(async () => {
+              try {
+                await action();
+                await onChanged();
+              } catch (error) {
+                notify(errorText(error, t), true);
+              }
+            });
+          }}
+        />
       )}
     </section>
   );
