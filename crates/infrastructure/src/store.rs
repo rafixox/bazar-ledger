@@ -1,6 +1,6 @@
 use crate::schema::{
-    MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
-    MIGRATION_V10, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
+    MIGRATION_V1, MIGRATION_V10, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6,
+    MIGRATION_V7, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DueFollowUpEntry,
@@ -1438,10 +1438,21 @@ impl Store for SqliteStore {
     fn remove_receipt_photo(&self, kind: &str, id: Uuid) -> Result<(), AppError> {
         self.with_conn(|conn| {
             let tx = conn.transaction().map_err(storage)?;
-            tx.execute("DELETE FROM receipt_photos WHERE kind=?1 AND target_id=?2",
-                params![kind, id.to_string()]).map_err(storage)?;
+            tx.execute(
+                "DELETE FROM receipt_photos WHERE kind=?1 AND target_id=?2",
+                params![kind, id.to_string()],
+            )
+            .map_err(storage)?;
             let payload = serde_json::json!({"kind": kind, "target_id": id});
-            Self::audit(&tx, "receipt_photo", id, "photo_removed", &payload, None, self.device_id())?;
+            Self::audit(
+                &tx,
+                "receipt_photo",
+                id,
+                "photo_removed",
+                &payload,
+                None,
+                self.device_id(),
+            )?;
             tx.commit().map_err(storage)?;
             Ok(())
         })

@@ -113,7 +113,9 @@ pub fn process_receipt_photo(bytes: &[u8]) -> Result<ProcessedPhoto, AppError> {
         return Err(invalid("choose a photo first"));
     }
     if bytes.len() > MAX_INPUT_BYTES {
-        return Err(invalid("photo file is larger than 15 MB; choose a smaller photo"));
+        return Err(invalid(
+            "photo file is larger than 15 MB; choose a smaller photo",
+        ));
     }
     if sniff_format(bytes).is_none() {
         return Err(invalid("photo must be a JPG, PNG, or WebP image"));
@@ -139,7 +141,9 @@ pub fn process_receipt_photo(bytes: &[u8]) -> Result<ProcessedPhoto, AppError> {
             }
         }
     }
-    Err(invalid("photo could not be made small enough; choose a simpler photo"))
+    Err(invalid(
+        "photo could not be made small enough; choose a simpler photo",
+    ))
 }
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
