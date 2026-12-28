@@ -1,10 +1,18 @@
-# Wireless phone photo plan (research only, 2026-12-28)
+# Wireless phone photo (Option A shipped v0.7.0, disconnect v0.7.2)
 
 Idea: click a button in the desktop app, a QR code appears, the phone
 on the same Wi-Fi opens a page served by the app itself, takes a
 photo, crops it, uploads it, and the page closes. No cloud, no
-account, nothing hosted by us. This document is a plan for the owner
-to choose from. Nothing is built yet.
+account, nothing hosted by us. Option A was owner approved and
+shipped in v0.7.0 for party and receipt photos. Closing a session on
+the computer, accepting or removing the photo, timeout, or closing
+from the phone invalidates the token at once. The phone page polls
+every 800 ms, clears any preview, and asks the user to scan the QR
+code again for a new session; uploads after close are rejected with
+410. The listener lingers 30 seconds after close only so an open
+phone page can learn the session ended. Phone close shows
+"Phone disconnected" on the computer, and Start again issues a new
+QR code.
 
 ## The hard limit
 

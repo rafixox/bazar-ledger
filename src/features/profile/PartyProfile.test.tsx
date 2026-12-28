@@ -1,20 +1,22 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
 import { PartyProfile } from "./PartyProfile";
 
-const partyProfile = vi.fn();
+const partyProfile = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const updateParty = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => farmer);
 
 vi.mock("../../shared/api/client", () => ({
   isDesktop: () => true,
   api: {
     partyProfile: (...args: unknown[]) => partyProfile(...args),
-    updateParty: vi.fn(),
-    recordPayment: vi.fn(),
-    openingBalance: vi.fn(),
-    mergeParties: vi.fn(),
-    exportPartyLedgerPdf: vi.fn(),
+    updateParty: (...args: unknown[]) => updateParty(...args),
+    recordPayment: vi.fn(async () => undefined),
+    openingBalance: vi.fn(async () => undefined),
+    mergeParties: vi.fn(async () => undefined),
+    exportPartyLedgerPdf: vi.fn(async () => undefined),
   },
 }));
 
@@ -67,7 +69,7 @@ afterEach(() => {
 describe("PartyProfile", () => {
   it("shows every farmer section with empty states and back navigation", async () => {
     partyProfile.mockResolvedValue(profileWith({}));
-    const onBack = vi.fn();
+    const onBack = vi.fn(async () => undefined);
     render(
       <PartyProfile
         t={messages("en")}
@@ -76,9 +78,9 @@ describe("PartyProfile", () => {
         date="2026-12-26"
         sameKindParties={[farmer]}
         onBack={onBack}
-        onOpenProfile={vi.fn()}
+        onOpenProfile={vi.fn(async () => undefined)}
         onChanged={vi.fn(async () => undefined)}
-        notify={vi.fn()}
+        notify={vi.fn(async () => undefined)}
       />,
     );
     expect((await screen.findAllByText("Rahim Uddin")).length).toBeGreaterThan(0);
@@ -96,6 +98,41 @@ describe("PartyProfile", () => {
     expect(screen.getByText(/No items yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(onBack).toHaveBeenCalled();
+  });
+
+  it("edits details in a dialog with dirty cancel and validation", async () => {
+    const user = userEvent.setup();
+    partyProfile.mockResolvedValue(profileWith({}));
+    render(
+      <PartyProfile
+        t={messages("en")}
+        locale="en"
+        partyId="farmer-1"
+        date="2026-12-26"
+        sameKindParties={[farmer]}
+        onBack={vi.fn(async () => undefined)}
+        onOpenProfile={vi.fn(async () => undefined)}
+        onChanged={vi.fn(async () => undefined)}
+        notify={vi.fn(async () => undefined)}
+      />,
+    );
+    await screen.findAllByText("Rahim Uddin");
+    await user.click(screen.getByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    expect(dialog).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Phone camera" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    const name = screen.getByLabelText(/Name/);
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/Enter a name/)).toBeTruthy();
+    expect(updateParty).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Discard your changes?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    await user.type(name, "Rahim Uddin Mia");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(updateParty).toHaveBeenCalled();
   });
 
   it("shows wholesaler buying, receipts, and price rules", async () => {
@@ -123,10 +160,10 @@ describe("PartyProfile", () => {
         partyId="wholesaler-1"
         date="2026-12-26"
         sameKindParties={[]}
-        onBack={vi.fn()}
-        onOpenProfile={vi.fn()}
+        onBack={vi.fn(async () => undefined)}
+        onOpenProfile={vi.fn(async () => undefined)}
         onChanged={vi.fn(async () => undefined)}
-        notify={vi.fn()}
+        notify={vi.fn(async () => undefined)}
       />,
     );
     expect((await screen.findAllByText("Karim Traders")).length).toBeGreaterThan(0);

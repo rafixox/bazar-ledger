@@ -49,6 +49,7 @@ import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, CopyIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
 import { balanceProofText, copyText } from "../../shared/receipt/receiptText";
+import { useModalFocus } from "../../shared/ui/useModalFocus";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -90,7 +91,9 @@ export function PartyProfile({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [panel, setPanel] = useState<"none" | "edit" | "payment" | "opening" | "merge">("none");
+  const [panel, setPanel] = useState<"none" | "payment" | "opening" | "merge">("none");
+  const [editOpen, setEditOpen] = useState(false);
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
   const [tab, setTab] = useState<"overview" | "recent" | "sales" | "payments" | "ledger" | "items" | "price" | "details">("overview");
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -194,6 +197,26 @@ export function PartyProfile({
     });
   }
 
+  const editDirty =
+    editOpen &&
+    profile !== null &&
+    (editName !== profile.party.name ||
+      editPhone !== (profile.party.phone ?? "") ||
+      editAddress !== (profile.party.address ?? ""));
+  const requestCloseEdit = () => {
+    if (busy) return;
+    if (editDirty) {
+      setConfirmDiscardEdit(true);
+      return;
+    }
+    setConfirmDiscardEdit(false);
+    setEditOpen(false);
+  };
+  const editPanelRef = useModalFocus<HTMLFormElement>(
+    requestCloseEdit,
+    editOpen && !wirelessOpen,
+  );
+
   if (!profile) {
     return (
       <section className="panel">
@@ -249,7 +272,7 @@ export function PartyProfile({
             <ChevronLeftIcon size={14} /> {t.back}
           </button>
           <PartyAvatar partyId={party.id} name={party.name} hasPhoto={party.has_photo} size={52} />
-          <div>
+          <div className="profile-identity">
             <h2>
               {party.name} <small>{party.code}</small>
             </h2>
@@ -271,14 +294,19 @@ export function PartyProfile({
             <>
           <button
             type="button"
-            className={panel === "edit" ? "ghost selected" : "ghost"}
-            aria-pressed={panel === "edit"}
+            className={editOpen ? "ghost selected" : "ghost"}
+            aria-haspopup="dialog"
+            aria-pressed={editOpen}
             disabled={busy}
             onClick={() => {
               setEditName(party.name);
               setEditPhone(party.phone ?? "");
               setEditAddress(party.address ?? "");
-              setPanel(panel === "edit" ? "none" : "edit");
+              setPhotoError(undefined);
+              setConfirmDiscardEdit(false);
+              editValidation.reset();
+              setPanel("none");
+              setEditOpen(true);
             }}
           >
             {t.editDetails}
@@ -353,71 +381,6 @@ export function PartyProfile({
             <FileTextIcon size={14} /> {t.exportPdfLedger}
           </button>
         </div>
-
-        {panel === "edit" && (
-          <form
-            className="profile-form"
-            noValidate
-            ref={editValidation.formRef}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!editValidation.attempt(editErrors)) return;
-              void run(
-                () =>
-                  api.updateParty(
-                    { ...party, name: editName.trim(), phone: editPhone.trim() || null, address: editAddress.trim() || null },
-                    party.active,
-                  ),
-                t.editDetails,
-              );
-            }}
-          >
-            <PhotoField
-              t={t}
-              partyId={party.id}
-              name={editName || party.name}
-              hasPhoto={party.has_photo}
-              pending={false}
-              error={photoError}
-              busy={busy}
-              onPick={() => {
-                void (async () => {
-                  try {
-                    const path = await api.pickPartyPhotoFile();
-                    if (!path) return;
-                    await api.setPartyPhoto(party.id, path);
-                    clearPartyPhotoCache(party.id);
-                    setPhotoError(undefined);
-                    await onChanged();
-                    await load();
-                  } catch (error) {
-                    setPhotoError(errorText(error, t));
-                  }
-                })();
-              }}
-              onWireless={() => setWirelessOpen(true)}
-              onRemove={() => {
-                void (async () => {
-                  try {
-                    await api.removePartyPhoto(party.id);
-                    clearPartyPhotoCache(party.id);
-                    setPhotoError(undefined);
-                    await onChanged();
-                    await load();
-                  } catch (error) {
-                    setPhotoError(errorText(error, t));
-                  }
-                })();
-              }}
-            />
-            <TextField label={t.name} required field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={setEditName} />
-            <TextField label={t.phone} inputMode="tel" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={setEditPhone} />
-            <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={setEditAddress} />
-            <button className="primary" type="submit">
-              {t.save}
-            </button>
-          </form>
-        )}
 
         {(panel === "payment" || panel === "opening") && (
           <form
@@ -772,6 +735,118 @@ export function PartyProfile({
             <div><dt>{t.status}</dt><dd>{party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</dd></div>
           </dl>
         </section>
+      )}
+      {editOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => event.target === event.currentTarget && requestCloseEdit()}
+        >
+          <form
+            ref={(node) => { editPanelRef.current = node; editValidation.formRef.current = node; }}
+            className="modal-panel profile-edit-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.editDetails}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!editValidation.attempt(editErrors)) return;
+              void runBusy(async () => {
+                try {
+                  await api.updateParty(
+                    { ...party, name: editName.trim(), phone: editPhone.trim() || null, address: editAddress.trim() || null },
+                    party.active,
+                  );
+                  notify(t.editDetails);
+                  setConfirmDiscardEdit(false);
+                  setEditOpen(false);
+                  await onChanged();
+                  await load();
+                } catch (error) {
+                  notify(errorText(error, t), true);
+                }
+              });
+            }}
+          >
+            <div className="profile-edit-head">
+              <h3>{t.editDetails}</h3>
+              <small>{party.name} · {party.code}</small>
+            </div>
+            <div className="profile-edit-body">
+            <PhotoField
+              t={t}
+              partyId={party.id}
+              name={editName || party.name}
+              hasPhoto={party.has_photo}
+              pending={false}
+              error={photoError}
+              busy={busy}
+              onPick={() => {
+                void (async () => {
+                  try {
+                    const path = await api.pickPartyPhotoFile();
+                    if (!path) return;
+                    await api.setPartyPhoto(party.id, path);
+                    clearPartyPhotoCache(party.id);
+                    setPhotoError(undefined);
+                    await onChanged();
+                    await load();
+                  } catch (error) {
+                    setPhotoError(errorText(error, t));
+                  }
+                })();
+              }}
+              onWireless={() => setWirelessOpen(true)}
+              onRemove={() => {
+                void (async () => {
+                  try {
+                    await api.removePartyPhoto(party.id);
+                    clearPartyPhotoCache(party.id);
+                    setPhotoError(undefined);
+                    await onChanged();
+                    await load();
+                  } catch (error) {
+                    setPhotoError(errorText(error, t));
+                  }
+                })();
+              }}
+            />
+            <TextField label={t.name} required autoFocus field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={(value) => { setEditName(value); setConfirmDiscardEdit(false); }} />
+            <TextField label={t.phone} inputMode="tel" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={(value) => { setEditPhone(value); setConfirmDiscardEdit(false); }} />
+            <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={(value) => { setEditAddress(value); setConfirmDiscardEdit(false); }} />
+            </div>
+            <div className="dialog-actions profile-edit-actions">
+              {confirmDiscardEdit ? (
+                <>
+                  <span role="alert">{t.discardChanges}</span>
+                  <button type="button" className="ghost" disabled={busy} onClick={() => setConfirmDiscardEdit(false)}>
+                    {t.keepEditing}
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost danger"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmDiscardEdit(false);
+                      setEditOpen(false);
+                    }}
+                  >
+                    {t.discard}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="ghost" disabled={busy} onClick={requestCloseEdit}>
+                    {t.cancel}
+                  </button>
+                  <button className="primary" type="submit" disabled={busy}>
+                    {t.saveChanges}
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+        </div>
       )}
     {wirelessOpen && (
         <WirelessPhotoDialog

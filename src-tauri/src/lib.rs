@@ -277,7 +277,7 @@ fn start_wireless_photo(
     if kind != "party" && kind != "receipt_sale" && kind != "receipt_payment" {
         return Err("validation: unknown photo type".to_string());
     }
-    stop_wireless(&state);
+    terminate_wireless(&state);
     let (session, start) = wireless::start_session(&kind, id, locale.as_deref() == Some("bn"))?;
     if let Ok(mut slot) = state.wireless.lock() {
         *slot = Some(session);
@@ -285,9 +285,23 @@ fn start_wireless_photo(
     Ok(start)
 }
 
+/// Close the session and invalidate its token now, but keep the
+/// listener for its short grace period so the phone page can learn
+/// it closed and ask for a fresh QR scan.
 fn stop_wireless(state: &AppState) {
+    if let Ok(slot) = state.wireless.lock() {
+        if let Some(session) = slot.as_ref() {
+            session.close(false);
+        }
+    }
+}
+
+/// Kill the previous listener outright when a new session replaces
+/// it; the old phone page treats the dropped connection as closed.
+fn terminate_wireless(state: &AppState) {
     if let Ok(mut slot) = state.wireless.lock() {
         if let Some(session) = slot.take() {
+            session.close(false);
             session
                 .stop
                 .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -305,10 +319,25 @@ fn wireless_photo_status(state: State<'_, AppState>) -> Result<wireless::Wireles
             preview_data_url: None,
         });
     };
+    if session
+        .phone_closed
+        .load(std::sync::atomic::Ordering::Relaxed)
+    {
+        return Ok(wireless::WirelessStatus {
+            state: "disconnected".to_string(),
+            preview_data_url: None,
+        });
+    }
     if std::time::Instant::now() >= session.expires {
         stop_wireless(&state);
         return Ok(wireless::WirelessStatus {
             state: "expired".to_string(),
+            preview_data_url: None,
+        });
+    }
+    if session.is_closed() {
+        return Ok(wireless::WirelessStatus {
+            state: "stopped".to_string(),
             preview_data_url: None,
         });
     }
@@ -319,7 +348,14 @@ fn wireless_photo_status(state: State<'_, AppState>) -> Result<wireless::Wireles
             preview_data_url: Some(format!("data:image/jpeg;base64,{}", base64_encode(&bytes))),
         }),
         None => Ok(wireless::WirelessStatus {
-            state: "waiting".to_string(),
+            state: if session
+                .phone_connected
+                .load(std::sync::atomic::Ordering::Relaxed)
+            {
+                "connected".to_string()
+            } else {
+                "waiting".to_string()
+            },
             preview_data_url: None,
         }),
     }
@@ -361,6 +397,9 @@ fn accept_wireless_photo(state: State<'_, AppState>) -> Result<(), String> {
         .ok()
         .and_then(|slot| slot.clone())
         .ok_or_else(|| "validation: phone photo page is not running".to_string())?;
+    if session.is_closed() {
+        return Err("validation: phone photo session is closed".to_string());
+    }
     let bytes = session
         .received
         .lock()

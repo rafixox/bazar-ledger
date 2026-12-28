@@ -17,7 +17,7 @@ interface Props {
 export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, notify }: Props) {
   const [url, setUrl] = useState("");
   const [qrSvg, setQrSvg] = useState("");
-  const [state, setState] = useState<"starting" | "waiting" | "received" | "expired">("starting");
+  const [state, setState] = useState<"starting" | "waiting" | "connected" | "received" | "expired" | "disconnected">("starting");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const close = useCallback(() => {
@@ -49,14 +49,19 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
   }, []);
 
   useEffect(() => {
-    if (state !== "waiting") return;
+    if (state !== "waiting" && state !== "connected" && state !== "received") return;
     const timer = window.setInterval(() => {
       void api
         .wirelessPhotoStatus()
         .then((status) => {
-          if (status.state === "received") {
+          if (status.state === "disconnected") {
+            setPreview(null);
+            setState("disconnected");
+          } else if (status.state === "received") {
             setPreview(status.preview_data_url);
             setState("received");
+          } else if (status.state === "connected" && state === "waiting") {
+            setState("connected");
           } else if (status.state === "expired" || status.state === "stopped") {
             setState("expired");
           }
@@ -99,12 +104,12 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
               </button>
             </div>
           </>
-        ) : state === "expired" ? (
+        ) : state === "expired" || state === "disconnected" ? (
           <>
-            <p>{t.wirelessExpired}</p>
+            <p role="status">{state === "disconnected" ? t.wirelessPhoneDisconnected : t.wirelessExpired}</p>
             <div className="dialog-actions">
               <button type="button" className="ghost" onClick={close}>{t.cancel}</button>
-              <button type="button" className="primary" onClick={() => void start()}>{t.wirelessRetake}</button>
+              <button type="button" className="primary" onClick={() => void start()}>{t.wirelessStartAgain}</button>
             </div>
           </>
         ) : (
@@ -118,7 +123,7 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
             )}
-            <p className="wireless-waiting" role="status">{t.wirelessWaiting}</p>
+            <p className="wireless-waiting" role="status">{state === "connected" ? t.wirelessConnected : t.wirelessWaiting}</p>
             <small className="hint">{t.wirelessAddress} {url}</small>
             <small className="hint">{t.wirelessFirewall}</small>
             <div className="dialog-actions">
