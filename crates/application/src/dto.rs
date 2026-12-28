@@ -209,6 +209,52 @@ pub struct Dashboard {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DueFollowUpEntry {
+    pub party_id: Uuid,
+    pub party_code: String,
+    pub party_kind: PartyKind,
+    pub party_name: String,
+    pub phone: Option<String>,
+    pub active: bool,
+    pub balance: Money,
+    pub due_amount: Money,
+    pub oldest_due_date: String,
+    pub age_days: i64,
+    pub last_activity_date: Option<String>,
+    pub last_payment_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DueFollowUp {
+    pub as_of: String,
+    pub farmer_due_total: Money,
+    pub wholesaler_due_total: Money,
+    pub farmer_due_count: i64,
+    pub wholesaler_due_count: i64,
+    pub entries: Vec<DueFollowUpEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DayClose {
+    pub business_date: String,
+    pub turnover: Money,
+    pub received: Money,
+    pub paid: Money,
+    pub farmer_payable: Money,
+    pub wholesaler_outstanding: Money,
+    pub sale_count: i64,
+    pub cancelled_sale_count: i64,
+    pub farmer_payment_count: i64,
+    pub wholesaler_receipt_count: i64,
+    pub cancelled_payment_count: i64,
+    pub top_items: Vec<ItemActivity>,
+    pub due_follow_up: DueFollowUp,
+    pub last_backup_at: Option<String>,
+    pub backup_age_days: Option<i64>,
+    pub backup_status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Diagnostics {
     pub database_healthy: bool,
     pub schema_version: i64,

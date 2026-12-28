@@ -1,9 +1,9 @@
 use crate::ports::Store;
 use crate::{
-    AppError, AuthStatus, CreateParty, Dashboard, Diagnostics, DuplicateCheck, ItemActivity,
-    ItemView, LedgerEntryView, Page, PartyProfile, PartyView, PaymentView, PriceRuleView,
-    RecordPayment, RecordSale, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
-    UnitView,
+    AppError, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp,
+    DuplicateCheck, ItemActivity, ItemView, LedgerEntryView, Page, PartyProfile, PartyView,
+    PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView, SetPriceRule, SetupInput,
+    SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{resolve_price, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine};
 use std::sync::Arc;
@@ -594,6 +594,16 @@ impl LedgerService {
     pub fn dashboard(&self, business_date: &str) -> Result<Dashboard, AppError> {
         validate_date(business_date)?;
         self.store.dashboard(business_date)
+    }
+
+    pub fn due_follow_up(&self, as_of: &str) -> Result<DueFollowUp, AppError> {
+        validate_date(as_of)?;
+        self.store.due_follow_up(as_of)
+    }
+
+    pub fn day_close(&self, business_date: &str) -> Result<DayClose, AppError> {
+        validate_date(business_date)?;
+        self.store.day_close(business_date)
     }
 
     pub fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError> {
