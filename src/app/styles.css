@@ -3021,7 +3021,9 @@ tr.voided, li.voided { opacity: 1; }
 
 .wireless-panel { display: grid; gap: var(--gap-form); justify-items: center; text-align: center; max-width: 420px; }
 .wireless-panel h3, .wireless-panel p { margin: 0; }
-.wireless-qr { width: 220px; height: 220px; background: #fff; padding: var(--space-2); border-radius: var(--radius); }
+.wireless-qr { width: calc(var(--control-h) * 6); height: calc(var(--control-h) * 6); background: #fff; padding: var(--space-2); border-radius: var(--radius); }
 .wireless-qr svg { width: 100%; height: 100%; display: block; }
-.wireless-preview { max-width: 260px; max-height: 260px; border-radius: var(--radius); }
+.wireless-preview { max-width: calc(var(--control-h) * 7); max-height: calc(var(--control-h) * 7); border-radius: var(--radius); }
 .wireless-waiting { font-weight: 600; }
+
+.copy-fallback { width: 100%; font: inherit; padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); }

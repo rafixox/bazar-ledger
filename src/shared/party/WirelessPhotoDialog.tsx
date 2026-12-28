@@ -46,7 +46,6 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
       void api.stopWirelessPhoto().catch(() => undefined);
     };
     // Start once when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

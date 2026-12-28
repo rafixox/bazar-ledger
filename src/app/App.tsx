@@ -111,6 +111,13 @@ function storedLayout(): { ratio: number; mode: PanelMode } {
 
 export function App() {
   const [view, setView] = useState<View>("counter");
+  const firstViewRef = useRef(true);
+  useEffect(() => {
+    if (firstViewRef.current) { firstViewRef.current = false; return; }
+    document.querySelector<HTMLElement>("main h2, main h3")?.focus?.();
+    const heading = document.querySelector<HTMLElement>("main h2, main h3");
+    if (heading) { heading.tabIndex = -1; heading.focus(); }
+  }, [view]);
   const [locale, setLocale] = useState<Locale>(
     () => (localStorage.getItem("bazar-ledger-locale") === "bn" ? "bn" : "en"),
   );
@@ -127,6 +134,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
+  const [copyFallback, setCopyFallback] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean; action?: { label: string; run: () => void } | undefined } | null>(null);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const dateBeforeEditRef = useRef<string | null>(null);
@@ -208,6 +216,14 @@ export function App() {
 
   const notify = useCallback((text: string, error = false, action?: { label: string; run: () => void }) => {
     setNotice({ text, error, action });
+  }, []);
+
+  useEffect(() => {
+    const onCopyFallback = (event: Event) => {
+      setCopyFallback((event as CustomEvent<string>).detail);
+    };
+    window.addEventListener("bazar-copy-fallback", onCopyFallback);
+    return () => window.removeEventListener("bazar-copy-fallback", onCopyFallback);
   }, []);
 
   useEffect(() => {
@@ -582,6 +598,17 @@ export function App() {
         </div>
       )}
 
+      {copyFallback !== null && (
+        <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCopyFallback(null)}>
+          <div className="modal-panel" role="dialog" aria-modal="true" aria-label={t.copyFailed}>
+            <h3>{t.copyFailed}</h3>
+            <textarea className="copy-fallback" readOnly value={copyFallback} rows={10} autoFocus onFocus={(event) => event.target.select()} />
+            <div className="dialog-actions">
+              <button type="button" className="primary" onClick={() => setCopyFallback(null)}>{t.cancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <main>
         {profileId && (
           <PartyProfile
@@ -844,6 +871,7 @@ export function App() {
                   type="button"
                   role="tab"
                   aria-selected={settingsTab === value}
+                  aria-controls={`settings-panel-${value}`}
                   tabIndex={settingsTab === value ? 0 : -1}
                   className={settingsTab === value ? "settings-tab active" : "settings-tab"}
                   onClick={() => setSettingsTab(value)}
@@ -855,7 +883,7 @@ export function App() {
             </div>
             <div className="settings-dialog-body">
               {settingsTab === "appearance" && (
-                <section className="settings-panel settings-two-col" role="tabpanel" aria-label={t.appearance}>
+                <section className="settings-panel settings-two-col" id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance">
             <SearchableSelect
               label={t.language}
               value={locale}
@@ -930,7 +958,7 @@ export function App() {
                 </section>
               )}
               {settingsTab === "store" && isDesktop() && authStatus?.setup_complete && (
-                <section className="settings-panel" role="tabpanel" aria-label={t.storeProfile}>
+                <section className="settings-panel" id="settings-panel-store" role="tabpanel" aria-labelledby="settings-tab-store">
                   <div className="store-identity-preview" aria-label={t.storePreview}>
                     <StoreIcon size={20} />
                     <div>
@@ -957,7 +985,7 @@ export function App() {
                 </section>
               )}
               {settingsTab === "security" && isDesktop() && authStatus?.setup_complete && (
-                <section className="settings-panel" role="tabpanel" aria-label={t.security}>
+                <section className="settings-panel" id="settings-panel-security" role="tabpanel" aria-labelledby="settings-tab-security">
               <SearchableSelect
                 label={t.autoLock}
                 value={String(authStatus.auto_lock_minutes)}
@@ -1011,17 +1039,17 @@ export function App() {
                 </section>
               )}
               {settingsTab === "sync" && (
-                <section className="settings-panel" role="tabpanel" aria-label={t.syncTab}>
+                <section className="settings-panel" id="settings-panel-sync" role="tabpanel" aria-labelledby="settings-tab-sync">
                   <SyncSettings t={t} notify={notify} onImported={() => { setSettingsOpen(false); void lockNow(false); }} />
                 </section>
               )}
               {settingsTab === "updates" && (
-                <section className="settings-panel" role="tabpanel" aria-label={t.appUpdates}>
+                <section className="settings-panel" id="settings-panel-updates" role="tabpanel" aria-labelledby="settings-tab-updates">
                   <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.3.0"} visible={settingsOpen} onAvailableChange={setUpdateWaiting} />
                 </section>
               )}
               {settingsTab === "shortcuts" && (
-                <section className="settings-panel" role="tabpanel" aria-label={t.keyboardShortcuts}>
+                <section className="settings-panel" id="settings-panel-shortcuts" role="tabpanel" aria-labelledby="settings-tab-shortcuts">
               <ul className="shortcut-list">
                 <li><span>{t.shortcutDrawer}</span><kbd>Ctrl+B</kbd></li>
                 <li><span>{t.shortcutPanels}</span><kbd>Esc</kbd></li>

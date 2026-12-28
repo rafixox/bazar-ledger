@@ -139,7 +139,9 @@ export async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
+    window.dispatchEvent(new CustomEvent("bazar-copy-fallback", { detail: text }));
     return false;
   }
+  window.dispatchEvent(new CustomEvent("bazar-copy-fallback", { detail: text }));
   return false;
 }
