@@ -349,6 +349,7 @@ export const api = {
     call<string>("restore_auto_backup", { name, expectedFileSha256 }),
   exportCsv: (from: string, to: string) =>
     call<string | null>("export_sales_csv", { from, to, locale: dialogLocale() }),
+  openFile: (path: string) => call<void>("open_file", { path }),
   exportDailyPdf: (date: string) =>
     call<string | null>("export_daily_summary_pdf", { date, ...pdfPreferences() }),
   exportPartyLedgerPdf: (partyId: string) =>

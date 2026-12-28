@@ -52,7 +52,7 @@ interface Props {
   items: Item[];
   units: Unit[];
   onSaved: () => Promise<void>;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
   editing: Sale | null;
   onCancelEdit: () => void;
   headerAction?: ReactNode;

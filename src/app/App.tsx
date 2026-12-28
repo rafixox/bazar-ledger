@@ -127,7 +127,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
-  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error: boolean; action?: { label: string; run: () => void } | undefined } | null>(null);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const dateBeforeEditRef = useRef<string | null>(null);
   const [layout, setLayout] = useState(storedLayout);
@@ -206,8 +206,8 @@ export function App() {
     );
   };
 
-  const notify = useCallback((text: string, error = false) => {
-    setNotice({ text, error });
+  const notify = useCallback((text: string, error = false, action?: { label: string; run: () => void }) => {
+    setNotice({ text, error, action });
   }, []);
 
   useEffect(() => {
@@ -569,9 +569,15 @@ export function App() {
       {!isDesktop() && <div className="notice error" role="alert">{t.desktopRequired}</div>}
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
-          {notice.text}
-          <button className="ghost icon-action" aria-label={t.dismiss} title={t.dismiss} onClick={() => setNotice(null)}>
-            <XIcon />
+          <span className="notice-icon" aria-hidden="true">{notice.error ? "!" : "✓"}</span>
+          <span className="notice-text">{notice.text}</span>
+          {notice.action && (
+            <button type="button" className="notice-action" onClick={() => { notice.action?.run(); setNotice(null); }}>
+              {notice.action.label}
+            </button>
+          )}
+          <button type="button" className="notice-close" aria-label={t.dismiss} title={t.dismiss} onClick={() => setNotice(null)}>
+            <XIcon size={13} />
           </button>
         </div>
       )}

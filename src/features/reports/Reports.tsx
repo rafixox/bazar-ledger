@@ -57,7 +57,7 @@ interface Props {
   store?: StoreProfile | null | undefined;
   onChanged: () => Promise<void>;
   onImported: () => void;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
 }
 
 
@@ -508,7 +508,8 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           onClick={() =>
             void run(async () => {
               const path = await api.exportDailyPdf(date);
-              return path ? `${t.exportPdfDaily}: ${path}` : null;
+              if (path) notify(t.pdfSaved, false, { label: t.openFile, run: () => void api.openFile(path) });
+              return null;
             })
           }
         >
@@ -573,7 +574,8 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           onClick={() =>
             void run(async () => {
               const path = await api.exportPartyLedgerPdf(ledgerParty);
-              return path ? `${t.exportPdfLedger}: ${path}` : null;
+              if (path) notify(t.pdfSaved, false, { label: t.openFile, run: () => void api.openFile(path) });
+              return null;
             })
           }
         >

@@ -60,7 +60,7 @@ interface Props {
   store?: StoreProfile | null | undefined;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
 }
 
 type Tab = "pay" | "receive" | "opening" | "history";

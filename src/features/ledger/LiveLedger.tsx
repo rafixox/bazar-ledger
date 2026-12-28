@@ -20,7 +20,7 @@ interface Props {
   refreshKey: number;
   store?: StoreProfile | null | undefined;
   onChanged: () => Promise<void>;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
   onEdit: (sale: Sale) => void;
   onOpenProfile: (partyId: string) => void;
   headerAction?: ReactNode;

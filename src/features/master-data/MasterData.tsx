@@ -56,7 +56,7 @@ interface Props {
   priceRules: PriceRule[];
   refreshKey: number;
   onChanged: () => Promise<void>;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
   partyKind: PartyKind;
   onPartyKindChange: (kind: PartyKind) => void;
   onOpenProfile: (partyId: string) => void;

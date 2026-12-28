@@ -61,7 +61,7 @@ interface Props {
   onBack: () => void;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
 }
 
 
@@ -339,7 +339,7 @@ export function PartyProfile({
               void (async () => {
                 try {
                   const path = await api.exportPartyLedgerPdf(party.id);
-                  if (path) notify(`${t.exportPdfLedger}: ${path}`);
+                  if (path) notify(t.pdfSaved, false, { label: t.openFile, run: () => void api.openFile(path) });
                 } catch (error) {
                   notify(errorText(error, t), true);
                 }

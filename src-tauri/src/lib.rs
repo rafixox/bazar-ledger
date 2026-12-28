@@ -236,6 +236,32 @@ fn set_party_photo(
     state.service.set_party_photo(id, &bytes).map_err(map_error)
 }
 
+/// Open a file the app just saved (PDF, backup, CSV) in the system
+/// viewer. Only existing files, never a URL or command.
+#[tauri::command]
+fn open_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    require_unlocked(&state)?;
+    let path = std::path::Path::new(&path);
+    if !path.is_file() {
+        return Err("validation: file not found; export it again".to_string());
+    }
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command
+        .arg(path)
+        .spawn()
+        .map_err(|_| "validation: could not open the file on this computer".to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn remove_party_photo(state: State<'_, AppState>, id: Uuid) -> Result<PartyView, String> {
     require_unlocked(&state)?;
@@ -953,6 +979,7 @@ pub fn run() {
             set_party_photo,
             remove_party_photo,
             get_party_photo,
+            open_file,
             list_items,
             create_item,
             update_item,

@@ -31,7 +31,7 @@ interface Props {
   kind: PartyKind;
   date: string;
   onEnrolled: (party: Party) => Promise<void> | void;
-  notify: (message: string, error?: boolean) => void;
+  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
   autoFocus?: boolean;
   /** Name typed in a searchable picker, carried into the form. */
   initialName?: string;
