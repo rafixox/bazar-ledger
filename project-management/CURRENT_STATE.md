@@ -1,7 +1,23 @@
 # Current Project State
 
-Last updated: 2026-12-28 (v0.6.7: senior PM merged, deep UI/UX audit fixes)
+Last updated: 2026-12-28 (v0.7.1: wireless phone photo, profile alignment)
 ## Latest (2026-12-28)
+
+v0.7.1 profile alignment and tabs, v0.7.0 wireless phone photo,
+v0.6.9 borderless profile/snackbar/toggle chips, v0.6.8 audit P0s.
+Wireless Option A owner approved: temporary LAN HTTP server, random
+port, 128-bit-plus token, QR, 5 minute expiry, phone capture page
+EN/BN with crop/retake/upload, desktop waiting/received/accept/
+retake/remove. Party photo uses existing 256px/30KB pipeline.
+Receipt photos for sales/payments: schema v10, max 1200px/250KB,
+in backups, never cloud-synced, not embedded in PDFs. Profile:
+payable top right without border, filter baseline aligned, compact
+snackbar with PDF Open, toggle chips, edit baselines, one primary
+action, Overview/Recent separate tabs, count badges. Audit backlog:
+copy fallback dialog, view focus, Settings tab linkage. Owner phone
+test pending: same Wi-Fi QR party and receipt photo on Android and
+iPhone, firewall prompt if any.
+
 
 v0.6.7 senior PM merge + deep UI/UX audit: PR #1 merged to main
 (`9ef8b9f`, feature commits preserved). Day close and dues, FIFO due
