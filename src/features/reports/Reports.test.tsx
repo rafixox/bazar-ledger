@@ -86,7 +86,7 @@ describe("Reports tabs", () => {
     expect(await screen.findByText("Akter Enterprise")).toBeTruthy();
     expect(screen.getByText(t.backupMissing)).toBeTruthy();
     expect(screen.getByRole("button", { name: new RegExp(t.copyDaySummary) })).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.recordMoney })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: new RegExp(t.receiveWholesaler) }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.dailyReport) }));
     expect(screen.getByText(t.noItemActivity)).toBeTruthy();
   });

@@ -13,10 +13,12 @@ import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
 import { useBusy } from "../../shared/ui/useBusy";
+import { useModalFocus } from "../../shared/ui/useModalFocus";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { Tabs } from "../../shared/ui/Tabs";
 import {
   AlertIcon,
   BookIcon,
@@ -182,6 +184,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   }, [partyKind, debounced, showInactive, partyPage, partyPageSize, refreshKey, notify, t]);
 
   const { busy, run: runBusy } = useBusy();
+  const dialogPanelRef = useModalFocus<HTMLDivElement>(() => { if (!busy) closeDialog(); }, dialog !== null);
   async function run(action: () => Promise<unknown>, message: string) {
     await runBusy(async () => {
       try {
@@ -304,20 +307,12 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   return (
     <section className="panel master-panel" aria-label={t.masterData}>
       <SectionHeader icon={<BookIcon size={18} />} title={t.masterData} />
-      <div className="master-tabs" role="tablist" aria-label={t.masterData}>
-        {tabs.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.id}
-            className={tab === entry.id ? "master-tab active" : "master-tab"}
-            onClick={() => pickTab(entry.id)}
-          >
-            {entry.icon} {entry.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel={t.masterData}
+        active={tab}
+        onChange={pickTab}
+        tabs={tabs.map((entry) => ({ id: entry.id, label: <>{entry.icon} {entry.label}</> }))}
+      />
       {tabHelp && <p className="hint">{tabHelp}</p>}
       <div className="master-toolbar">
         <SearchInput
@@ -598,6 +593,8 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           }}
         >
           <div
+            ref={dialogPanelRef}
+            tabIndex={-1}
             className="modal-panel"
             role="dialog"
             aria-modal="true"

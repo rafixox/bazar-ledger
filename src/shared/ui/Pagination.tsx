@@ -77,6 +77,7 @@ export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Pro
             type="button"
             className={value === current ? "page-button current" : "ghost page-button"}
             aria-label={`${t.page} ${value + 1}`}
+            title={`${t.page} ${value + 1}`}
             aria-current={value === current ? "page" : undefined}
             onClick={() => onPage(value)}
           >

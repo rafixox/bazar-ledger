@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MessageKey } from "../i18n/messages";
 import { XIcon } from "./icons";
+import { useModalFocus } from "./useModalFocus";
 import { TextField } from "../validation/Field";
 import { useValidation } from "../validation/useValidation";
 import {
@@ -41,6 +42,7 @@ export function ReasonDialog({
   const [amount, setAmount] = useState(initialAmount);
   const [reference, setReference] = useState(initialReference);
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useModalFocus<HTMLDivElement>(() => { if (!busy) onCancel(); });
 
   useEffect(() => {
     firstInputRef.current?.focus();
@@ -76,6 +78,8 @@ export function ReasonDialog({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className="modal-panel"
         role="dialog"
         aria-modal="true"
@@ -88,6 +92,7 @@ export function ReasonDialog({
             type="button"
             className="ghost icon-action"
             aria-label={t.cancel}
+            title={t.cancel}
             disabled={busy}
             onClick={onCancel}
           >

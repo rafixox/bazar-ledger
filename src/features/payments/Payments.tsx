@@ -17,8 +17,10 @@ import { Enrollment } from "../master-data/Enrollment";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { Tabs } from "../../shared/ui/Tabs";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
+import { useModalFocus } from "../../shared/ui/useModalFocus";
 import { EmptyState } from "../../shared/ui/Section";
 import { PartyAvatar, PartyIdentity } from "../../shared/party/PartyAvatar";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
@@ -128,6 +130,7 @@ export function Payments({
     setEnrollKind(null);
     focusField("party");
   }
+  const enrollPanelRef = useModalFocus<HTMLDivElement>(closeEnroll, enrollKind !== null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search), 250);
@@ -231,46 +234,30 @@ export function Payments({
 
   return (
     <div className="payments-simple">
-      <div className="payments-mode" role="tablist" aria-label={t.payments}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "pay"}
-          className={tab === "pay" ? "payments-mode-btn selected" : "payments-mode-btn"}
-          onClick={() => pickTab("pay")}
-        >
-          <ArrowUpRightIcon size={18} /> {t.payFarmer}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "receive"}
-          className={tab === "receive" ? "payments-mode-btn selected" : "payments-mode-btn"}
-          onClick={() => pickTab("receive")}
-        >
-          <ArrowDownLeftIcon size={18} /> {t.receiveWholesaler}
-        </button>
-      </div>
-      <div className="payments-quiet-tabs" role="tablist" aria-label={t.openingBalance}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "opening"}
-          className={tab === "opening" ? "ghost selected" : "ghost"}
-          onClick={() => pickTab("opening")}
-        >
-          <WalletIcon size={14} /> {t.openingBalance}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "history"}
-          className={tab === "history" ? "ghost selected" : "ghost"}
-          onClick={() => pickTab("history")}
-        >
-          <BookIcon size={14} /> {t.history}
-        </button>
-      </div>
+      <Tabs
+        className="payments-mode"
+        tabClassName="payments-mode-btn"
+        activeClassName="selected"
+        ariaLabel={t.payments}
+        active={tab === "pay" || tab === "receive" ? tab : null}
+        onChange={pickTab}
+        tabs={[
+          { id: "pay" as const, label: <><ArrowUpRightIcon size={18} /> {t.payFarmer}</> },
+          { id: "receive" as const, label: <><ArrowDownLeftIcon size={18} /> {t.receiveWholesaler}</> },
+        ]}
+      />
+      <Tabs
+        className="payments-quiet-tabs"
+        tabClassName="ghost"
+        activeClassName="selected"
+        ariaLabel={t.openingBalance}
+        active={tab === "opening" || tab === "history" ? tab : null}
+        onChange={pickTab}
+        tabs={[
+          { id: "opening" as const, label: <><WalletIcon size={14} /> {t.openingBalance}</> },
+          { id: "history" as const, label: <><BookIcon size={14} /> {t.history}</> },
+        ]}
+      />
 
       {(tab === "pay" || tab === "receive" || tab === "opening") && (
       <div className="payments-layout">
@@ -684,6 +671,8 @@ export function Payments({
           onClick={closeEnroll}
         >
           <div
+            ref={enrollPanelRef}
+            tabIndex={-1}
             className="modal-panel"
             role="dialog"
             aria-modal="true"

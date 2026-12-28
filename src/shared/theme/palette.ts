@@ -135,11 +135,16 @@ export function generatePalette(primaryHex: string, mode: PaletteMode): Generate
     mode,
   );
   text = ensureContrast(text, bg, 7, mode);
-  const muted = ensureContrast(
+  let muted = ensureContrast(
     { h: hue, s: monochrome ? 0 : clamp(base.s * 0.4, 8, 26), l: light ? 38 : 72 },
     surface,
     4.5,
     mode,
+  );
+  muted = ensureContrast(muted, surfaceMuted, 4.5, mode);
+  muted = ensureContrast(muted, bg, 4.5, mode);
+  const borderStrong = hslToHex(
+    ensureContrast({ h: hue, s: tintSat, l: light ? 58 : 48 }, surface, 3, mode),
   );
 
   // Accent: the primary, lightness adjusted so button text stays AA.
@@ -154,7 +159,7 @@ export function generatePalette(primaryHex: string, mode: PaletteMode): Generate
     accentText = accentTextFor(accent);
   }
   // Accent must also read as text/links on the surface.
-  accent = ensureContrast(accent, surface, 3.2, mode);
+  accent = ensureContrast(accent, surface, 4.5, mode);
   accentText = accentTextFor(accent);
   for (let i = 0; i < 60 && contrastRatio(hslToHex(accent), accentText) < 4.5; i += 1) {
     accent = { ...accent, l: clamp(accent.l + (accentText === "#ffffff" ? -2 : 2), 6, 94) };
@@ -214,6 +219,12 @@ export function generatePalette(primaryHex: string, mode: PaletteMode): Generate
     "--success": semantic([125, 165], 145, 62),
     "--warning": semantic([28, 48], 38, 82),
     "--danger": semantic([0, 14], 4, 72),
+    "--danger-text":
+      contrastRatio(semantic([0, 14], 4, 72), "#ffffff") >=
+      contrastRatio(semantic([0, 14], 4, 72), "#1a0d0b")
+        ? "#ffffff"
+        : "#1a0d0b",
+    "--border-strong": borderStrong,
     "--farmer": semantic([120, 168], 145, 60),
     "--wholesaler": semantic([10, 34], 18, 68),
   };

@@ -37,6 +37,7 @@ import { AuthGate } from "../features/auth/AuthGate";
 import { SyncSettings } from "../features/sync/SyncSettings";
 import { TextField } from "../shared/validation/Field";
 import { DatePicker } from "../shared/ui/DatePicker";
+import { useModalFocus } from "../shared/ui/useModalFocus";
 import {
   DATE_FORMAT_OPTIONS,
   formatBusinessDateTime,
@@ -138,6 +139,7 @@ export function App() {
   );
   const [enrollKind, setEnrollKind] = useState<PartyKind>("farmer");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsPanelRef = useModalFocus<HTMLDivElement>(() => setSettingsOpen(false), settingsOpen);
   const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "sync" | "updates" | "shortcuts">("appearance");
   const [showSettingsPassword, setShowSettingsPassword] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
@@ -516,8 +518,7 @@ export function App() {
             <p className="drawer-status">
               <span
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
-                title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
-                aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
+                aria-hidden="true"
               />
               {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{diagnostics?.app_version ?? "0.2.3"}
             </p>
@@ -536,6 +537,7 @@ export function App() {
             </button>
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
+              role="img"
               title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.3"}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
@@ -567,7 +569,7 @@ export function App() {
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
           {notice.text}
-          <button className="ghost icon-action" aria-label={t.dismiss} onClick={() => setNotice(null)}>
+          <button className="ghost icon-action" aria-label={t.dismiss} title={t.dismiss} onClick={() => setNotice(null)}>
             <XIcon />
           </button>
         </div>
@@ -755,6 +757,7 @@ export function App() {
         </div>
       </main>
 
+      {view !== "reports" && (
       <footer>
         <span>{t.turnover}: <strong>{formatMoney(dashboard?.turnover)}</strong></span>
         <span>{t.received}: <strong>{formatMoney(dashboard?.received)}</strong></span>
@@ -762,11 +765,14 @@ export function App() {
         <span>{t.farmerPayable}: <strong className="farmer-amount">{formatMoney(dashboard?.farmer_payable)}</strong></span>
         <span>{t.wholesalerOutstanding}: <strong className="wholesaler-amount">{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
       </footer>
+      )}
       </div>
 
       {(
         <div hidden={!settingsOpen} className="modal-backdrop" role="presentation" onClick={() => setSettingsOpen(false)}>
           <div
+            ref={settingsPanelRef}
+            tabIndex={-1}
             className="modal-panel settings-dialog"
             role="dialog"
             aria-modal="true"
@@ -782,6 +788,7 @@ export function App() {
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
+                title={t.cancel}
                 onClick={() => setSettingsOpen(false)}
               >
                 <XIcon />

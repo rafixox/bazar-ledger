@@ -114,8 +114,8 @@ interface PartyIdentityProps {
 
 /**
  * One party identity for every table and list: avatar fixed at the
- * left, name and muted code stacked beside it, optional meta under
- * the code. The text column wraps in full; the avatar and code never
+ * left, name with muted code beside it, optional meta under
+ * the name. The text column wraps in full; the avatar and code never
  * wrap under the name or center themselves in the cell.
  */
 export function PartyIdentity({
@@ -132,8 +132,10 @@ export function PartyIdentity({
     <>
       <PartyAvatar partyId={partyId} name={name} hasPhoto={hasPhoto} size={avatarSize} />
       <span className="party-identity-text">
-        <span className="party-name">{name}</span>
-        {code && <small className="party-code">{code}</small>}
+        <span className="party-name-line">
+          <span className="party-name">{name}</span>
+          {code && <small className="party-code">{code}</small>}
+        </span>
         {meta && <small className="party-meta">{meta}</small>}
       </span>
     </>

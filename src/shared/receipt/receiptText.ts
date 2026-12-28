@@ -2,10 +2,12 @@ import type { DayClose, Party, Payment, Sale, StoreProfile } from "../api/client
 import {
   formatBusinessDateTime,
   formatDisplayDate,
+  formatDisplayDateTime,
   type DateFormatPreference,
   type TimeFormatPreference,
 } from "../date/dateFormat";
 import {
+  formatCount,
   formatMoney,
   methodLabel,
   type Locale,
@@ -89,36 +91,44 @@ export function balanceProofText(
 }
 
 export function daySummaryText(close: DayClose, context: ReceiptContext): string {
-  const { t, locale, dateFormat } = context;
+  const { t, locale, dateFormat, timeFormat } = context;
   const backup =
     close.backup_status === "missing"
       ? t.backupMissing
       : close.backup_status === "old"
         ? t.backupOld
-        : t.backupRecent;
+        : t.backupToday;
   const lines = [
     ...storeLines(context),
     t.dayClose,
     `${t.date}: ${formatDisplayDate(close.business_date, locale, dateFormat)}`,
-    `${t.turnoverAll}: ${formatMoney(close.turnover)} (${close.sale_count} ${t.sales})`,
-    `${t.recordedReceived}: ${formatMoney(close.received)} (${close.wholesaler_receipt_count})`,
-    `${t.recordedPaid}: ${formatMoney(close.paid)} (${close.farmer_payment_count})`,
-    `${t.farmerPayable}: ${formatMoney(close.farmer_payable)}`,
-    `${t.wholesalerOutstanding}: ${formatMoney(close.wholesaler_outstanding)}`,
-    `${t.cancelledSales}: ${close.cancelled_sale_count}`,
-    `${t.cancelledPayments}: ${close.cancelled_payment_count}`,
-    `${t.backup}: ${backup}`,
-    t.dayCloseNote,
+    `${t.turnoverAll}: ${formatMoney(close.turnover)} (${formatCount(close.sale_count)} ${t.sales})`,
+    `${t.recordedReceived}: ${formatMoney(close.received)} (${formatCount(close.wholesaler_receipt_count)})`,
+    `${t.recordedPaid}: ${formatMoney(close.paid)} (${formatCount(close.farmer_payment_count)})`,
+    `${t.farmerPayable}: ${formatMoney(close.due_follow_up.farmer_due_total)} - ${t.farmerAdvancePaid} ${formatMoney(close.due_follow_up.farmer_advance_total)} = ${formatMoney(close.farmer_payable)}`,
+    `${t.wholesalerOutstanding}: ${formatMoney(close.due_follow_up.wholesaler_due_total)} - ${t.wholesalerAdvanceReceived} ${formatMoney(close.due_follow_up.wholesaler_advance_total)} = ${formatMoney(close.wholesaler_outstanding)}`,
+    `${t.cancelledSales}: ${formatCount(close.cancelled_sale_count)}`,
+    `${t.cancelledPayments}: ${formatCount(close.cancelled_payment_count)}`,
   ];
   if (close.top_items.length > 0) {
-    lines.splice(
-      8,
-      0,
+    lines.push(
       `${t.topItems}: ${close.top_items
         .map((item) => `${item.item_name} ${item.quantity} ${item.unit_name} ${formatMoney(item.total)}`)
         .join("; ")}`,
     );
   }
+  if (close.due_follow_up.entries.length > 0) {
+    lines.push(`${t.dueFollowUp} (${t.oldestFirst}):`);
+    for (const entry of close.due_follow_up.entries.slice(0, 10)) {
+      lines.push(
+        `- ${partyLine(entry.party_name, entry.party_code)}: ${formatMoney(entry.due_amount)} (${formatCount(entry.age_days)} ${t.daysOld})`,
+      );
+    }
+  }
+  lines.push(
+    `${t.backup}: ${backup}${close.last_backup_at ? ` ${t.lastBackup}: ${formatDisplayDateTime(close.last_backup_at, locale, dateFormat, timeFormat)}` : ""}`,
+    t.dayCloseNote,
+  );
   return lines.join("\n");
 }
 

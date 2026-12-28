@@ -58,7 +58,15 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
       if (!rootRef.current?.contains(event.target as Node) && !insidePortalPopover(event)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLButtonElement>(".time-popover .time-option.selected")
+        ?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
   }, [open]);
 
   function setParts(nextHour12: number, nextMinute: number, nextPeriod: string) {
@@ -76,19 +84,34 @@ export function TimePicker({ label, value, onChange, locale, disabled }: Props) 
     return (
       <div className="time-column">
         <span className="time-column-label">{name}</span>
-        <ul role="listbox" aria-label={`${label} ${name}`} className="time-list">
+        <ul role="group" aria-label={`${label} ${name}`} className="time-list">
           {items.map((item) => (
             <li key={String(item)}>
               <button
                 type="button"
-                role="option"
-                aria-selected={item === current}
+                aria-pressed={item === current}
+                tabIndex={item === current ? 0 : -1}
                 className={item === current ? "time-option selected" : "time-option"}
                 onClick={() => choose(item)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
                     setOpen(false);
                     buttonRef.current?.focus();
+                  }
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    const lists = Array.from(
+                      event.currentTarget
+                        .closest(".time-popover")
+                        ?.querySelectorAll<HTMLUListElement>(".time-list") ?? [],
+                    );
+                    const list = event.currentTarget.closest(".time-list");
+                    const index = lists.indexOf(list as HTMLUListElement);
+                    const nextList =
+                      lists[(index + (event.key === "ArrowRight" ? 1 : -1) + lists.length) % lists.length];
+                    nextList
+                      ?.querySelector<HTMLButtonElement>(".time-option.selected, .time-option")
+                      ?.focus();
                   }
                   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                     event.preventDefault();

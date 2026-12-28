@@ -43,6 +43,7 @@ interface Props {
   /** Search text with no exact match offers an Add row for that name. */
   onCreate?: (name: string) => void;
   error?: string | undefined;
+  hideLabel?: boolean;
   field?: string;
   onBlur?: () => void;
 }
@@ -100,6 +101,7 @@ export function SearchableSelect({
   onAdd,
   onCreate,
   error,
+  hideLabel = false,
   field,
   onBlur,
 }: Props) {
@@ -270,7 +272,7 @@ export function SearchableSelect({
 
   return (
     <div className={error ? "field field-invalid" : "field"} data-field={field}>
-      <span className="field-label-row">
+      {!hideLabel && (<span className="field-label-row">
         <span className="field-label" id={labelId}>
           {label}
           {required ? <span aria-hidden="true"> *</span> : null}
@@ -280,7 +282,7 @@ export function SearchableSelect({
             {selected.detail}
           </span>
         )}
-      </span>
+      </span>)}
       <div className="picker-row">
       <div className={open ? "picker open" : "picker"} ref={rootRef}>
         <input
@@ -290,7 +292,8 @@ export function SearchableSelect({
           aria-expanded={open}
           aria-controls={listboxId}
           aria-activedescendant={open && rowCount > 0 && highlight < rowCount ? `${baseId}-option-${highlight}` : undefined}
-          aria-labelledby={labelId}
+          aria-labelledby={hideLabel ? undefined : labelId}
+          aria-label={hideLabel ? label : undefined}
           aria-required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
@@ -302,11 +305,13 @@ export function SearchableSelect({
           placeholder={open && searchable && selected ? optionDisplayLabel(selected) : (placeholder ?? label)}
           value={open && searchable ? query : (selected ? optionDisplayLabel(selected) : "")}
           onFocus={() => {
+            // Open on focus only when empty (counter flow); tabbing past a
+            // filled picker must not pop it open (audit 2026-12-28).
             if (suppressInitialOpen.current) {
               suppressInitialOpen.current = false;
               return;
             }
-            if (!open) openList();
+            if (!open && (!value || restoreQuery.current)) openList();
           }}
           onClick={() => {
             if (!open) openList();
@@ -325,6 +330,8 @@ export function SearchableSelect({
             type="button"
             className="picker-clear"
             aria-label={`${clearLabel} ${label}`}
+            title={`${clearLabel} ${label}`}
+            tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onChange("");
@@ -339,6 +346,7 @@ export function SearchableSelect({
           type="button"
           className="picker-chevron"
           aria-label={`${label} ${optionsLabel}`}
+          title={`${label} ${optionsLabel}`}
           aria-expanded={open}
           disabled={disabled}
           tabIndex={-1}

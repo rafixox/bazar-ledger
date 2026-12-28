@@ -224,6 +224,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
+                title={t.cancel}
                 onClick={closeDialog}
               >
                 <XIcon />

@@ -313,9 +313,9 @@ describe("TimePicker", () => {
     }
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: /Time/ }));
-    await user.click(screen.getByRole("option", { name: "11" }));
-    await user.click(screen.getByRole("option", { name: "30" }));
-    await user.click(screen.getByRole("option", { name: "PM" }));
+    await user.click(screen.getByRole("button", { name: "11" }));
+    await user.click(screen.getByRole("button", { name: "30" }));
+    await user.click(screen.getByRole("button", { name: "PM" }));
     expect(screen.getByRole("button", { name: /Time/ }).textContent).toContain("11:30");
   });
 });

@@ -31,6 +31,8 @@ export function SearchInput({ label, value, onChange, placeholder, clearLabel = 
           type="button"
           className="picker-clear static"
           aria-label={`${clearLabel} ${label}`}
+          title={`${clearLabel} ${label}`}
+          tabIndex={-1}
           onClick={() => onChange("")}
         >
           <XIcon size={13} />

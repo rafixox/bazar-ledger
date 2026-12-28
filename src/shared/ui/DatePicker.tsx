@@ -229,6 +229,7 @@ export function DatePicker({
                 type="button"
                 className="ghost icon-button"
                 aria-label={previousMonthLabel}
+                title={previousMonthLabel}
                 onClick={() => setViewMonth(addMonths(viewMonth, -1))}
               >
                 <ChevronLeftIcon size={14} />
@@ -245,6 +246,7 @@ export function DatePicker({
                 type="button"
                 className="ghost icon-button"
                 aria-label={nextMonthLabel}
+                title={nextMonthLabel}
                 onClick={() => setViewMonth(addMonths(viewMonth, 1))}
               >
                 <ChevronRightIcon size={14} />
@@ -253,11 +255,11 @@ export function DatePicker({
             {jump ? (
               <div className="calendar-jump">
                 <div className="calendar-year">
-                  <button type="button" className="ghost icon-button" aria-label={previousYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, -12))}><ChevronLeftIcon size={14} /></button>
+                  <button type="button" className="ghost icon-button" aria-label={previousYearLabel} title={previousYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, -12))}><ChevronLeftIcon size={14} /></button>
                   <strong>
                     {new Intl.NumberFormat(intlLocale, { useGrouping: false }).format(viewMonth.getFullYear())}
                   </strong>
-                  <button type="button" className="ghost icon-button" aria-label={nextYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, 12))}><ChevronRightIcon size={14} /></button>
+                  <button type="button" className="ghost icon-button" aria-label={nextYearLabel} title={nextYearLabel} onClick={() => setViewMonth(addMonths(viewMonth, 12))}><ChevronRightIcon size={14} /></button>
                 </div>
                 <div className="calendar-months">
                   {monthNames.map((name, index) => (
@@ -295,6 +297,7 @@ export function DatePicker({
                         disabled={isDisabled(date)}
                         aria-label={formatDate(iso, locale, dateFormat)}
                         aria-pressed={iso === value}
+                        aria-current={iso === todayIso ? "date" : undefined}
                         className={[
                           "calendar-day",
                           outside ? "outside" : "",

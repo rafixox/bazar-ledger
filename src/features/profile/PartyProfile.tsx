@@ -42,6 +42,8 @@ import { PartyAvatar, PartyIdentity, clearPartyPhotoCache } from "../../shared/p
 import { PhotoField } from "../../shared/party/PhotoField";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
+import { Tabs } from "../../shared/ui/Tabs";
+import { formatCount } from "../../shared/i18n/messages";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, CopyIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
@@ -78,9 +80,11 @@ export function PartyProfile({
   notify,
 }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [allDates, setAllDates] = useState(true);
+  const [preset, setPreset] = useState<"all" | "today" | "last7" | "month" | "custom">("all");
+  const allDates = preset === "all";
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
+  const [kindFilter, setKindFilter] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -112,6 +116,18 @@ export function PartyProfile({
   const mergeErrors: FieldErrors = {
     duplicate: requiredSelect(mergeDuplicate, "valSelectDuplicate"),
     confirm: mergeConfirmed ? undefined : "valConfirmMerge",
+  };
+  const applyPreset = (next: typeof preset) => {
+    setPreset(next);
+    setPage(0);
+    const today = todayIso();
+    if (next === "today") { setFrom(today); setTo(today); }
+    if (next === "last7") {
+      const start = new Date(`${today}T00:00:00`);
+      start.setDate(start.getDate() - 6);
+      setFrom(start.toISOString().slice(0, 10)); setTo(today);
+    }
+    if (next === "month") { setFrom(`${today.slice(0, 8)}01`); setTo(today); }
   };
   const rangeError = !allDates && dateRange(from, to) ? t.valDateRange : undefined;
 
@@ -199,6 +215,28 @@ export function PartyProfile({
           ? t.valAdvanceWarning
           : undefined
       : undefined;
+  const filterOptions = (() => {
+    const opt = (value: string, label: string) => ({ value, label });
+    if (tab === "sales") return [opt("posted", t.posted), opt("voided", t.voided), opt("edited", t.edited)];
+    if (tab === "payments") return ["cash", "bank", "mobile_banking", "cheque"].map((m) => opt(m, methodLabel(t, m))).concat([opt("voided", t.voided)]);
+    if (tab === "ledger") return [opt("sale", t.sales), opt("payment", t.paymentsTab), opt("opening_balance", t.openingBalance)];
+    if (tab === "items") return [...new Set(profile.item_summary.map((row) => row.unit_name))].map((unit) => opt(unit, unit));
+    if (tab === "price") return [...new Set(profile.price_rules.map((row) => row.unit_name))].map((unit) => opt(unit, unit));
+    return [];
+  })();
+  const needle = search.trim().toLowerCase();
+  const filteredSales = profile.sales.filter((sale) =>
+    !kindFilter || (kindFilter === "edited" ? sale.revision > 1 : sale.status === kindFilter));
+  const filteredPayments = profile.payments.filter((payment) =>
+    !kindFilter || payment.method === kindFilter || payment.status === kindFilter);
+  const filteredLedger = profile.ledger.filter((entry) =>
+    !kindFilter || entry.source_type === kindFilter);
+  const filteredItems = profile.item_summary.filter((row) =>
+    (!kindFilter || row.unit_name === kindFilter) &&
+    (!needle || row.item_name.toLowerCase().includes(needle) || row.unit_name.toLowerCase().includes(needle)));
+  const filteredRules = profile.price_rules.filter((row) =>
+    (!kindFilter || row.unit_name === kindFilter) &&
+    (!needle || row.item_name.toLowerCase().includes(needle)));
   const totals = profile.totals;
 
   return (
@@ -470,47 +508,59 @@ export function PartyProfile({
           </form>
         )}
 
-        <div className="profile-filters">
-          <Checkbox label={t.allDates} checked={allDates} onChange={setAllDates} />
-          {!allDates && (
+        <div className="profile-filters" role="group" aria-label={t.search}>
+          <div className="segmented" role="group" aria-label={t.allDates}>
+            {([
+              ["all", t.allDates], ["today", t.today], ["last7", t.last7Days],
+              ["month", t.thisMonth], ["custom", t.customDates],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className={preset === id ? "segmented-active" : ""}
+                aria-pressed={preset === id} onClick={() => applyPreset(id)}>{label}</button>
+            ))}
+          </div>
+          {preset === "custom" && (
             <>
-              <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} field="from" error={rangeError} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
-              <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} field="to" previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.from} value={from} onChange={(value) => { setFrom(value); setPage(0); }} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} field="from" error={rangeError} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
+              <DatePicker label={t.to} value={to} onChange={(value) => { setTo(value); setPage(0); }} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} field="to" previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
             </>
           )}
-          <SearchInput label={t.search} placeholder={t.search} clearLabel={t.clear} value={search} onChange={setSearch} />
+          <SearchInput label={t.searchItemName} placeholder={t.searchItemName} clearLabel={t.clear} value={search} onChange={(value) => { setSearch(value); setPage(0); }} />
+          {tab !== "overview" && tab !== "details" && (
+            <SearchableSelect
+              label={t.filterAll}
+              hideLabel
+              emptyText={t.noMatch}
+              noMatchText={t.noMatch}
+              value={kindFilter}
+              clearable
+              placeholder={t.filterAll}
+              options={filterOptions}
+              onChange={(value) => { setKindFilter(value); setPage(0); }}
+            />
+          )}
+          {(preset !== "all" || search || kindFilter) && (
+            <button type="button" className="ghost" onClick={() => { applyPreset("all"); setSearch(""); setKindFilter(""); }}>
+              {t.clearFilters}
+            </button>
+          )}
         </div>
       </section>
 
-      <div className="master-tabs profile-tabs" role="tablist" aria-label={t.overview}>
-        {[
-          { id: "overview" as const, label: t.overview, count: null as number | null },
-          { id: "sales" as const, label: farmer ? t.selling : t.buying, count: profile.total_sales },
-          { id: "payments" as const, label: farmer ? t.paymentsTab : t.receiptsTab, count: profile.total_payments },
-          { id: "ledger" as const, label: t.ledger, count: profile.total_ledger },
-          { id: "items" as const, label: t.itemsTab, count: profile.item_summary.length },
-          ...(!farmer ? [{ id: "price" as const, label: t.priceRules, count: profile.price_rules.length }] : []),
-          { id: "details" as const, label: t.details, count: null as number | null },
-        ].map((entry, index, entries) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.id}
-            tabIndex={tab === entry.id ? 0 : -1}
-            className={tab === entry.id ? "master-tab active" : "master-tab"}
-            onClick={() => { setTab(entry.id); setPage(0); }}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-              event.preventDefault();
-              const next = entries[(index + (event.key === "ArrowRight" ? 1 : entries.length - 1)) % entries.length];
-              if (next) { setTab(next.id); setPage(0); }
-            }}
-          >
-            {entry.label}{entry.count !== null ? ` ${entry.count}` : ""}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="master-tabs profile-tabs"
+        ariaLabel={t.overview}
+        active={tab}
+        onChange={(id) => { setTab(id); setPage(0); }}
+        tabs={[
+          { id: "overview" as const, label: t.overview },
+          { id: "sales" as const, label: <>{farmer ? t.selling : t.buying} {formatCount(profile.total_sales)}</> },
+          { id: "payments" as const, label: <>{farmer ? t.paymentsTab : t.receiptsTab} {formatCount(profile.total_payments)}</> },
+          { id: "ledger" as const, label: <>{t.ledger} {formatCount(profile.total_ledger)}</> },
+          { id: "items" as const, label: <>{t.itemsTab} {formatCount(profile.item_summary.length)}</> },
+          ...(!farmer ? [{ id: "price" as const, label: <>{t.priceRules} {formatCount(profile.price_rules.length)}</> }] : []),
+          { id: "details" as const, label: t.details },
+        ]}
+      />
 
       {tab === "overview" && (
       <div className="grid two profile-grid">
@@ -590,13 +640,13 @@ export function PartyProfile({
       {tab === "sales" && (
         <section className="panel" aria-label={farmer ? t.sellingHistory : t.buyingHistory}>
           <SectionHeader icon={<BookIcon size={18} />} title={farmer ? t.sellingHistory : t.buyingHistory} />
-          {profile.sales.length === 0 ? (
+          {filteredSales.length === 0 ? (
             <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
           ) : (
             <div className="table-wrap"><table className="profile-table profile-sales-table">
               <thead><tr><th>{t.dateTime}</th><th>{farmer ? t.wholesaler : t.farmer}</th><th>{t.item}</th><th>{t.status}</th><th className="num">{t.total}</th></tr></thead>
               <tbody>
-              {profile.sales.map((sale) => (
+              {filteredSales.map((sale) => (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <td className="cell-date">{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</td>
                   <td><PartyIdentity partyId={farmer ? sale.wholesaler_id : sale.farmer_id} name={farmer ? sale.wholesaler_name : sale.farmer_name} code={farmer ? sale.wholesaler_code : sale.farmer_code} hasPhoto={farmer ? sale.wholesaler_has_photo : sale.farmer_has_photo} avatarSize={28} title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)} /></td>
@@ -614,13 +664,13 @@ export function PartyProfile({
       {tab === "payments" && (
         <section className="panel" aria-label={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler}>
           <SectionHeader icon={<WalletIcon size={18} />} title={farmer ? t.paymentsToFarmer : t.receiptsFromWholesaler} />
-          {profile.payments.length === 0 ? (
+          {filteredPayments.length === 0 ? (
             <EmptyState icon={<WalletIcon size={18} />} text={farmer ? t.noPaymentsYet : t.noReceiptsYet} actionLabel={farmer ? t.recordPaymentFor : t.recordReceiptFor} onAction={() => setPanel("payment")} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
               <thead><tr><th>{t.dateTime}</th><th>{t.method}</th><th>{t.reference}</th><th>{t.status}</th><th className="num">{t.amount}</th></tr></thead>
               <tbody>
-              {profile.payments.map((payment) => (
+              {filteredPayments.map((payment) => (
                 <tr key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
                   <td className="cell-date">{formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)}</td>
                   <td>{methodLabel(t, payment.method)}</td>
@@ -638,16 +688,22 @@ export function PartyProfile({
       {tab === "ledger" && (
         <section className="panel" aria-label={t.ledger}>
           <SectionHeader icon={<BookIcon size={18} />} title={t.ledger} />
-          {profile.ledger.length === 0 ? (
+          {filteredLedger.length === 0 ? (
             <EmptyState icon={<BookIcon size={18} />} text={t.noLedgerYet} actionLabel={t.addOpeningBalance} onAction={() => setPanel("opening")} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
               <thead><tr><th>{t.dateTime}</th><th>{t.movement}</th><th className="num">{t.amount}</th><th className="num">{t.runningBalance}</th></tr></thead>
               <tbody>
-              {profile.ledger.map((entry) => (
+              {filteredLedger.map((entry) => (
                 <tr key={entry.id}>
                   <td className="cell-date">{formatBusinessDateTime(entry.business_date, entry.created_at, locale, dateFormat, timeFormat)}</td>
-                  <td>{movementLabel(t, entry.movement_type)}</td>
+                  <td>{movementLabel(t, entry.movement_type)}
+                    {entry.detail?.counterparty ? <small className="party-meta"> · {entry.detail.counterparty}</small> : null}
+                    {entry.detail?.lines.map((line) => (
+                      <small key={`${line.item_name}-${line.unit_name}`} className="party-meta">{line.item_name} {line.quantity} {line.unit_name} × {formatMoney(line.unit_price)}</small>
+                    ))}
+                    {entry.detail?.method ? <small className="party-meta"> · {methodLabel(t, entry.detail.method)}{entry.detail.reference ? ` · ${entry.detail.reference}` : ""}</small> : null}
+                  </td>
                   <td className="num"><strong>{formatMoney(entry.amount)}</strong></td>
                   <td className="num">{formatMoney(entry.running_balance)}</td>
                 </tr>
@@ -661,13 +717,13 @@ export function PartyProfile({
       {tab === "items" && (
         <section className="panel" aria-label={farmer ? t.itemsSold : t.itemsBought}>
           <SectionHeader icon={<BoxIcon size={18} />} title={farmer ? t.itemsSold : t.itemsBought} />
-          {profile.item_summary.length === 0 ? (
+          {filteredItems.length === 0 ? (
             <EmptyState compact icon={<BoxIcon size={18} />} text={t.noItemsYet} />
           ) : (
             <div className="table-wrap"><table className="profile-table">
               <thead><tr><th>{t.item}</th><th>{t.unit}</th><th className="num">{t.quantity}</th><th className="num">{t.salesCount}</th><th className="num">{t.total}</th></tr></thead>
               <tbody>
-              {profile.item_summary.map((row) => (
+              {filteredItems.map((row) => (
                 <tr key={`${row.item_name}-${row.unit_name}`}>
                   <td>{row.item_name}</td><td>{row.unit_name}</td>
                   <td className="num">{row.quantity}</td><td className="num">{row.sale_count}</td>
@@ -682,13 +738,13 @@ export function PartyProfile({
       {tab === "price" && !farmer && (
           <section className="panel" aria-label={t.priceRules}>
             <SectionHeader icon={<TagIcon size={18} />} title={t.priceRules} />
-            {profile.price_rules.length === 0 ? (
+            {filteredRules.length === 0 ? (
               <EmptyState compact icon={<TagIcon size={18} />} text={t.noPriceRulesYet} />
             ) : (
               <div className="table-wrap"><table className="profile-table">
                 <thead><tr><th>{t.item}</th><th>{t.unit}</th><th>{t.status}</th><th className="num">{t.unitPrice}</th></tr></thead>
                 <tbody>
-                {profile.price_rules.map((rule) => (
+                {filteredRules.map((rule) => (
                   <tr key={`${rule.item_name}-${rule.unit_name}-${rule.wholesaler_specific}`}>
                     <td>{rule.item_name}</td><td>{rule.unit_name}</td>
                     <td>{rule.wholesaler_specific ? t.forThisWholesaler : t.generalDefault}</td>

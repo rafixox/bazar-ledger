@@ -15,6 +15,7 @@ import {
   type MessageKey,
 } from "../../shared/i18n/messages";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
+import { useModalFocus } from "../../shared/ui/useModalFocus";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
@@ -167,6 +168,9 @@ export function SaleEntry({
     setAddKind(kind);
     setAddLineId(lineId);
   }
+
+  const quickEnrollPanelRef = useModalFocus<HTMLDivElement>(closeQuickEnroll, quickEnroll !== null);
+  const addPanelRef = useModalFocus<HTMLDivElement>(closeAdd, addKind !== null);
 
   function closeAdd() {
     const kind = addKind;
@@ -582,6 +586,8 @@ export function SaleEntry({
           onClick={closeQuickEnroll}
         >
           <div
+            ref={quickEnrollPanelRef}
+            tabIndex={-1}
             className="modal-panel"
             role="dialog"
             aria-modal="true"
@@ -629,6 +635,8 @@ export function SaleEntry({
       {addKind && (
         <div className="modal-backdrop" role="presentation" onClick={closeAdd}>
           <div
+            ref={addPanelRef}
+            tabIndex={-1}
             className="modal-panel"
             role="dialog"
             aria-modal="true"
