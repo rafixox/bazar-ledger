@@ -151,6 +151,14 @@ function dialogLocale(): string {
   return localStorage.getItem("bazar-ledger-locale") === "bn" ? "bn" : "en";
 }
 
+function pdfPreferences() {
+  return {
+    locale: dialogLocale(),
+    dateFormat: localStorage.getItem("bazar-ledger-date-format") ?? "d-mmm-yy",
+    timeFormat: localStorage.getItem("bazar-ledger-time-format") ?? "12h",
+  };
+}
+
 export function isDesktop(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
@@ -309,7 +317,7 @@ export const api = {
   exportCsv: (from: string, to: string) =>
     call<string | null>("export_sales_csv", { from, to, locale: dialogLocale() }),
   exportDailyPdf: (date: string) =>
-    call<string | null>("export_daily_summary_pdf", { date, locale: dialogLocale() }),
+    call<string | null>("export_daily_summary_pdf", { date, ...pdfPreferences() }),
   exportPartyLedgerPdf: (partyId: string) =>
-    call<string | null>("export_party_ledger_pdf", { partyId, locale: dialogLocale() }),
+    call<string | null>("export_party_ledger_pdf", { partyId, ...pdfPreferences() }),
 };

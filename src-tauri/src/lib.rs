@@ -7,7 +7,9 @@ use bazar_application::{
 };
 use bazar_domain::PartyKind;
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
-use bazar_infrastructure::pdf::{daily_summary_pdf, party_ledger_pdf};
+use bazar_infrastructure::pdf::{
+    daily_pdf_filename, daily_summary_pdf, party_ledger_pdf, party_pdf_filename, PdfOptions,
+};
 use bazar_infrastructure::SqliteStore;
 use tauri_plugin_dialog::DialogExt;
 use std::path::{Path, PathBuf};
@@ -693,6 +695,8 @@ async fn export_daily_summary_pdf(
     state: State<'_, AppState>,
     date: String,
     locale: Option<String>,
+    date_format: Option<String>,
+    time_format: Option<String>,
 ) -> Result<Option<String>, String> {
     require_unlocked(&state)?;
     let dashboard = state.service.dashboard(&date).map_err(map_error)?;
@@ -709,7 +713,20 @@ async fn export_daily_summary_pdf(
         .item_activity(&date, &date)
         .map_err(map_error)?;
     let store = state.store.store_profile().map_err(map_error)?;
-    let bytes = daily_summary_pdf(store.as_ref(), &dashboard, &sales.items, &payments.items, &activity);
+    let options = PdfOptions::from_preferences(
+        locale.as_deref(),
+        date_format.as_deref(),
+        time_format.as_deref(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    let bytes = daily_summary_pdf(
+        store.as_ref(),
+        &dashboard,
+        &sales.items,
+        &payments.items,
+        &activity,
+        &options,
+    );
     save_pdf(
         &app,
         &dialog_title(
@@ -717,7 +734,7 @@ async fn export_daily_summary_pdf(
             "Export daily summary PDF",
             "দৈনিক সারসংক্ষেপ PDF রপ্তানি করুন",
         ),
-        format!("bazar-ledger-daily-{date}.pdf"),
+        daily_pdf_filename(store.as_ref(), &date),
         bytes,
     )
     .await
@@ -729,12 +746,20 @@ async fn export_party_ledger_pdf(
     state: State<'_, AppState>,
     party_id: Uuid,
     locale: Option<String>,
+    date_format: Option<String>,
+    time_format: Option<String>,
 ) -> Result<Option<String>, String> {
     require_unlocked(&state)?;
     let party = state.service.get_party(party_id).map_err(map_error)?;
     let entries = state.service.party_ledger(party_id).map_err(map_error)?;
     let store = state.store.store_profile().map_err(map_error)?;
-    let bytes = party_ledger_pdf(store.as_ref(), &party, &entries);
+    let options = PdfOptions::from_preferences(
+        locale.as_deref(),
+        date_format.as_deref(),
+        time_format.as_deref(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    let bytes = party_ledger_pdf(store.as_ref(), &party, &entries, &options);
     save_pdf(
         &app,
         &dialog_title(
@@ -742,7 +767,7 @@ async fn export_party_ledger_pdf(
             "Export party ledger PDF",
             "পার্টি লেজার PDF রপ্তানি করুন",
         ),
-        format!("bazar-ledger-ledger-{}.pdf", party.code),
+        party_pdf_filename(store.as_ref(), &party),
         bytes,
     )
     .await
