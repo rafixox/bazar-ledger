@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
 import { Payments } from "./Payments";
+import { api } from "../../shared/api/client";
 
 const recordPayment = vi.fn(async (input: Record<string, unknown>) => { void input; return { amount: "400.00" }; });
 const openingBalance = vi.fn(async (...args: unknown[]) => { void args; });
@@ -154,5 +156,39 @@ describe("Payments simple flow", () => {
     fireEvent.click(screen.getByRole("tab", { name: /History/ }));
     expect(screen.getByPlaceholderText("Search")).toBeTruthy();
     expect(screen.getByText(/No payments yet/)).toBeTruthy();
+  });
+});
+
+describe("Payments add-from-search", () => {
+  it("searched farmer enrolls prefilled, returns selected, amount preserved", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.createParty).mockResolvedValue({
+      ...farmer, id: "farmer-2", code: "F-0002", name: "New Farmer", balance: "0.00",
+    });
+    const { rerender } = renderPayments();
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "400" } });
+    const input = screen.getAllByRole("combobox")[0] as HTMLInputElement;
+    await user.click(input);
+    await user.keyboard("New Farmer");
+    await user.click(screen.getByRole("option", { name: /Add farmer “New Farmer”/ }));
+    expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("New Farmer");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Add farmer" })).getByRole("button", { name: "Add farmer" }),
+    );
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rerender(
+      <Payments
+        t={messages("en")}
+        date="2026-12-26"
+        farmers={[farmer, { ...farmer, id: "farmer-2", code: "F-0002", name: "New Farmer", balance: "0.00" }]}
+        wholesalers={[wholesaler]}
+        refreshKey={1}
+        onOpenProfile={vi.fn()}
+        onChanged={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+      />,
+    );
+    expect(input.value).toBe("F-0002 New Farmer");
+    expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("400");
   });
 });

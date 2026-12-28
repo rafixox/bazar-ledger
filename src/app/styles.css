@@ -2287,3 +2287,16 @@ footer { flex-wrap: wrap; white-space: normal; overflow-x: visible; }
 @media (max-width: 1280px) {
   .shell.text-extra-large .payments-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Searchable Add row (owner rule, 2026-12-28): a searched name with
+   no exact match offers Add beside that name inside the dropdown.
+   Same row height and wrapping as every option, full name shown. */
+.picker-create {
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  min-height: var(--control-h);
+}
+.picker-create .picker-option-main { min-height: var(--control-h); }
+.picker-create svg { flex: none; }

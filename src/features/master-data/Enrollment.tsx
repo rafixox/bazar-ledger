@@ -33,10 +33,12 @@ interface Props {
   onEnrolled: (party: Party) => Promise<void> | void;
   notify: (message: string, error?: boolean) => void;
   autoFocus?: boolean;
+  /** Name typed in a searchable picker, carried into the form. */
+  initialName?: string;
 }
 
-export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolled, notify, autoFocus }: Props) {
-  const [name, setName] = useState("");
+export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolled, notify, autoFocus, initialName }: Props) {
+  const [name, setName] = useState(initialName ?? "");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [openingBalance, setOpeningBalance] = useState("");
@@ -210,7 +212,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
       <TextField
         label={t.name}
         required
-        autoFocus={autoFocus}
+        autoFocus={autoFocus && !initialName}
         field="name"
         error={fieldError("name")}
         value={name}
@@ -244,6 +246,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
       <TextField
         label={t.phone}
         inputMode="tel"
+        autoFocus={autoFocus && Boolean(initialName)}
         field="phone"
         error={fieldError("phone")}
         value={phone}

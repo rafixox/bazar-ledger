@@ -102,6 +102,26 @@ export function Payments({
   const { busy, run } = useBusy();
   const [enrollKind, setEnrollKind] = useState<PartyKind | null>(null);
   const [enrollTarget, setEnrollTarget] = useState<"payment" | "opening">("payment");
+  const [enrollName, setEnrollName] = useState("");
+
+  function focusField(field: string) {
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLInputElement>(`[data-field="${field}"] input`)
+        ?.focus();
+    }, 0);
+  }
+
+  function openEnroll(target: "payment" | "opening", partyKind: PartyKind, name?: string) {
+    setEnrollTarget(target);
+    setEnrollName(name ?? "");
+    setEnrollKind(partyKind);
+  }
+
+  function closeEnroll() {
+    setEnrollKind(null);
+    focusField("party");
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search), 250);
@@ -286,10 +306,8 @@ export function Payments({
               options={kindParties.map((party) => partyOption(t, party))}
               addLabel={kind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
               addText={t.add}
-              onAdd={() => {
-                setEnrollTarget("payment");
-                setEnrollKind(kind);
-              }}
+              onAdd={(name) => openEnroll("payment", kind, name)}
+              onCreate={(name) => openEnroll("payment", kind, name)}
               field="party"
               error={paymentValidation.visible(paymentErrors, t, "party")}
               onBlur={() => paymentValidation.touch("party")}
@@ -400,10 +418,8 @@ export function Payments({
               options={openingOptions}
               addLabel={t.enrollFarmer}
               addText={t.add}
-              onAdd={() => {
-                setEnrollTarget("opening");
-                setEnrollKind("farmer");
-              }}
+              onAdd={(name) => openEnroll("opening", "farmer", name)}
+              onCreate={(name) => openEnroll("opening", "farmer", name)}
               field="party"
               error={openingValidation.visible(openingErrors, t, "party")}
               onBlur={() => openingValidation.touch("party")}
@@ -663,7 +679,7 @@ export function Payments({
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => setEnrollKind(null)}
+          onClick={closeEnroll}
         >
           <div
             className="modal-panel"
@@ -672,7 +688,7 @@ export function Payments({
             aria-label={enrollKind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setEnrollKind(null);
+              if (event.key === "Escape") closeEnroll();
             }}
           >
             <div className="panel-head">
@@ -681,7 +697,7 @@ export function Payments({
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
-                onClick={() => setEnrollKind(null)}
+                onClick={closeEnroll}
               >
                 <XIcon />
               </button>
@@ -713,6 +729,7 @@ export function Payments({
               date={date}
               notify={notify}
               autoFocus
+              initialName={enrollName}
               onEnrolled={async (party) => {
                 if (enrollTarget === "payment") {
                   setTab(party.kind === "farmer" ? "pay" : "receive");
@@ -722,6 +739,7 @@ export function Payments({
                 }
                 setEnrollKind(null);
                 await onChanged();
+                focusField("amount");
               }}
             />
           </div>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Checkbox } from "./Checkbox";
 import { addDays, addMonths, DatePicker, formatDate, parseIso, toIso } from "./DatePicker";
-import { filterOptions, SearchableSelect } from "./SearchableSelect";
+import { filterOptions, hasExactOption, SearchableSelect } from "./SearchableSelect";
 import { formatTime, parseTime, TimePicker, toTimeValue } from "./TimePicker";
 
 afterEach(cleanup);
@@ -151,6 +151,109 @@ describe("popover behavior", () => {
     await user.click(screen.getByRole("combobox", { name: /Language/ }));
     expect(screen.getAllByRole("listbox")).toHaveLength(1);
     expect(screen.getByRole("option", { name: /English/ })).toBeTruthy();
+  });
+});
+
+describe("SearchableSelect add-from-search row", () => {
+  function renderPicker(onCreate = vi.fn()) {
+    render(
+      <SearchableSelect
+        label="Farmer"
+        value=""
+        options={options}
+        onChange={vi.fn()}
+        placeholder="Search"
+        addLabel="Add farmer"
+        addText="Add"
+        onAdd={vi.fn()}
+        onCreate={onCreate}
+      />,
+    );
+    return { onCreate, combobox: screen.getByRole("combobox", { name: /Farmer/ }) };
+  }
+
+  it("no match shows Add beside the searched name and creates with it trimmed", async () => {
+    const user = userEvent.setup();
+    const { onCreate, combobox } = renderPicker();
+    await user.click(combobox);
+    await user.keyboard("  Rahim Uddin  ");
+    const row = screen.getByRole("option", { name: /Add farmer “Rahim Uddin”/ });
+    await user.click(row);
+    expect(onCreate).toHaveBeenCalledWith("Rahim Uddin");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("partial matches keep the Add row at the bottom, exact match hides it", async () => {
+    const user = userEvent.setup();
+    const { combobox } = renderPicker();
+    await user.click(combobox);
+    await user.keyboard("Rahi");
+    const rows = screen.getAllByRole("option");
+    expect(rows[rows.length - 1]?.textContent).toContain("Add farmer “Rahi”");
+    await user.clear(combobox);
+    await user.keyboard("rahim");
+    expect(screen.queryByRole("option", { name: /Add farmer/ })).toBeNull();
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(0);
+  });
+
+  it("exact match ignores case, spacing, punctuation and code", () => {
+    const coded = [{ value: "1", code: "F-0001", label: "Rahim Uddin" }];
+    expect(hasExactOption(coded, "  rahim   uddin ")).toBe(true);
+    expect(hasExactOption(coded, "Rahim-Uddin")).toBe(true);
+    expect(hasExactOption(coded, "f 0001")).toBe(true);
+    expect(hasExactOption(coded, "Rahim Uddin Mia")).toBe(false);
+  });
+
+  it("arrow keys reach the Add row and Enter activates it", async () => {
+    const user = userEvent.setup();
+    const { onCreate, combobox } = renderPicker();
+    await user.click(combobox);
+    await user.keyboard("Rahi");
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(onCreate).toHaveBeenCalledWith("Rahi");
+  });
+
+  it("cancelled add keeps the search text when the picker reopens", async () => {
+    const user = userEvent.setup();
+    const { combobox } = renderPicker();
+    await user.click(combobox);
+    await user.keyboard("New Person");
+    await user.click(screen.getByRole("option", { name: /Add farmer “New Person”/ }));
+    await user.click(combobox);
+    expect((combobox as HTMLInputElement).value).toBe("New Person");
+    expect(screen.getByRole("option", { name: /Add farmer “New Person”/ })).toBeTruthy();
+  });
+
+  it("Bangla search text is preserved exactly in the Add row", async () => {
+    const user = userEvent.setup();
+    const { onCreate, combobox } = renderPicker();
+    await user.click(combobox);
+    await user.keyboard("রহিম উদ্দিন");
+    await user.click(screen.getByRole("option", { name: /Add farmer “রহিম উদ্দিন”/ }));
+    expect(onCreate).toHaveBeenCalledWith("রহিম উদ্দিন");
+  });
+
+  it("empty database search still offers Add for the typed name", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    render(
+      <SearchableSelect
+        label="Item"
+        value=""
+        options={[]}
+        onChange={vi.fn()}
+        placeholder="Search"
+        emptyText="No items yet."
+        addLabel="Add item"
+        addText="Add"
+        onAdd={vi.fn()}
+        onCreate={onCreate}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: /Item/ }));
+    await user.keyboard("Green chilli");
+    await user.click(screen.getByRole("option", { name: /Add item “Green chilli”/ }));
+    expect(onCreate).toHaveBeenCalledWith("Green chilli");
   });
 });
 

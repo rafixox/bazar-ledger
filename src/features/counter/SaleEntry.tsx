@@ -92,6 +92,7 @@ export function SaleEntry({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [quickEnroll, setQuickEnroll] = useState<PartyKind | null>(null);
+  const [quickEnrollName, setQuickEnrollName] = useState("");
   const [addKind, setAddKind] = useState<"item" | "unit" | null>(null);
   const [addLineId, setAddLineId] = useState<number | null>(null);
   const [addName, setAddName] = useState("");
@@ -141,6 +142,39 @@ export function SaleEntry({
   }
   const fieldError = (field: string) => validation.visible(errors, t, field);
 
+  function focusField(field: string) {
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLInputElement>(`[data-field="${field}"] input`)
+        ?.focus();
+    }, 0);
+  }
+
+  function openQuickEnroll(kind: PartyKind, name?: string) {
+    setQuickEnrollName(name ?? "");
+    setQuickEnroll(kind);
+  }
+
+  function closeQuickEnroll() {
+    const kind = quickEnroll;
+    setQuickEnroll(null);
+    if (kind) focusField(kind);
+  }
+
+  function openAdd(kind: "item" | "unit", lineId: number, name?: string) {
+    setAddName(name ?? "");
+    setAddSymbol("");
+    setAddKind(kind);
+    setAddLineId(lineId);
+  }
+
+  function closeAdd() {
+    const kind = addKind;
+    const lineId = addLineId;
+    setAddKind(null);
+    if (kind && lineId !== null) focusField(`${kind}-${lineId}`);
+  }
+
   useEffect(() => {
     if (editing) {
       setFarmerId(editing.farmer_id);
@@ -177,7 +211,13 @@ export function SaleEntry({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        const kind = quickEnroll;
         setQuickEnroll(null);
+        window.setTimeout(() => {
+          document
+            .querySelector<HTMLInputElement>(`[data-field="${kind}"] input`)
+            ?.focus();
+        }, 0);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -352,7 +392,7 @@ export function SaleEntry({
           emptyText={t.noFarmersPicker}
           noMatchText={t.noMatch}
           emptyActionLabel={t.enrollFarmer}
-          onEmptyAction={() => setQuickEnroll("farmer")}
+          onEmptyAction={() => openQuickEnroll("farmer")}
           value={farmerId}
           required
           autoFocus
@@ -362,7 +402,8 @@ export function SaleEntry({
           options={farmers.filter((party) => party.active).map((party) => partyOption(t, party))}
           addLabel={t.enrollFarmer}
           addText={t.add}
-          onAdd={() => setQuickEnroll("farmer")}
+          onAdd={(name) => openQuickEnroll("farmer", name)}
+          onCreate={(name) => openQuickEnroll("farmer", name)}
           field="farmer"
           error={fieldError("farmer")}
           onBlur={() => validation.touch("farmer")}
@@ -373,7 +414,7 @@ export function SaleEntry({
           emptyText={t.noWholesalersPicker}
           noMatchText={t.noMatch}
           emptyActionLabel={t.enrollWholesaler}
-          onEmptyAction={() => setQuickEnroll("wholesaler")}
+          onEmptyAction={() => openQuickEnroll("wholesaler")}
           value={wholesalerId}
           required
           placeholder={t.search}
@@ -382,7 +423,8 @@ export function SaleEntry({
           options={wholesalers.filter((party) => party.active).map((party) => partyOption(t, party))}
           addLabel={t.enrollWholesaler}
           addText={t.add}
-          onAdd={() => setQuickEnroll("wholesaler")}
+          onAdd={(name) => openQuickEnroll("wholesaler", name)}
+          onCreate={(name) => openQuickEnroll("wholesaler", name)}
           field="wholesaler"
           error={fieldError("wholesaler")}
           onBlur={() => validation.touch("wholesaler")}
@@ -407,7 +449,8 @@ export function SaleEntry({
                 .map((item) => ({ value: item.id, label: item.name }))}
               addLabel={t.addItem}
               addText={t.add}
-              onAdd={() => { setAddKind("item"); setAddLineId(line.id); }}
+              onAdd={(name) => openAdd("item", line.id, name)}
+              onCreate={(name) => openAdd("item", line.id, name)}
               field={`item-${line.id}`}
               error={fieldError(`item-${line.id}`)}
               onBlur={() => validation.touch(`item-${line.id}`)}
@@ -431,7 +474,8 @@ export function SaleEntry({
                 }))}
               addLabel={t.addUnit}
               addText={t.add}
-              onAdd={() => { setAddKind("unit"); setAddLineId(line.id); }}
+              onAdd={(name) => openAdd("unit", line.id, name)}
+              onCreate={(name) => openAdd("unit", line.id, name)}
               field={`unit-${line.id}`}
               error={fieldError(`unit-${line.id}`)}
               onBlur={() => validation.touch(`unit-${line.id}`)}
@@ -535,7 +579,7 @@ export function SaleEntry({
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => setQuickEnroll(null)}
+          onClick={closeQuickEnroll}
         >
           <div
             className="modal-panel"
@@ -553,7 +597,7 @@ export function SaleEntry({
                 type="button"
                 className="ghost icon-action"
                 aria-label={t.cancel}
-                onClick={() => setQuickEnroll(null)}
+                onClick={closeQuickEnroll}
               >
                 <XIcon />
               </button>
@@ -566,29 +610,35 @@ export function SaleEntry({
               date={date}
               notify={notify}
               autoFocus
+              initialName={quickEnrollName}
               onEnrolled={async (party) => {
                 if (party.kind === "farmer") setFarmerId(party.id);
                 else changeWholesaler(party.id);
                 setQuickEnroll(null);
                 await onSaved();
+                focusField(
+                  party.kind === "farmer"
+                    ? "wholesaler"
+                    : `item-${lines[0]?.id ?? ""}`,
+                );
               }}
             />
           </div>
         </div>
       )}
       {addKind && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setAddKind(null)}>
+        <div className="modal-backdrop" role="presentation" onClick={closeAdd}>
           <div
             className="modal-panel"
             role="dialog"
             aria-modal="true"
             aria-label={addKind === "item" ? t.addItem : t.addUnit}
             onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => { if (event.key === "Escape") setAddKind(null); }}
+            onKeyDown={(event) => { if (event.key === "Escape") closeAdd(); }}
           >
             <div className="panel-head">
               <h2>{addKind === "item" ? t.addItem : t.addUnit}</h2>
-              <button type="button" className="ghost icon-action" aria-label={t.cancel} onClick={() => setAddKind(null)}>
+              <button type="button" className="ghost icon-action" aria-label={t.cancel} onClick={closeAdd}>
                 <XIcon />
               </button>
             </div>
@@ -607,10 +657,12 @@ export function SaleEntry({
                       const unit = await api.createUnit(addName.trim(), addSymbol.trim());
                       if (addLineId !== null) updateLine(addLineId, { unitId: unit.id });
                     }
+                    const lineId = addLineId;
                     setAddKind(null);
                     setAddName("");
                     setAddSymbol("");
                     await onSaved();
+                    if (lineId !== null) focusField(`quantity-${lineId}`);
                   } catch (error) {
                     notify(errorText(error, t), true);
                   }
@@ -620,7 +672,7 @@ export function SaleEntry({
               <TextField
                 label={t.name}
                 required
-                autoFocus
+                autoFocus={addKind === "item" || !addName}
                 field="name"
                 error={addValidation.visible(addErrors, t, "name")}
                 value={addName}
@@ -631,6 +683,7 @@ export function SaleEntry({
                 <TextField
                   label={t.unitSymbol}
                   required
+                  autoFocus={Boolean(addName)}
                   field="symbol"
                   error={addValidation.visible(addErrors, t, "symbol")}
                   value={addSymbol}
@@ -639,7 +692,7 @@ export function SaleEntry({
                 />
               )}
               <div className="action-row dialog-actions">
-                <button type="button" className="ghost" onClick={() => setAddKind(null)}>{t.cancel}</button>
+                <button type="button" className="ghost" onClick={closeAdd}>{t.cancel}</button>
                 <button type="submit" className="primary">{addKind === "item" ? t.addItem : t.addUnit}</button>
               </div>
             </form>

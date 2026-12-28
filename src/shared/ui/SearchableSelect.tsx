@@ -39,10 +39,35 @@ interface Props {
   optionsLabel?: string;
   addLabel?: string;
   addText?: string;
-  onAdd?: () => void;
+  onAdd?: (name?: string) => void;
+  /** Search text with no exact match offers an Add row for that name. */
+  onCreate?: (name: string) => void;
   error?: string | undefined;
   field?: string;
   onBlur?: () => void;
+}
+
+const BENGALI_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+/** Same shape as the Rust duplicate check: case, spacing, punctuation
+ * and Bangla digits never make a name "different". */
+export function normalizeOptionName(value: string): string {
+  return value
+    .replace(/[০-৯]/g, (digit) => String(BENGALI_DIGITS.indexOf(digit)))
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function hasExactOption(options: SelectOption[], query: string): boolean {
+  const needle = normalizeOptionName(query);
+  if (!needle) return false;
+  return options.some(
+    (option) =>
+      normalizeOptionName(option.label) === needle ||
+      (option.code !== undefined && normalizeOptionName(option.code) === needle),
+  );
 }
 
 export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
@@ -73,6 +98,7 @@ export function SearchableSelect({
   addLabel,
   addText = "Add",
   onAdd,
+  onCreate,
   error,
   field,
   onBlur,
@@ -82,6 +108,7 @@ export function SearchableSelect({
   const [highlight, setHighlight] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const suppressInitialOpen = useRef(autoFocus);
+  const restoreQuery = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -98,6 +125,21 @@ export function SearchableSelect({
     () => (open && searchable ? filterOptions(options, query) : options),
     [open, searchable, options, query],
   );
+
+  const trimmedQuery = query.trim();
+  const showCreate =
+    searchable && Boolean(onCreate) && trimmedQuery.length > 0 && !hasExactOption(options, trimmedQuery);
+  const createIndex = visible.length;
+  const rowCount = visible.length + (showCreate ? 1 : 0);
+
+  // A saved new entry replaces the search: drop the kept query so the
+  // picker shows the selected name, not the old typed text.
+  useEffect(() => {
+    if (restoreQuery.current && value) {
+      restoreQuery.current = false;
+      setQuery("");
+    }
+  }, [value]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,10 +166,27 @@ export function SearchableSelect({
 
   function openList() {
     if (disabled) return;
+    if (restoreQuery.current) {
+      // Back from a cancelled add dialog: the typed search is still
+      // here, with the Add row ready again.
+      restoreQuery.current = false;
+      const filtered = filterOptions(options, query);
+      const first = filtered.findIndex((option) => !option.disabled);
+      setHighlight(first >= 0 ? first : filtered.length);
+      setOpen(true);
+      return;
+    }
     setQuery("");
     const index = options.findIndex((option) => option.value === value);
     setHighlight(index >= 0 ? index : 0);
     setOpen(true);
+  }
+
+  function createFromSearch() {
+    if (!onCreate || !trimmedQuery) return;
+    setOpen(false);
+    restoreQuery.current = true;
+    onCreate(trimmedQuery);
   }
 
   function choose(option: SelectOption | undefined) {
@@ -139,10 +198,11 @@ export function SearchableSelect({
   }
 
   function move(delta: number) {
-    if (visible.length === 0) return;
+    if (rowCount === 0) return;
     let next = highlight;
-    for (let step = 0; step < visible.length; step += 1) {
-      next = (next + delta + visible.length) % visible.length;
+    for (let step = 0; step < rowCount; step += 1) {
+      next = (next + delta + rowCount) % rowCount;
+      if (next === createIndex && showCreate) break;
       if (!visible[next]?.disabled) break;
     }
     setHighlight(next);
@@ -161,18 +221,22 @@ export function SearchableSelect({
       event.preventDefault();
       const first = visible.findIndex((option) => !option.disabled);
       if (first >= 0) setHighlight(first);
+      else if (showCreate) setHighlight(createIndex);
     } else if (event.key === "End" && open) {
       event.preventDefault();
-      for (let index = visible.length - 1; index >= 0; index -= 1) {
-        if (!visible[index]?.disabled) {
-          setHighlight(index);
-          break;
+      if (showCreate) setHighlight(createIndex);
+      else {
+        for (let index = visible.length - 1; index >= 0; index -= 1) {
+          if (!visible[index]?.disabled) {
+            setHighlight(index);
+            break;
+          }
         }
       }
     } else if (event.key === "PageDown" && open) {
       event.preventDefault();
-      let target = Math.min(visible.length - 1, highlight + 10);
-      while (target < visible.length - 1 && visible[target]?.disabled) target += 1;
+      let target = Math.min(rowCount - 1, highlight + 10);
+      while (target < rowCount - 1 && visible[target]?.disabled) target += 1;
       while (target > highlight && visible[target]?.disabled) target -= 1;
       setHighlight(target);
     } else if (event.key === "PageUp" && open) {
@@ -183,7 +247,8 @@ export function SearchableSelect({
       setHighlight(target);
     } else if (event.key === "Enter" && open) {
       event.preventDefault();
-      choose(visible[highlight]);
+      if (showCreate && highlight === createIndex) createFromSearch();
+      else choose(visible[highlight]);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       setOpen(false);
@@ -224,7 +289,7 @@ export function SearchableSelect({
           role="combobox"
           aria-expanded={open}
           aria-controls={listboxId}
-          aria-activedescendant={open && visible[highlight] ? `${baseId}-option-${highlight}` : undefined}
+          aria-activedescendant={open && rowCount > 0 && highlight < rowCount ? `${baseId}-option-${highlight}` : undefined}
           aria-labelledby={labelId}
           aria-required={required}
           aria-invalid={error ? true : undefined}
@@ -251,7 +316,7 @@ export function SearchableSelect({
             setOpen(true);
             const filtered = filterOptions(options, event.target.value);
             const first = filtered.findIndex((option) => !option.disabled);
-            setHighlight(first >= 0 ? first : 0);
+            setHighlight(first >= 0 ? first : filtered.length);
           }}
           onKeyDown={onKeyDown}
         />
@@ -283,7 +348,7 @@ export function SearchableSelect({
           <ChevronDownIcon size={14} />
         </button>
         <PortalPopover open={open} anchorRef={rootRef} asList listRef={listRef} role="listbox" id={listboxId} ariaLabelledBy={labelId}>
-            {visible.length === 0 && (
+            {visible.length === 0 && !showCreate && (
               <li className="picker-empty">
                 <span>{options.length === 0 ? emptyText : (noMatchText ?? emptyText)}</span>
                 {options.length === 0 && emptyActionLabel && onEmptyAction && (
@@ -352,6 +417,31 @@ export function SearchableSelect({
                 )}
               </li>
             ))}
+            {showCreate && (
+              <li
+                id={`${baseId}-option-${createIndex}`}
+                data-index={createIndex}
+                role="option"
+                aria-selected={false}
+                className={[
+                  "picker-option",
+                  "picker-create",
+                  highlight === createIndex ? "highlighted" : "",
+                ].join(" ")}
+                onMouseEnter={() => setHighlight(createIndex)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  createFromSearch();
+                }}
+              >
+                <span className="picker-option-main">
+                  <PlusIcon size={14} />
+                  <span className="picker-option-label">
+                    {addLabel ?? addText} “{trimmedQuery}”
+                  </span>
+                </span>
+              </li>
+            )}
         </PortalPopover>
       </div>
       {addLabel && onAdd && (
@@ -363,8 +453,9 @@ export function SearchableSelect({
           disabled={disabled}
           onClick={() => {
             setOpen(false);
-            setQuery("");
-            onAdd();
+            if (trimmedQuery) restoreQuery.current = true;
+            else setQuery("");
+            onAdd(trimmedQuery || undefined);
           }}
         >
           <PlusIcon size={14} />

@@ -80,6 +80,49 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   const [priceUnit, setPriceUnit] = useState("");
   const [priceWholesaler, setPriceWholesaler] = useState("");
   const [price, setPrice] = useState("");
+  const [enrollName, setEnrollName] = useState("");
+  const [pendingRuleField, setPendingRuleField] = useState<"item" | "unit" | "wholesaler" | null>(null);
+
+  function focusField(field: string) {
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLInputElement>(`[data-field="${field}"] input`)
+        ?.focus();
+    }, 0);
+  }
+
+  /** Add from inside the price-rule dialog: keep the rule form and
+   * come back to it with the new entry selected. */
+  function openRuleAdd(field: "item" | "unit" | "wholesaler", name?: string) {
+    setPendingRuleField(field);
+    if (field === "item") {
+      setEditingItem(null);
+      setItemName(name ?? "");
+      setItemActive(true);
+      setDialog("item");
+    } else if (field === "unit") {
+      setEditingUnit(null);
+      setUnitName(name ?? "");
+      setUnitSymbol("");
+      setUnitActive(true);
+      setDialog("unit");
+    } else {
+      setEnrollName(name ?? "");
+      setPartyKind("wholesaler");
+      setDialog("enroll");
+    }
+  }
+
+  function closeDialog() {
+    if (pendingRuleField) {
+      const field = pendingRuleField;
+      setPendingRuleField(null);
+      setDialog("rule");
+      focusField(field);
+      return;
+    }
+    setDialog(null);
+  }
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -162,11 +205,11 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || busy) return;
       if ((event.target as HTMLElement).closest?.(".picker.open")) return;
-      setDialog(null);
+      closeDialog();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dialog, busy]);
+  }, [dialog, busy, pendingRuleField]);
 
   function pickTab(next: Tab) {
     setTab(next);
@@ -224,6 +267,8 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
   const tabHelp = tab === "rule" ? t.priceRulesHelp : tab === "item" || tab === "unit" ? t.itemsUnitsHelp : "";
 
   function openPrimary() {
+    setPendingRuleField(null);
+    setEnrollName("");
     if (tab === "farmer" || tab === "wholesaler") setDialog("enroll");
     else if (tab === "item") {
       setEditingItem(null);
@@ -555,7 +600,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           className="modal-backdrop"
           role="presentation"
           onClick={() => {
-            if (!busy) setDialog(null);
+            if (!busy) closeDialog();
           }}
         >
           <div
@@ -572,7 +617,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 className="ghost icon-action"
                 aria-label={t.cancel}
                 disabled={busy}
-                onClick={() => setDialog(null)}
+                onClick={closeDialog}
               >
                 <XIcon />
               </button>
@@ -587,8 +632,17 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 kind={partyKind}
                 date={date}
                 autoFocus
+                initialName={enrollName}
                 notify={notify}
-                onEnrolled={async () => {
+                onEnrolled={async (party) => {
+                  if (pendingRuleField === "wholesaler") {
+                    setPriceWholesaler(party.id);
+                    setPendingRuleField(null);
+                    setDialog("rule");
+                    await onChanged();
+                    focusField("price");
+                    return;
+                  }
                   setDialog(null);
                   await onChanged();
                 }}
@@ -605,11 +659,22 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const name = itemName.trim();
                   const active = itemActive;
                   const editing = editingItem;
+                  const returning = pendingRuleField === "item";
                   void run(async () => {
-                    if (editing) await api.updateItem(editing.id, name, active);
-                    else await api.createItem(name);
-                    setDialog(null);
-                  }, name);
+                    if (editing) {
+                      await api.updateItem(editing.id, name, active);
+                      setDialog(null);
+                    } else {
+                      const item = await api.createItem(name);
+                      if (pendingRuleField === "item") {
+                        setPriceItem(item.id);
+                        setPendingRuleField(null);
+                        setDialog("rule");
+                      } else setDialog(null);
+                    }
+                  }, name).then(() => {
+                    if (returning) focusField("unit");
+                  });
                 }}
               >
                 <TextField
@@ -626,7 +691,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <Checkbox label={t.active} checked={itemActive} onChange={setItemActive} />
                 )}
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={() => setDialog(null)}>
+                  <button type="button" className="ghost" onClick={closeDialog}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -647,17 +712,28 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const symbol = unitSymbol.trim();
                   const active = unitActive;
                   const editing = editingUnit;
+                  const returning = pendingRuleField === "unit";
                   void run(async () => {
-                    if (editing) await api.updateUnit(editing.id, name, symbol, active);
-                    else await api.createUnit(name, symbol);
-                    setDialog(null);
-                  }, name);
+                    if (editing) {
+                      await api.updateUnit(editing.id, name, symbol, active);
+                      setDialog(null);
+                    } else {
+                      const unit = await api.createUnit(name, symbol);
+                      if (pendingRuleField === "unit") {
+                        setPriceUnit(unit.id);
+                        setPendingRuleField(null);
+                        setDialog("rule");
+                      } else setDialog(null);
+                    }
+                  }, name).then(() => {
+                    if (returning) focusField("wholesaler");
+                  });
                 }}
               >
                 <TextField
                   label={t.unit}
                   required
-                  autoFocus
+                  autoFocus={!unitName || Boolean(editingUnit)}
                   field="name"
                   error={unitValidation.visible(unitErrors, t, "name")}
                   value={unitName}
@@ -667,6 +743,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 <TextField
                   label={t.unitSymbol}
                   required
+                  autoFocus={Boolean(unitName) && !editingUnit}
                   field="symbol"
                   error={unitValidation.visible(unitErrors, t, "symbol")}
                   value={unitSymbol}
@@ -677,7 +754,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <Checkbox label={t.active} checked={unitActive} onChange={setUnitActive} />
                 )}
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={() => setDialog(null)}>
+                  <button type="button" className="ghost" onClick={closeDialog}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -715,7 +792,8 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     .map((item) => ({ value: item.id, label: item.name }))}
                   addLabel={t.addItem}
                   addText={t.add}
-                  onAdd={() => setDialog("item")}
+                  onAdd={(name) => openRuleAdd("item", name)}
+                  onCreate={(name) => openRuleAdd("item", name)}
                   field="item"
                   error={ruleValidation.visible(ruleErrors, t, "item")}
                   onBlur={() => ruleValidation.touch("item")}
@@ -733,7 +811,8 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     .map((unit) => ({ value: unit.id, code: unit.symbol, label: unit.name }))}
                   addLabel={t.addUnit}
                   addText={t.add}
-                  onAdd={() => setDialog("unit")}
+                  onAdd={(name) => openRuleAdd("unit", name)}
+                  onCreate={(name) => openRuleAdd("unit", name)}
                   field="unit"
                   error={ruleValidation.visible(ruleErrors, t, "unit")}
                   onBlur={() => ruleValidation.touch("unit")}
@@ -751,7 +830,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   options={wholesalers.filter((party) => party.active).map((party) => partyOption(t, party))}
                   addLabel={t.enrollWholesaler}
                   addText={t.add}
-                  onAdd={() => { setPartyKind("wholesaler"); setDialog("enroll"); }}
+                  onAdd={(name) => openRuleAdd("wholesaler", name)}
+                  onCreate={(name) => openRuleAdd("wholesaler", name)}
+                  field="wholesaler"
                   onChange={setPriceWholesaler}
                 />
                 <TextField
@@ -765,7 +846,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   onChange={setPrice}
                 />
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={() => setDialog(null)}>
+                  <button type="button" className="ghost" onClick={closeDialog}>
                     {t.cancel}
                   </button>
                   <button className="primary" type="submit" disabled={busy}>
@@ -844,7 +925,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 )}
                 <div className="confirm-row"><Checkbox label={t.mergeConfirm} checked={mergeConfirmed} field="confirm" error={mergeValidation.visible(mergeErrors, t, "confirm")} onChange={setMergeConfirmed} /></div>
                 <div className="dialog-actions">
-                  <button type="button" className="ghost" onClick={() => setDialog(null)}>
+                  <button type="button" className="ghost" onClick={closeDialog}>
                     {t.cancel}
                   </button>
                   <button type="submit" className="danger-solid" disabled={busy}>

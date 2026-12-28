@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
 import { MasterData } from "./MasterData";
+import { api } from "../../shared/api/client";
 
 vi.mock("../../shared/api/client", () => ({
   isDesktop: () => false,
-  api: {},
+  api: {
+    createItem: vi.fn(),
+    createUnit: vi.fn(),
+    checkPartyDuplicates: vi.fn(async () => ({ exact: [], warnings: [] })),
+    createParty: vi.fn(),
+  },
 }));
 
 const t = messages("en");
@@ -64,5 +71,51 @@ describe("MasterData tabs", () => {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t.mergeParties) }));
     expect(screen.getByRole("dialog", { name: t.mergeParties })).toBeTruthy();
     expect(screen.getByText(new RegExp("same person was enrolled twice"))).toBeTruthy();
+  });
+});
+
+describe("MasterData price-rule add-from-search", () => {
+  it("searched item adds prefilled and returns to the rule form selected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.createItem).mockResolvedValue({
+      id: "item-2", name: "Green chilli", active: true, revision: 1,
+    });
+    const { rerender } = renderMaster();
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.priceRules) }));
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(t.addPriceRule) })[0]!);
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "55" } });
+    const itemInput = screen.getAllByRole("combobox")[0] as HTMLInputElement;
+    await user.click(itemInput);
+    await user.keyboard("Green chilli");
+    await user.click(screen.getByRole("option", { name: /Add item “Green chilli”/ }));
+    expect((screen.getByLabelText(/Item/) as HTMLInputElement).value).toBe("Green chilli");
+    await user.click(
+      within(screen.getByRole("dialog", { name: t.addItem })).getByRole("button", { name: t.addItem }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByRole("dialog", { name: t.addPriceRule })).toBeTruthy(),
+    );
+    rerender(
+      <MasterData
+        t={t}
+        date="2026-12-26"
+        farmers={[]}
+        wholesalers={[]}
+        items={[
+          { id: "item-1", name: "Onion", active: true, revision: 1 },
+          { id: "item-2", name: "Green chilli", active: true, revision: 1 },
+        ]}
+        units={[{ id: "unit-1", name: "Kilogram", symbol: "kg", active: true, revision: 1 }]}
+        priceRules={[]}
+        refreshKey={1}
+        onChanged={vi.fn(async () => {})}
+        notify={vi.fn()}
+        partyKind="farmer"
+        onPartyKindChange={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    expect(itemInput.value).toBe("Green chilli");
+    expect((screen.getByLabelText(/Unit price/) as HTMLInputElement).value).toBe("55");
   });
 });
