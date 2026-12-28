@@ -3027,3 +3027,13 @@ tr.voided, li.voided { opacity: 1; }
 .wireless-waiting { font-weight: 600; }
 
 .copy-fallback { width: 100%; font: inherit; padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+
+/* Owner 2026-12-28 alignment: edit form labels on one line, photo
+   buttons, fields and Save on one baseline, helper never pushes. */
+.profile-form { align-items: end; }
+.profile-form .field { display: grid; align-content: end; }
+.profile-form .field-label { white-space: nowrap; }
+.photo-field { align-items: center; }
+.photo-field-actions { display: block; }
+.photo-field-actions .hint { display: none; }
+.profile-form > button, .profile-form .primary { align-self: end; }
