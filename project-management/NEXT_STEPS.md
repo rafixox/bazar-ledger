@@ -71,3 +71,7 @@ Until then, in order:
 
 Before stopping, update PROGRESS, CURRENT_STATE, TASKS, NEXT_STEPS, BLOCKERS,
 CHANGE_LOG, and the relevant phase report. Never claim completion without evidence.
+
+## v0.7.2 owner retest
+
+Update in-app; edit profile dialog and dirty cancel; advance amount fully visible; date presets one outline; drawer Backup and restore; Reports has no backup tab; sign-in restore preview/confirm and export sign-in rule; fresh data opens instantly with create-login prompt, Later, Settings create, restart token, Lock now; wireless phone close and desktop close both disconnect and ask rescan.

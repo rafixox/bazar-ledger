@@ -270,3 +270,5 @@ Senior PM research and P0 improvements for owner review: Reports Day
 close and dues, oldest-due follow-up with advance separated, backup
 health, copy sale/payment/balance/day-summary receipt text. No schema
 change. Not merged, tagged, or released.
+
+- 2026-12-28 v0.7.2: profile edit dialog, wireless QR disconnect/rescan, segmented outline removal, Backup drawer, sign-in restore, instant entry/create-login prompt. See phase-reports/2026-12-28-edit-dialog-backup-drawer.md.

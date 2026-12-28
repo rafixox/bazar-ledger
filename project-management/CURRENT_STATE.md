@@ -1,7 +1,15 @@
 # Current Project State
 
-Last updated: 2026-12-28 (v0.7.1: wireless phone photo, profile alignment)
+Last updated: 2026-12-28 (v0.7.2: edit dialog, QR disconnect, Backup drawer, instant entry)
 ## Latest (2026-12-28)
+
+v0.7.2 edit dialog, QR disconnect/rescan, segmented outlines removed,
+advance clipping fixed, Backup and restore moved to the left drawer,
+sign-in restore (export requires sign-in), and instant entry with a
+create-login prompt when the database has no login. Store profile is
+optional. Report: phase-reports/2026-12-28-edit-dialog-backup-drawer.md.
+Owner Mac/phone/fresh retest pending.
+
 
 v0.7.1 profile alignment and tabs, v0.7.0 wireless phone photo,
 v0.6.9 borderless profile/snackbar/toggle chips, v0.6.8 audit P0s.

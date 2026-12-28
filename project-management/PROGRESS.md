@@ -278,3 +278,5 @@ Built P0: due follow-up ageing, day closing check, backup health, copy
 receipt and balance text. No schema change. No merge, tag, or release.
 Owner review required. Detail:
 phase-reports/2026-12-28-senior-pm-improvements.md
+
+- 2026-12-28 v0.7.2: profile edit dialog, wireless QR disconnect/rescan, segmented outline removal, Backup drawer, sign-in restore, instant entry/create-login prompt. See phase-reports/2026-12-28-edit-dialog-backup-drawer.md.

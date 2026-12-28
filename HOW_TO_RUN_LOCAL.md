@@ -4,6 +4,16 @@ This file is for Sebastian and for any AI agent asked to check, run, test,
 or build this project on a Mac at home or in the office. Follow it in
 order. Every command below is the real command for this repository.
 
+## Login on a fresh local run
+
+If the local database has no login ID/password, the app opens
+straight away and prompts to create one; Later dismisses the prompt
+for that run and Settings, Security can create it later. Store
+details are optional in Settings. If a login exists, sign in (or use
+the 7-day stay-signed-in token). Restore backup is on the sign-in
+screen; exporting a backup requires sign-in first. Backup and
+restore is a main item in the left drawer.
+
 ## Docker: not needed, do not use it
 
 Docker is not necessary and is not recommended for this project.
