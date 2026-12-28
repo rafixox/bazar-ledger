@@ -46,11 +46,20 @@ export interface Payment {
   business_date: string; created_at: string; status: RecordStatus; revision: number;
   party_has_photo: boolean;
 }
+export interface LedgerDetailLine {
+  item_name: string; quantity: string; unit_name: string; unit_price: string;
+}
+export interface LedgerDetail {
+  counterparty: string | null; lines: LedgerDetailLine[];
+  method: string | null; reference: string | null; note: string | null;
+  edited: boolean; cancelled: boolean;
+}
 export interface LedgerEntry {
   id: string; party_kind: PartyKind; party_id: string; source_type: string;
   source_id: string; movement_type: string; amount: string;
   business_date: string; created_at: string; reversal_of: string | null;
   running_balance: string;
+  detail?: LedgerDetail | null;
 }
 export interface Dashboard {
   business_date: string; turnover: string; received: string; paid: string;
@@ -60,7 +69,7 @@ export interface DueFollowUpEntry {
   party_id: string; party_code: string; party_kind: PartyKind; party_name: string;
   phone: string | null; active: boolean; balance: string; due_amount: string;
   oldest_due_date: string; age_days: number;
-  last_activity_date: string | null; last_payment_date: string | null;
+  last_activity_date: string | null; last_payment_date: string | null; has_photo: boolean;
 }
 export interface DueFollowUp {
   as_of: string; farmer_due_total: string; wholesaler_due_total: string;

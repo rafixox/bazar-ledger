@@ -183,6 +183,28 @@ pub struct PaymentView {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerDetailLine {
+    pub item_name: String,
+    pub quantity: String,
+    pub unit_name: String,
+    pub unit_price: Money,
+}
+
+/// Real detail behind a ledger movement (audit 2026-12-28): a party
+/// statement must show what was sold, to whom, how money was paid,
+/// not a bare "Sale" word with empty space beside it.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct LedgerDetail {
+    pub counterparty: Option<String>,
+    pub lines: Vec<LedgerDetailLine>,
+    pub method: Option<String>,
+    pub reference: Option<String>,
+    pub note: Option<String>,
+    pub edited: bool,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LedgerEntryView {
     pub id: Uuid,
     pub party_kind: PartyKind,
@@ -195,6 +217,8 @@ pub struct LedgerEntryView {
     pub created_at: String,
     pub reversal_of: Option<Uuid>,
     pub running_balance: Money,
+    #[serde(default)]
+    pub detail: Option<LedgerDetail>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -222,6 +246,8 @@ pub struct DueFollowUpEntry {
     pub age_days: i64,
     pub last_activity_date: Option<String>,
     pub last_payment_date: Option<String>,
+    #[serde(default)]
+    pub has_photo: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

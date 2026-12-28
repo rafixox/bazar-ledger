@@ -4,9 +4,10 @@ use crate::schema::{
 };
 use bazar_application::{
     AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DueFollowUpEntry,
-    DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView, LedgerEntryView, Page, PartyPhoto,
-    PartyProfile, PartyView, PaymentView, PriceRuleView, ProfilePriceRule, ProfileTotals,
-    SaleLineView, SaleView, SetupInput, SetupResult, Store, StoreProfile, UnitView,
+    DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView, LedgerDetail, LedgerDetailLine,
+    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
+    ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, SetupInput, SetupResult, Store,
+    StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -714,6 +715,127 @@ impl SqliteStore {
             });
         }
         Ok(entries)
+    }
+
+    /// Attach the real detail behind each movement so statements and
+    /// the profile ledger show items, counterparty, and how money was
+    /// paid instead of a bare movement word (audit 2026-12-28).
+    fn enrich_ledger_details(
+        conn: &Connection,
+        entries: &mut [LedgerEntryView],
+    ) -> Result<(), AppError> {
+        for entry in entries.iter_mut() {
+            let source = entry.source_id.to_string();
+            let detail = match entry.source_type.as_str() {
+                "sale" => {
+                    let row = conn
+                        .query_row(
+                            "SELECT pf.name,pf.code,pw.name,pw.code,t.note,t.status,t.revision,t.farmer_id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                            params![source],
+                            |row| {
+                                Ok((
+                                    row.get::<_, String>(0)?,
+                                    row.get::<_, Option<String>>(1)?,
+                                    row.get::<_, String>(2)?,
+                                    row.get::<_, Option<String>>(3)?,
+                                    row.get::<_, Option<String>>(4)?,
+                                    row.get::<_, String>(5)?,
+                                    row.get::<_, i64>(6)?,
+                                    row.get::<_, String>(7)?,
+                                ))
+                            },
+                        )
+                        .optional()
+                        .map_err(storage)?;
+                    row.map(
+                        |(fname, fcode, wname, wcode, note, status, revision, farmer_id)| {
+                            let (name, code) = if farmer_id == entry.party_id.to_string() {
+                                (wname, wcode)
+                            } else {
+                                (fname, fcode)
+                            };
+                            LedgerDetail {
+                                counterparty: Some(match code {
+                                    Some(code) => format!("{name} ({code})"),
+                                    None => name,
+                                }),
+                                note,
+                                edited: revision > 1,
+                                cancelled: status == "voided",
+                                ..Default::default()
+                            }
+                        },
+                    )
+                }
+                "payment" => conn
+                    .query_row(
+                        "SELECT method,reference,status,revision FROM payments WHERE id=?1",
+                        params![source],
+                        |row| {
+                            Ok((
+                                row.get::<_, String>(0)?,
+                                row.get::<_, Option<String>>(1)?,
+                                row.get::<_, String>(2)?,
+                                row.get::<_, i64>(3)?,
+                            ))
+                        },
+                    )
+                    .optional()
+                    .map_err(storage)?
+                    .map(|(method, reference, status, revision)| LedgerDetail {
+                        method: Some(method),
+                        reference,
+                        edited: revision > 1,
+                        cancelled: status == "voided",
+                        ..Default::default()
+                    }),
+                "opening_balance" => conn
+                    .query_row(
+                        "SELECT reference FROM opening_balances WHERE id=?1",
+                        params![source],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .optional()
+                    .map_err(storage)?
+                    .map(|reference| LedgerDetail {
+                        reference: if reference.is_empty() || reference == "enrollment" {
+                            None
+                        } else {
+                            Some(reference)
+                        },
+                        ..Default::default()
+                    }),
+                _ => None,
+            };
+            if let Some(mut detail) = detail {
+                if entry.source_type == "sale" {
+                    let mut stmt = conn
+                        .prepare("SELECT item_name_snapshot,quantity,unit_name_snapshot,unit_price FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
+                        .map_err(storage)?;
+                    let lines = stmt
+                        .query_map(params![source], |row| {
+                            Ok((
+                                row.get::<_, String>(0)?,
+                                row.get::<_, String>(1)?,
+                                row.get::<_, String>(2)?,
+                                row.get::<_, String>(3)?,
+                            ))
+                        })
+                        .map_err(storage)?;
+                    for line in lines {
+                        let (item_name, quantity, unit_name, unit_price) = line.map_err(storage)?;
+                        detail.lines.push(LedgerDetailLine {
+                            item_name,
+                            quantity,
+                            unit_name,
+                            unit_price: parse_money(&unit_price)?,
+                        });
+                    }
+                }
+                entry.detail = Some(detail);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1952,6 +2074,7 @@ impl Store for SqliteStore {
                 created_at: now(),
                 reversal_of: None,
                 running_balance: Self::party_balance(conn, party_id)?,
+                detail: None,
             })
         })
     }
@@ -1995,8 +2118,11 @@ impl Store for SqliteStore {
                     created_at: row.7,
                     reversal_of: row.8.as_deref().map(parse_uuid).transpose()?,
                     running_balance: running,
+                    detail: None,
                 });
             }
+            drop(stmt);
+            Self::enrich_ledger_details(conn, &mut views)?;
             Ok(views)
         })
     }
@@ -2165,9 +2291,11 @@ impl Store for SqliteStore {
                     created_at: row.7,
                     reversal_of: row.8.as_deref().map(parse_uuid).transpose()?,
                     running_balance: running,
+                    detail: None,
                 });
             }
             drop(stmt);
+            Self::enrich_ledger_details(conn, &mut ledger_all)?;
             let needle = search.to_lowercase();
             let mut ledger: Vec<LedgerEntryView> = ledger_all
                 .into_iter()
@@ -2349,12 +2477,13 @@ impl Store for SqliteStore {
                 name: String,
                 phone: Option<String>,
                 active: bool,
+                has_photo: bool,
             }
 
             let parties = {
                 let mut stmt = conn
                     .prepare(
-                        "SELECT id,code,kind,name,phone,active FROM parties WHERE merged_into_id IS NULL ORDER BY kind,name,code",
+                        "SELECT id,code,kind,name,phone,active,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id) FROM parties WHERE merged_into_id IS NULL ORDER BY kind,name,code",
                     )
                     .map_err(storage)?;
                 let rows = stmt
@@ -2366,6 +2495,7 @@ impl Store for SqliteStore {
                             name: row.get(3)?,
                             phone: row.get(4)?,
                             active: row.get::<_, i64>(5)? != 0,
+                            has_photo: row.get::<_, i64>(6)? != 0,
                         })
                     })
                     .map_err(storage)?;
@@ -2544,6 +2674,7 @@ impl Store for SqliteStore {
                     age_days,
                     last_activity_date: last_activity_by_party.get(&party.id).cloned(),
                     last_payment_date: last_payment_by_party.get(&party.id).cloned(),
+                    has_photo: party.has_photo,
                 });
             }
 
@@ -2611,12 +2742,12 @@ impl Store for SqliteStore {
             let backup_age_days = last_backup_at.as_deref().and_then(|value| {
                 let date_text = value.get(0..10)?;
                 let backup_date = chrono::NaiveDate::parse_from_str(date_text, "%Y-%m-%d").ok()?;
-                let today = Utc::now().date_naive();
+                let today = chrono::Local::now().date_naive();
                 Some((today - backup_date).num_days().max(0))
             });
             let backup_status = match backup_age_days {
                 None => "missing",
-                Some(days) if days <= 7 => "recent",
+                Some(days) if days <= 1 => "recent",
                 Some(_) => "old",
             }
             .to_string();

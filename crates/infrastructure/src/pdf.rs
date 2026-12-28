@@ -1003,13 +1003,20 @@ impl Builder {
     }
 
     fn totals_block(&mut self, title: &str, rows: Vec<(String, String, bool)>) {
+        // Compact closing block aligned under the Amount/Balance
+        // columns (audit 2026-12-28): label and value sit close
+        // together instead of scattered across the full page width.
+        let block_w = 262.0;
+        let box_x = PAGE_W - MARGIN - block_w;
+        let label_w = 150.0;
+        let value_w = block_w - label_w - 8.0;
         let prepared: Vec<(Vec<String>, String, bool)> = rows
             .into_iter()
             .map(|(label, value, strong)| {
                 (
                     wrap(
                         &label,
-                        185.0,
+                        label_w,
                         if strong {
                             Weight::Semibold
                         } else {
@@ -1024,15 +1031,24 @@ impl Builder {
             .collect();
         let rows_h: f32 = prepared
             .iter()
-            .map(|(lines, _, _)| (lines.len() as f32 * 10.2 + 3.8).max(14.0))
+            .map(|(lines, _, _)| (lines.len() as f32 * 10.2 + 3.3).max(13.5))
             .sum();
-        self.ensure(15.0 + rows_h + 8.0);
-        self.section_title(title);
-        let box_x = MARGIN;
+        self.ensure(15.0 + rows_h + 6.0);
+        self.text(
+            box_x,
+            self.y + 10.0,
+            block_w,
+            10.0,
+            Weight::Semibold,
+            INK,
+            Align::Left,
+            title.to_string(),
+        );
+        self.y += 14.0;
         let mut y = self.y;
         self.line(box_x, y, PAGE_W - MARGIN, y, LINE, 0.6);
         for (label_lines, value, strong) in prepared.iter() {
-            let row_h = (label_lines.len() as f32 * 10.2 + 3.8).max(14.0);
+            let row_h = (label_lines.len() as f32 * 10.2 + 3.3).max(13.5);
             if *strong {
                 self.line(box_x, y + 1.5, PAGE_W - MARGIN, y + 1.5, INK, 0.7);
                 self.line(box_x, y + 3.5, PAGE_W - MARGIN, y + 3.5, INK, 0.7);
@@ -1045,8 +1061,8 @@ impl Builder {
             for (index, line) in label_lines.iter().enumerate() {
                 self.text(
                     box_x + 4.0,
-                    y + 10.4 + index as f32 * 10.2,
-                    360.0,
+                    y + 10.0 + index as f32 * 10.2,
+                    label_w,
                     8.5,
                     weight,
                     if *strong { INK } else { MUTED },
@@ -1055,13 +1071,13 @@ impl Builder {
                 );
             }
             let mut value_size = 9.0;
-            while value_size > 8.0 && text_width(value, weight, value_size) > 150.0 {
+            while value_size > 7.5 && text_width(value, weight, value_size) > value_w {
                 value_size -= 0.5;
             }
             self.text(
-                box_x + CONTENT_W - 154.0,
-                y + 10.4,
-                150.0,
+                box_x + label_w + 4.0,
+                y + 10.0,
+                value_w,
                 value_size,
                 weight,
                 INK,
@@ -1076,7 +1092,7 @@ impl Builder {
                 self.line(box_x, y, PAGE_W - MARGIN, y, LINE, 0.45);
             }
         }
-        self.y = y + 8.0;
+        self.y = y + 6.0;
     }
 
     fn finish(mut self) -> Vec<u8> {
@@ -1503,10 +1519,10 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.farmer, 112.0),
-                Column::left(labels.wholesaler, 112.0),
-                Column::left(labels.items, 177.28),
-                Column::right(labels.total, 72.0),
+                Column::left(labels.farmer, 104.0),
+                Column::left(labels.wholesaler, 104.0),
+                Column::left(labels.items, 185.28),
+                Column::right(labels.total, 80.0),
                 Column::left(labels.status, 58.0),
             ],
             rows,
@@ -1543,10 +1559,10 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.party, 170.0),
-                Column::left(labels.detail, 150.0),
-                Column::left(labels.reference, 82.0),
-                Column::right(labels.amount, 72.0),
+                Column::left(labels.party, 150.0),
+                Column::left(labels.detail, 170.0),
+                Column::left(labels.reference, 73.28),
+                Column::right(labels.amount, 80.0),
                 Column::left(labels.status, 57.28),
             ],
             rows,
@@ -1574,10 +1590,10 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.item, 221.28),
-                Column::right(labels.quantity, 110.0),
-                Column::right(labels.sales, 70.0),
-                Column::right(labels.total, 130.0),
+                Column::left(labels.item, 250.28),
+                Column::right(labels.quantity, 100.0),
+                Column::right(labels.sales, 60.0),
+                Column::right(labels.total, 121.0),
             ],
             rows,
         );
@@ -1678,6 +1694,57 @@ fn balance_label(party: &PartyView, labels: &Labels) -> &'static str {
             (PartyKind::Wholesaler, false) => labels.advance_received,
         }
     }
+}
+
+/// Movement cell with the real detail: counterparty and item lines for
+/// a sale, method and receipt number for money, reference for old due.
+/// Cancelled and edited are named plainly (audit 2026-12-28).
+fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String {
+    let base = movement_label(&entry.movement_type, bn);
+    let Some(detail) = &entry.detail else {
+        return base;
+    };
+    let mut parts = vec![base];
+    if let Some(counterparty) = &detail.counterparty {
+        parts[0] = format!("{} · {}", parts[0], counterparty);
+    }
+    if let Some(method) = &detail.method {
+        parts[0] = format!("{} · {}", parts[0], method_label(method, labels));
+    }
+    if let Some(reference) = &detail.reference {
+        if !reference.trim().is_empty() {
+            parts[0] = format!("{} · {} {}", parts[0], labels.reference, reference);
+        }
+    }
+    for line in &detail.lines {
+        parts.push(format!(
+            "{} {} {} × {}",
+            line.item_name,
+            plain_number(&line.quantity, bn),
+            line.unit_name,
+            money(line.unit_price, bn)
+        ));
+    }
+    if let Some(note) = &detail.note {
+        if !note.trim().is_empty() {
+            parts.push(note.clone());
+        }
+    }
+    let mut marks = Vec::new();
+    if detail.edited {
+        marks.push(if bn {
+            "সম্পাদিত"
+        } else {
+            "Edited"
+        });
+    }
+    if detail.cancelled && !entry.movement_type.ends_with("_reversal") {
+        marks.push(labels.cancelled);
+    }
+    if !marks.is_empty() {
+        parts.push(marks.join(" · "));
+    }
+    parts.join("\n")
 }
 
 pub fn party_ledger_pdf(
@@ -1815,13 +1882,8 @@ pub fn party_ledger_pdf(
         .filter(|amount| amount.is_sign_negative())
         .sum::<Decimal>()
         .abs();
-    doc.summary_band(vec![
-        (labels.opening.to_string(), money_decimal(opening, bn)),
-        (labels.added.to_string(), money_decimal(added, bn)),
-        (labels.settled.to_string(), money_decimal(settled, bn)),
-    ]);
-
-    doc.section_title(labels.movement);
+    // No summary band here: opening/added/settled/closing live once,
+    // in the compact closing block under the table (audit 2026-12-28).
     if ordered.is_empty() {
         doc.empty_state(labels.no_entries);
     } else {
@@ -1830,13 +1892,13 @@ pub fn party_ledger_pdf(
             .map(|entry| {
                 let date = match entry_time(&entry.created_at, options) {
                     Some(time) => {
-                        format!("{}, {}", format_date(&entry.business_date, options), time)
+                        format!("{} {}", format_date(&entry.business_date, options), time)
                     }
                     None => format_date(&entry.business_date, options),
                 };
                 vec![
                     Cell::muted(date),
-                    Cell::new(movement_label(&entry.movement_type, bn)),
+                    Cell::new(movement_detail(entry, &labels, bn)),
                     Cell::strong(signed_money(entry.amount, bn)),
                     Cell::strong(money(entry.running_balance, bn)),
                 ]
@@ -1844,10 +1906,10 @@ pub fn party_ledger_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.date, 125.0),
-                Column::left(labels.movement, 165.28),
-                Column::right(labels.amount, 115.0),
-                Column::right(labels.balance, 126.0),
+                Column::left(labels.date, 96.0),
+                Column::left(labels.movement, 269.28),
+                Column::right(labels.amount, 82.0),
+                Column::right(labels.balance, 84.0),
             ],
             rows,
         );
@@ -1871,17 +1933,17 @@ pub fn party_ledger_pdf(
         ],
     );
 
-    doc.ensure(30.0);
-    let signature_y = doc.y + 17.0;
+    doc.ensure(26.0);
+    let signature_y = doc.y + 14.0;
     for (x, label) in [
         (MARGIN, labels.prepared_by),
-        (PAGE_W - MARGIN - 190.0, labels.received_by),
+        (PAGE_W - MARGIN - 160.0, labels.received_by),
     ] {
-        doc.line(x, signature_y, x + 190.0, signature_y, MUTED, 0.7);
+        doc.line(x, signature_y, x + 160.0, signature_y, MUTED, 0.7);
         doc.text(
             x,
             signature_y + 10.0,
-            190.0,
+            160.0,
             8.0,
             Weight::Regular,
             MUTED,
