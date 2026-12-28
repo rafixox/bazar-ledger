@@ -1,67 +1,94 @@
 #![allow(clippy::expect_used)]
 
-use bazar_application::{CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput};
+use bazar_application::{
+    CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput, StoreProfile,
+};
 use bazar_domain::{PartyKind, PaymentDirection};
-use bazar_infrastructure::pdf::{daily_summary_pdf, party_ledger_pdf};
+use bazar_infrastructure::pdf::{
+    daily_pdf_filename, daily_summary_pdf, party_ledger_pdf, party_pdf_filename, PdfOptions,
+};
 use bazar_infrastructure::SqliteStore;
 use std::sync::Arc;
 
-fn assert_valid_pdf(bytes: &[u8], expected: &[&str]) {
-    assert!(bytes.starts_with(b"%PDF-1.4"), "PDF header");
-    assert!(bytes.ends_with(b"%%EOF\n"), "PDF EOF marker");
-    let text = String::from_utf8_lossy(bytes)
-        .replace("\\(", "(")
-        .replace("\\)", ")");
-    assert!(text.contains("/Type /Catalog"), "catalog object");
-    assert!(text.contains("/BaseFont /Helvetica"), "font object");
-    assert!(text.contains("startxref"), "xref table");
-    for needle in expected {
-        assert!(text.contains(needle), "PDF should contain {needle:?}");
-    }
-    let xref_start = text.rfind("startxref").expect("startxref");
-    let offset: usize = text[xref_start..]
-        .lines()
-        .nth(1)
-        .expect("xref offset line")
-        .trim()
+fn page_count(bytes: &[u8]) -> usize {
+    let text = String::from_utf8_lossy(bytes);
+    let marker = "/Type/Pages/Count ";
+    let start = text.find(marker).expect("pages object") + marker.len();
+    text[start..]
+        .chars()
+        .take_while(|ch| ch.is_ascii_digit())
+        .collect::<String>()
         .parse()
-        .expect("xref offset number");
-    assert_eq!(&bytes[offset..offset + 4], b"xref", "xref offset is exact");
+        .expect("page count")
+}
+
+fn assert_professional_pdf(bytes: &[u8]) {
+    assert!(bytes.starts_with(b"%PDF-"), "PDF header");
+    let text = String::from_utf8_lossy(bytes);
+    assert!(text.contains("%%EOF"), "PDF EOF marker");
+    assert!(text.contains("/MediaBox[0 0 595.28 841.89]"), "A4 page");
+    assert!(text.contains("IBMPlexSans"), "embedded IBM Plex Sans");
+    assert!(
+        text.contains("NotoSansBengali"),
+        "embedded Noto Sans Bengali"
+    );
+    assert!(text.contains("/ToUnicode"), "selectable Unicode text");
+    assert!(text.contains("/FontFile2"), "subset font embedded");
+    assert!(!text.contains("Helvetica"), "no Latin-only fallback font");
+    assert!(bytes.len() > 10_000, "real document, not a text dump");
+}
+
+fn store_profile() -> StoreProfile {
+    StoreProfile {
+        store_name: "রহিম ট্রেডার্স".to_string(),
+        owner_name: "মোঃ রহিম উদ্দিন".to_string(),
+        phone: Some("01700-000000".to_string()),
+        address: Some("কারওয়ান বাজার, ঢাকা".to_string()),
+    }
+}
+
+fn create_party(
+    service: &LedgerService,
+    kind: PartyKind,
+    name: &str,
+    opening: Option<&str>,
+) -> bazar_application::PartyView {
+    service
+        .create_party(CreateParty {
+            kind,
+            name: name.to_string(),
+            phone: Some(
+                match kind {
+                    PartyKind::Farmer => "01712345678",
+                    PartyKind::Wholesaler => "01912345678",
+                }
+                .to_string(),
+            ),
+            address: Some("চরপাড়া, ময়মনসিংহ".to_string()),
+            confirm_distinct: false,
+            opening_balance: opening.map(str::to_string),
+            business_date: opening.map(|_| "2026-12-01".to_string()),
+        })
+        .expect("party")
 }
 
 #[test]
-fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
-    let store = Arc::new(SqliteStore::in_memory().expect("store"));
-    let service = LedgerService::new(store);
-    let farmer = service
-        .create_party(CreateParty {
-            kind: PartyKind::Farmer,
-            name: "Rahim Uddin".to_string(),
-            phone: Some("01712345678".to_string()),
-            address: Some("Charpara".to_string()),
-            confirm_distinct: false,
-            opening_balance: Some("750".to_string()),
-            business_date: Some("2026-12-01".to_string()),
-        })
-        .expect("farmer");
-    let wholesaler = service
-        .create_party(CreateParty {
-            kind: PartyKind::Wholesaler,
-            name: "Karim Traders".to_string(),
-            phone: None,
-            address: None,
-            confirm_distinct: false,
-            opening_balance: None,
-            business_date: None,
-        })
-        .expect("wholesaler");
-    let item = service.create_item("Potato").expect("item");
+fn daily_and_party_pdfs_embed_bangla_fonts_and_reconcile() {
+    let service = LedgerService::new(Arc::new(SqliteStore::in_memory().expect("store")));
+    let farmer = create_party(
+        &service,
+        PartyKind::Farmer,
+        "মোঃ আব্দুর রহিম ও ক্ষুদ্র কৃষি পরিবার",
+        Some("750"),
+    );
+    let wholesaler = create_party(&service, PartyKind::Wholesaler, "আক্তার এন্টারপ্রাইজ", None);
+    let item = service.create_item("সবুজ মরিচ").expect("item");
     let unit = service
         .list_units()
         .expect("units")
         .into_iter()
-        .find(|unit| unit.symbol == "bag")
-        .expect("bag");
+        .find(|unit| unit.symbol == "kg")
+        .expect("kg");
     service
         .record_sale(RecordSale {
             farmer_id: farmer.id,
@@ -71,8 +98,8 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
             lines: vec![SaleLineInput {
                 item_id: item.id,
                 unit_id: unit.id,
-                quantity: "10".to_string(),
-                unit_price: Some("400".to_string()),
+                quantity: "100".to_string(),
+                unit_price: Some("40".to_string()),
             }],
         })
         .expect("sale");
@@ -89,6 +116,8 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
         .expect("payment");
 
     let dashboard = service.dashboard("2026-12-26").expect("dashboard");
+    assert_eq!(dashboard.turnover.to_string(), "4000.00");
+    assert_eq!(dashboard.farmer_payable.to_string(), "1750.00");
     let sales = service
         .list_sales(Some("2026-12-26"), "", None, 100, 0)
         .map(|page| page.items)
@@ -100,55 +129,72 @@ fn daily_summary_and_party_ledger_pdfs_contain_reconciled_totals() {
     let activity = service
         .item_activity("2026-12-26", "2026-12-26")
         .expect("activity");
-    let daily = daily_summary_pdf(None, &dashboard, &sales, &payments, &activity);
-    assert_valid_pdf(
-        &daily,
-        &[
-            "Bazar Ledger daily summary - 2026-12-26",
-            "Turnover (BDT): 4000.00",
-            "Farmer payable (BDT): 1750.00",
-            "Rahim Uddin -> Karim Traders : 4000.00 BDT",
-            "Potato",
-        ],
-    );
-
+    let profile = store_profile();
     let party = service.get_party(farmer.id).expect("party");
+    assert_eq!(party.balance.to_string(), "1750.00");
     let entries = service.party_ledger(farmer.id).expect("ledger");
-    let ledger = party_ledger_pdf(None, &party, &entries);
-    assert_valid_pdf(
-        &ledger,
-        &[
-            "Party: F-0001 Rahim Uddin",
-            "Current balance (BDT): 1750.00",
-            "opening_balance",
-            "farmer_payable_increase",
-            "farmer_payment",
-        ],
+    for options in [PdfOptions::english(), PdfOptions::bangla()] {
+        let daily = daily_summary_pdf(
+            Some(&profile),
+            &dashboard,
+            &sales,
+            &payments,
+            &activity,
+            &options,
+        );
+        assert_professional_pdf(&daily);
+        assert_eq!(page_count(&daily), 1);
+        let ledger = party_ledger_pdf(Some(&profile), &party, &entries, &options);
+        assert_professional_pdf(&ledger);
+        assert_eq!(page_count(&ledger), 1);
+    }
+    assert_eq!(
+        daily_pdf_filename(Some(&profile), "2026-12-26"),
+        "রহিম-ট্রেডার্স-daily-summary-2026-12-26.pdf"
     );
+    assert!(party_pdf_filename(Some(&profile), &party).contains("F-0001"));
 }
 
 #[test]
-fn long_ledger_paginates() {
-    let store = Arc::new(SqliteStore::in_memory().expect("store"));
-    let service = LedgerService::new(store);
-    let farmer = service
-        .create_party(CreateParty {
-            kind: PartyKind::Farmer,
-            name: "Busy Farmer".to_string(),
-            phone: None,
-            address: None,
-            confirm_distinct: false,
-            opening_balance: None,
-            business_date: None,
-        })
-        .expect("farmer");
-    for index in 0..60 {
+fn long_ledger_paginates_with_repeated_structure() {
+    let service = LedgerService::new(Arc::new(SqliteStore::in_memory().expect("store")));
+    let farmer = create_party(&service, PartyKind::Farmer, "ব্যস্ত কৃষক", None);
+    for index in 0..80 {
         service
             .opening_balance(farmer.id, "10", "2026-12-01", &format!("entry {index}"))
             .expect("opening entry");
     }
     let party = service.get_party(farmer.id).expect("party");
+    assert_eq!(party.balance.to_string(), "800.00");
     let entries = service.party_ledger(farmer.id).expect("ledger");
-    let pdf = party_ledger_pdf(None, &party, &entries);
-    assert_valid_pdf(&pdf, &["page 1 of 2", "page 2 of 2", "600.00"]);
+    let pdf = party_ledger_pdf(
+        Some(&store_profile()),
+        &party,
+        &entries,
+        &PdfOptions::bangla(),
+    );
+    assert_professional_pdf(&pdf);
+    assert!(page_count(&pdf) >= 3, "long ledger spans pages");
+}
+
+#[test]
+fn empty_daily_and_party_pdfs_have_proper_empty_states() {
+    let service = LedgerService::new(Arc::new(SqliteStore::in_memory().expect("store")));
+    let farmer = create_party(&service, PartyKind::Farmer, "নতুন কৃষক", None);
+    let dashboard = service.dashboard("2026-12-26").expect("dashboard");
+    let profile = store_profile();
+    let daily = daily_summary_pdf(
+        Some(&profile),
+        &dashboard,
+        &[],
+        &[],
+        &[],
+        &PdfOptions::bangla(),
+    );
+    assert_professional_pdf(&daily);
+    assert_eq!(page_count(&daily), 1);
+    let party = service.get_party(farmer.id).expect("party");
+    let ledger = party_ledger_pdf(Some(&profile), &party, &[], &PdfOptions::bangla());
+    assert_professional_pdf(&ledger);
+    assert_eq!(page_count(&ledger), 1);
 }

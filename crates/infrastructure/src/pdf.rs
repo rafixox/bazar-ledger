@@ -1,144 +1,1434 @@
 use bazar_application::{
     Dashboard, ItemActivity, LedgerEntryView, PartyView, PaymentView, SaleView, StoreProfile,
 };
+use bazar_domain::{Money, PartyKind, PaymentDirection, RecordStatus};
+use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
+use krilla::color::rgb;
+use krilla::geom::{PathBuilder, Point, Rect};
+use krilla::metadata::Metadata;
+use krilla::num::NormalizedF32;
+use krilla::page::PageSettings;
+use krilla::paint::{Fill, Stroke};
+use krilla::text::{Font, TextDirection};
+use krilla::Document;
+use rust_decimal::Decimal;
+use std::collections::HashMap;
+use std::sync::Arc;
 
-const LINES_PER_PAGE: usize = 46;
-const MAX_LINE_CHARS: usize = 112;
+const PAGE_W: f32 = 595.28;
+const PAGE_H: f32 = 841.89;
+const MARGIN: f32 = 42.0;
+const CONTENT_W: f32 = PAGE_W - MARGIN * 2.0;
+const CONTENT_BOTTOM: f32 = 788.0;
+const GREEN: (u8, u8, u8) = (20, 83, 45);
+const GREEN_DARK: (u8, u8, u8) = (13, 59, 31);
+const INK: (u8, u8, u8) = (23, 33, 26);
+const MUTED: (u8, u8, u8) = (91, 107, 96);
+const LINE: (u8, u8, u8) = (216, 222, 216);
+const BAND: (u8, u8, u8) = (238, 244, 238);
+const ZEBRA: (u8, u8, u8) = (247, 249, 247);
+const AMBER: (u8, u8, u8) = (232, 163, 61);
+const RED: (u8, u8, u8) = (156, 58, 28);
+const WHITE: (u8, u8, u8) = (255, 255, 255);
 
-fn pdf_text(value: &str) -> String {
-    let mut text = String::new();
-    for ch in value.chars() {
-        match ch {
-            '(' | ')' | '\\' => {
-                text.push('\\');
-                text.push(ch);
-            }
-            '\u{20}'..='\u{7e}' => text.push(ch),
-            _ => text.push('?'),
-        }
-    }
-    text
+const PLEX_REGULAR: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf");
+const PLEX_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf");
+const NOTO_REGULAR: &[u8] = include_bytes!("../assets/fonts/NotoSansBengali-Regular.ttf");
+const NOTO_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/NotoSansBengali-SemiBold.ttf");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfLocale {
+    English,
+    Bangla,
 }
 
-fn wrap_line(value: &str) -> Vec<String> {
-    let mut wrapped = Vec::new();
-    let mut current = String::new();
-    for word in value.split_whitespace() {
-        if current.is_empty() {
-            current = word.to_string();
-        } else if current.chars().count() + 1 + word.chars().count() <= MAX_LINE_CHARS {
-            current.push(' ');
-            current.push_str(word);
-        } else {
-            wrapped.push(current);
-            current = word.to_string();
-        }
-        while current.chars().count() > MAX_LINE_CHARS {
-            let head: String = current.chars().take(MAX_LINE_CHARS).collect();
-            let tail: String = current.chars().skip(MAX_LINE_CHARS).collect();
-            wrapped.push(head);
-            current = tail;
-        }
-    }
-    if !current.is_empty() || wrapped.is_empty() {
-        wrapped.push(current);
-    }
-    wrapped
+#[derive(Debug, Clone)]
+pub struct PdfOptions {
+    pub locale: PdfLocale,
+    pub date_format: String,
+    pub time_format: String,
+    pub app_version: String,
+    pub generated_at: Option<DateTime<Local>>,
 }
 
-fn has_non_latin(value: &str) -> bool {
-    value.chars().any(|ch| !('\u{20}'..='\u{7e}').contains(&ch))
+impl PdfOptions {
+    pub fn english() -> Self {
+        Self {
+            locale: PdfLocale::English,
+            date_format: "d-mmm-yy".to_string(),
+            time_format: "12h".to_string(),
+            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            generated_at: None,
+        }
+    }
+
+    pub fn bangla() -> Self {
+        Self {
+            locale: PdfLocale::Bangla,
+            ..Self::english()
+        }
+    }
+
+    pub fn from_preferences(
+        locale: Option<&str>,
+        date_format: Option<&str>,
+        time_format: Option<&str>,
+        app_version: &str,
+    ) -> Self {
+        Self {
+            locale: if locale == Some("bn") {
+                PdfLocale::Bangla
+            } else {
+                PdfLocale::English
+            },
+            date_format: date_format.unwrap_or("d-mmm-yy").to_string(),
+            time_format: time_format.unwrap_or("12h").to_string(),
+            app_version: app_version.to_string(),
+            generated_at: None,
+        }
+    }
+
+    fn bn(&self) -> bool {
+        self.locale == PdfLocale::Bangla
+    }
+
+    fn generated(&self) -> DateTime<Local> {
+        self.generated_at.unwrap_or_else(Local::now)
+    }
 }
 
-fn render_pdf(title: &str, lines: &[String]) -> Vec<u8> {
-    let wrapped: Vec<String> = lines.iter().flat_map(|line| wrap_line(line)).collect();
-    let pages: Vec<&[String]> = if wrapped.is_empty() {
-        vec![&[]]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Weight {
+    Regular,
+    Semibold,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Align {
+    Left,
+    Right,
+}
+
+#[derive(Clone)]
+enum Op {
+    Text {
+        x: f32,
+        y: f32,
+        width: f32,
+        size: f32,
+        weight: Weight,
+        color: (u8, u8, u8),
+        align: Align,
+        text: String,
+    },
+    Rect {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        fill: Option<(u8, u8, u8)>,
+        stroke: Option<(u8, u8, u8)>,
+        radius: f32,
+    },
+    Line {
+        x1: f32,
+        y1: f32,
+        x2: f32,
+        y2: f32,
+        color: (u8, u8, u8),
+        width: f32,
+    },
+    Logo {
+        x: f32,
+        y: f32,
+        size: f32,
+    },
+}
+
+struct Labels {
+    daily_title: &'static str,
+    party_title: &'static str,
+    sale_date: &'static str,
+    generated: &'static str,
+    total_sales: &'static str,
+    received: &'static str,
+    paid: &'static str,
+    due_farmers: &'static str,
+    due_wholesalers: &'static str,
+    saved_sales: &'static str,
+    sales: &'static str,
+    farmer: &'static str,
+    wholesaler: &'static str,
+    items: &'static str,
+    total: &'static str,
+    status: &'static str,
+    saved: &'static str,
+    cancelled: &'static str,
+    no_sales: &'static str,
+    payments: &'static str,
+    party: &'static str,
+    detail: &'static str,
+    reference: &'static str,
+    amount: &'static str,
+    no_payments: &'static str,
+    item_activity: &'static str,
+    item: &'static str,
+    quantity: &'static str,
+    no_items: &'static str,
+    check: &'static str,
+    saved_sales_total: &'static str,
+    cancelled_sales: &'static str,
+    received_total: &'static str,
+    paid_total: &'static str,
+    kind_farmer: &'static str,
+    kind_wholesaler: &'static str,
+    phone: &'static str,
+    address: &'static str,
+    opening: &'static str,
+    added: &'static str,
+    settled: &'static str,
+    closing: &'static str,
+    date: &'static str,
+    movement: &'static str,
+    balance: &'static str,
+    no_entries: &'static str,
+    prepared_by: &'static str,
+    received_by: &'static str,
+    page: &'static str,
+    of: &'static str,
+    paid_to_farmer: &'static str,
+    received_from_wholesaler: &'static str,
+    cash: &'static str,
+    bank: &'static str,
+    mobile: &'static str,
+    cheque: &'static str,
+    entries: &'static str,
+    period: &'static str,
+    all_entries: &'static str,
+    payable_due: &'static str,
+    advance_paid: &'static str,
+    outstanding_due: &'static str,
+    advance_received: &'static str,
+    settled_balance: &'static str,
+}
+
+fn labels(bn: bool) -> Labels {
+    if bn {
+        Labels {
+            daily_title: "দৈনিক সারসংক্ষেপ",
+            party_title: "পার্টি লেজার",
+            sale_date: "বিক্রির তারিখ",
+            generated: "তৈরি করা হয়েছে",
+            total_sales: "মোট বিক্রি",
+            received: "পাইকারের কাছ থেকে পাওয়া",
+            paid: "কৃষককে দেওয়া",
+            due_farmers: "কৃষকের পাওনা",
+            due_wholesalers: "পাইকারের কাছে বাকি",
+            saved_sales: "সংরক্ষিত বিক্রি",
+            sales: "বিক্রি",
+            farmer: "কৃষক",
+            wholesaler: "পাইকার",
+            items: "পণ্য",
+            total: "মোট",
+            status: "অবস্থা",
+            saved: "সংরক্ষিত",
+            cancelled: "বাতিল",
+            no_sales: "এই তারিখে কোনো বিক্রি নেই।",
+            payments: "পেমেন্ট ও রসিদ",
+            party: "পার্টি",
+            detail: "বিবরণ",
+            reference: "রসিদ নং",
+            amount: "পরিমাণ",
+            no_payments: "এই তারিখে কোনো পেমেন্ট নেই।",
+            item_activity: "পণ্য অনুযায়ী বিক্রি",
+            item: "পণ্য",
+            quantity: "পরিমাণ",
+            no_items: "এই তারিখে কোনো পণ্য বিক্রি হয়নি।",
+            check: "হিসাব মিলিয়ে দেখা",
+            saved_sales_total: "সংরক্ষিত বিক্রির মোট",
+            cancelled_sales: "বাতিল বিক্রি (মোটে ধরা হয়নি)",
+            received_total: "পাওয়া টাকার মোট",
+            paid_total: "দেওয়া টাকার মোট",
+            kind_farmer: "কৃষক",
+            kind_wholesaler: "পাইকার",
+            phone: "ফোন",
+            address: "গ্রাম / ঠিকানা",
+            opening: "শুরুর বাকি",
+            added: "যোগ হয়েছে",
+            settled: "পরিশোধ হয়েছে",
+            closing: "শেষ বাকি",
+            date: "তারিখ",
+            movement: "লেনদেন",
+            balance: "বাকি",
+            no_entries: "এই পার্টির এখনো কোনো লেনদেন নেই।",
+            prepared_by: "তৈরি করেছেন",
+            received_by: "বুঝে পেয়েছেন",
+            page: "পৃষ্ঠা",
+            of: "/",
+            paid_to_farmer: "কৃষককে দেওয়া",
+            received_from_wholesaler: "পাইকারের কাছ থেকে পাওয়া",
+            cash: "নগদ",
+            bank: "ব্যাংক",
+            mobile: "মোবাইল ব্যাংকিং",
+            cheque: "চেক",
+            entries: "লেনদেন",
+            period: "সময়কাল",
+            all_entries: "সব লেনদেন",
+            payable_due: "পাওনা বাকি",
+            advance_paid: "অগ্রিম দেওয়া",
+            outstanding_due: "বকেয়া",
+            advance_received: "অগ্রিম পাওয়া",
+            settled_balance: "পরিশোধিত",
+        }
     } else {
-        wrapped.chunks(LINES_PER_PAGE).collect()
-    };
-    let page_count = pages.len();
-    let font_id = 3 + page_count * 2;
-    let mut objects: Vec<Vec<u8>> = Vec::new();
-    objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
-    let kids = (0..page_count)
-        .map(|index| format!("{} 0 R", 3 + index * 2))
-        .collect::<Vec<_>>()
-        .join(" ");
-    objects.push(format!("<< /Type /Pages /Kids [{kids}] /Count {page_count} >>").into_bytes());
-    for (index, page_lines) in pages.iter().enumerate() {
-        let content_id = 4 + index * 2;
-        objects.push(
-            format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {content_id} 0 R >>"
-            )
-            .into_bytes(),
-        );
-        let mut content = String::from("BT /F1 16 Tf 48 794 Td ");
-        content.push_str(&format!("({}) Tj /F1 10 Tf 0 -26 Td ", pdf_text(title)));
-        for line in page_lines.iter() {
-            content.push_str(&format!("({}) Tj 0 -15 Td ", pdf_text(line)));
+        Labels {
+            daily_title: "Daily summary",
+            party_title: "Party ledger",
+            sale_date: "Sale date",
+            generated: "Generated",
+            total_sales: "Total sales",
+            received: "Received from wholesalers",
+            paid: "Paid to farmers",
+            due_farmers: "Due to farmers",
+            due_wholesalers: "Due from wholesalers",
+            saved_sales: "Saved sales",
+            sales: "Sales",
+            farmer: "Farmer",
+            wholesaler: "Wholesaler",
+            items: "Items",
+            total: "Total",
+            status: "Status",
+            saved: "Saved",
+            cancelled: "Cancelled",
+            no_sales: "No sales recorded for this date.",
+            payments: "Payments and receipts",
+            party: "Party",
+            detail: "Detail",
+            reference: "Receipt no.",
+            amount: "Amount",
+            no_payments: "No payments recorded for this date.",
+            item_activity: "Item activity by unit",
+            item: "Item",
+            quantity: "Quantity",
+            no_items: "No item activity for this date.",
+            check: "Reconciliation",
+            saved_sales_total: "Saved sales total",
+            cancelled_sales: "Cancelled sales (not in total)",
+            received_total: "Received total",
+            paid_total: "Paid total",
+            kind_farmer: "Farmer",
+            kind_wholesaler: "Wholesaler",
+            phone: "Phone",
+            address: "Village / address",
+            opening: "Opening balance",
+            added: "Added",
+            settled: "Settled",
+            closing: "Closing balance",
+            date: "Date",
+            movement: "Movement",
+            balance: "Balance",
+            no_entries: "No ledger entries for this party yet.",
+            prepared_by: "Prepared by",
+            received_by: "Received by",
+            page: "Page",
+            of: "of",
+            paid_to_farmer: "Paid to farmer",
+            received_from_wholesaler: "Received from wholesaler",
+            cash: "Cash",
+            bank: "Bank",
+            mobile: "Mobile banking",
+            cheque: "Cheque",
+            entries: "Entries",
+            period: "Period",
+            all_entries: "All entries",
+            payable_due: "Payable due",
+            advance_paid: "Advance paid",
+            outstanding_due: "Outstanding due",
+            advance_received: "Advance received",
+            settled_balance: "Settled",
         }
-        content.push_str(&format!(
-            "/F1 8 Tf 0 -24 Td (Bazar Ledger - page {} of {}) Tj ET",
-            index + 1,
-            page_count
-        ));
-        objects.push(
-            format!(
-                "<< /Length {} >>\nstream\n{}\nendstream",
-                content.len(),
-                content
-            )
-            .into_bytes(),
-        );
     }
-    objects.push(
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
-            .to_vec(),
-    );
-
-    let mut pdf = Vec::from(&b"%PDF-1.4\n"[..]);
-    let mut offsets = Vec::new();
-    for (index, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
-        pdf.extend_from_slice(object);
-        pdf.extend_from_slice(b"\nendobj\n");
-    }
-    let xref = pdf.len();
-    pdf.extend_from_slice(format!("xref\n0 {}\n", objects.len() + 1).as_bytes());
-    pdf.extend_from_slice(b"0000000000 65535 f \n");
-    for offset in offsets {
-        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    pdf.extend_from_slice(
-        format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            objects.len() + 1
-        )
-        .as_bytes(),
-    );
-    pdf
 }
 
-fn store_lines(store: Option<&StoreProfile>) -> Vec<String> {
+fn font_bytes(weight: Weight, bengali: bool) -> &'static [u8] {
+    match (weight, bengali) {
+        (Weight::Regular, false) => PLEX_REGULAR,
+        (Weight::Semibold, false) => PLEX_SEMIBOLD,
+        (Weight::Regular, true) => NOTO_REGULAR,
+        (Weight::Semibold, true) => NOTO_SEMIBOLD,
+    }
+}
+
+fn is_bengali(ch: char) -> bool {
+    ('\u{0980}'..='\u{09ff}').contains(&ch)
+}
+
+/// Split into single-script runs. Krilla shapes one script per run, and
+/// Bengali conjuncts and vowel signs only form correctly when the run
+/// handed to the shaper is Bengali. Neutral characters (spaces and
+/// punctuation) stay with the run before them.
+fn segments(text: &str) -> Vec<(bool, String)> {
+    let mut runs: Vec<(bool, String)> = Vec::new();
+    for ch in text.chars() {
+        let bengali = if is_bengali(ch) {
+            Some(true)
+        } else if ch.is_alphanumeric() {
+            Some(false)
+        } else {
+            None
+        };
+        match bengali {
+            Some(kind) => {
+                if let Some((last_kind, last)) = runs.last_mut() {
+                    if *last_kind == kind {
+                        last.push(ch);
+                        continue;
+                    }
+                }
+                runs.push((kind, ch.to_string()));
+            }
+            None => {
+                if let Some((_, last)) = runs.last_mut() {
+                    last.push(ch);
+                } else {
+                    runs.push((false, ch.to_string()));
+                }
+            }
+        }
+    }
+    runs
+}
+
+fn shaped_width(text: &str, weight: Weight, bengali: bool, size: f32) -> f32 {
+    let bytes = font_bytes(weight, bengali);
+    let Some(face) = rustybuzz::Face::from_slice(bytes, 0) else {
+        return text.chars().count() as f32 * size * 0.55;
+    };
+    let units = face.units_per_em() as f32;
+    let mut buffer = rustybuzz::UnicodeBuffer::new();
+    buffer.push_str(text);
+    buffer.guess_segment_properties();
+    let shaped = rustybuzz::shape(&face, &[], buffer);
+    shaped
+        .glyph_positions()
+        .iter()
+        .map(|pos| pos.x_advance as f32)
+        .sum::<f32>()
+        / units
+        * size
+}
+
+fn text_width(text: &str, weight: Weight, size: f32) -> f32 {
+    segments(text)
+        .iter()
+        .map(|(bengali, run)| shaped_width(run, weight, *bengali, size))
+        .sum()
+}
+
+/// Split a long word without breaking a Bengali cluster: a consonant
+/// joined by a virama, or carrying a vowel sign, stays together.
+fn clusters(word: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut previous_virama = false;
+    for ch in word.chars() {
+        let combining = matches!(ch,
+            '\u{0981}'..='\u{0983}'
+            | '\u{09bc}'
+            | '\u{09be}'..='\u{09c4}'
+            | '\u{09c7}'..='\u{09c8}'
+            | '\u{09cb}'..='\u{09cd}'
+            | '\u{09d7}'
+            | '\u{09e2}'..='\u{09e3}'
+            | '\u{09fe}'
+            | '\u{200c}'..='\u{200d}'
+            | '\u{0300}'..='\u{036f}');
+        if (combining || previous_virama) && !out.is_empty() {
+            if let Some(last) = out.last_mut() {
+                last.push(ch);
+            }
+        } else {
+            out.push(ch.to_string());
+        }
+        previous_virama = ch == '\u{09cd}' || ch == '\u{200d}';
+    }
+    out
+}
+
+fn wrap(text: &str, width: f32, weight: Weight, size: f32) -> Vec<String> {
     let mut lines = Vec::new();
-    if let Some(store) = store {
-        lines.push(store.store_name.clone());
-        let mut contact = Vec::new();
-        if let Some(phone) = &store.phone {
-            contact.push(phone.clone());
+    for paragraph in text.split('\n') {
+        let mut current = String::new();
+        for word in paragraph.split_whitespace() {
+            let candidate = if current.is_empty() {
+                word.to_string()
+            } else {
+                format!("{current} {word}")
+            };
+            if text_width(&candidate, weight, size) <= width {
+                current = candidate;
+                continue;
+            }
+            if !current.is_empty() {
+                lines.push(std::mem::take(&mut current));
+            }
+            if text_width(word, weight, size) <= width {
+                current = word.to_string();
+            } else {
+                let mut piece = String::new();
+                for cluster in clusters(word) {
+                    let next = format!("{piece}{cluster}");
+                    if !piece.is_empty() && text_width(&next, weight, size) > width {
+                        lines.push(std::mem::take(&mut piece));
+                        piece = cluster;
+                    } else {
+                        piece = next;
+                    }
+                }
+                current = piece;
+            }
         }
-        if let Some(address) = &store.address {
-            contact.push(address.clone());
-        }
-        if !contact.is_empty() {
-            lines.push(contact.join(" | "));
-        }
+        lines.push(current);
+    }
+    if lines.is_empty() {
         lines.push(String::new());
     }
     lines
+}
+
+fn localize_digits(text: &str, bn: bool) -> String {
+    if !bn {
+        return text.to_string();
+    }
+    text.chars()
+        .map(|ch| match ch {
+            '0'..='9' => char::from_u32(0x09e6 + ch as u32 - '0' as u32).unwrap_or(ch),
+            _ => ch,
+        })
+        .collect()
+}
+
+/// Taka with lakh grouping, matching the app (en-IN / bn-BD).
+fn money(value: Money, bn: bool) -> String {
+    money_decimal(value.decimal(), bn)
+}
+
+fn money_decimal(value: Decimal, bn: bool) -> String {
+    let negative = value.is_sign_negative() && !value.is_zero();
+    let text = format!("{:.2}", value.abs());
+    let (whole, fraction) = text.split_once('.').unwrap_or((&text, "00"));
+    let digits: Vec<char> = whole.chars().collect();
+    let mut grouped = String::new();
+    for (index, digit) in digits.iter().enumerate() {
+        let remaining = digits.len() - index;
+        if index > 0 && (remaining == 3 || (remaining > 3 && remaining % 2 == 1)) {
+            grouped.push(',');
+        }
+        grouped.push(*digit);
+    }
+    let sign = if negative { "-" } else { "" };
+    localize_digits(&format!("{sign}৳{grouped}.{fraction}"), bn)
+}
+
+fn signed_money(value: Money, bn: bool) -> String {
+    if value.decimal().is_sign_positive() && !value.decimal().is_zero() {
+        format!("+{}", money(value, bn))
+    } else {
+        money(value, bn)
+    }
+}
+
+fn plain_number(text: &str, bn: bool) -> String {
+    localize_digits(text, bn)
+}
+
+fn format_date(iso: &str, options: &PdfOptions) -> String {
+    let Some(date) = NaiveDate::parse_from_str(&iso[..iso.len().min(10)], "%Y-%m-%d").ok() else {
+        return iso.to_string();
+    };
+    format_naive_date(date, options)
+}
+
+fn format_naive_date(date: NaiveDate, options: &PdfOptions) -> String {
+    let bn = options.bn();
+    let day = date.day();
+    let month = date.month();
+    let year = date.year();
+    let text = match options.date_format.as_str() {
+        "yyyy-mm-dd" => format!("{year:04}-{month:02}-{day:02}"),
+        "dd/mm/yyyy" => format!("{day:02}/{month:02}/{year:04}"),
+        "dd-mm-yyyy" => format!("{day:02}-{month:02}-{year:04}"),
+        "d-mmm-yyyy" => format!("{day} {} {year}", month_name(month, bn)),
+        _ => format!("{day} {} {:02}", month_name(month, bn), year % 100),
+    };
+    localize_digits(&text, bn)
+}
+
+fn month_name(month: u32, bn: bool) -> &'static str {
+    let en = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let bn_names = [
+        "জানু",
+        "ফেব্রু",
+        "মার্চ",
+        "এপ্রিল",
+        "মে",
+        "জুন",
+        "জুলাই",
+        "আগস্ট",
+        "সেপ্টে",
+        "অক্টো",
+        "নভে",
+        "ডিসে",
+    ];
+    let index = (month.saturating_sub(1) % 12) as usize;
+    if bn {
+        bn_names[index]
+    } else {
+        en[index]
+    }
+}
+
+fn format_time(hour: u32, minute: u32, options: &PdfOptions) -> String {
+    let bn = options.bn();
+    let text = if options.time_format == "24h" {
+        format!("{hour:02}:{minute:02}")
+    } else {
+        let suffix = if bn {
+            if hour < 12 {
+                "পূর্বাহ্ণ"
+            } else {
+                "অপরাহ্ণ"
+            }
+        } else if hour < 12 {
+            "AM"
+        } else {
+            "PM"
+        };
+        let hour12 = match hour % 12 {
+            0 => 12,
+            value => value,
+        };
+        format!("{hour12}:{minute:02} {suffix}")
+    };
+    localize_digits(&text, bn)
+}
+
+fn format_generated(options: &PdfOptions) -> String {
+    let generated = options.generated();
+    format!(
+        "{}, {}",
+        format_naive_date(generated.date_naive(), options),
+        format_time(generated.hour(), generated.minute(), options)
+    )
+}
+
+fn entry_time(created_at: &str, options: &PdfOptions) -> Option<String> {
+    let parsed = DateTime::parse_from_rfc3339(created_at).ok()?;
+    let local = parsed.with_timezone(&Local);
+    Some(format_time(local.hour(), local.minute(), options))
+}
+
+struct Builder {
+    pages: Vec<Vec<Op>>,
+    y: f32,
+    title: String,
+    store_name: String,
+    options: PdfOptions,
+}
+
+impl Builder {
+    fn new(title: String, store_name: String, options: PdfOptions) -> Self {
+        Self {
+            pages: vec![Vec::new()],
+            y: MARGIN,
+            title,
+            store_name,
+            options,
+        }
+    }
+
+    fn op(&mut self, op: Op) {
+        if let Some(page) = self.pages.last_mut() {
+            page.push(op);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn text(
+        &mut self,
+        x: f32,
+        y: f32,
+        width: f32,
+        size: f32,
+        weight: Weight,
+        color: (u8, u8, u8),
+        align: Align,
+        text: impl Into<String>,
+    ) {
+        self.op(Op::Text {
+            x,
+            y,
+            width,
+            size,
+            weight,
+            color,
+            align,
+            text: text.into(),
+        });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn rect(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        fill: Option<(u8, u8, u8)>,
+        stroke: Option<(u8, u8, u8)>,
+        radius: f32,
+    ) {
+        self.op(Op::Rect {
+            x,
+            y,
+            w,
+            h,
+            fill,
+            stroke,
+            radius,
+        });
+    }
+
+    fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, color: (u8, u8, u8), width: f32) {
+        self.op(Op::Line {
+            x1,
+            y1,
+            x2,
+            y2,
+            color,
+            width,
+        });
+    }
+
+    fn new_page(&mut self) {
+        self.pages.push(Vec::new());
+        self.y = MARGIN;
+        let title = self.title.clone();
+        let store = self.store_name.clone();
+        self.text(
+            MARGIN,
+            self.y + 9.0,
+            320.0,
+            9.0,
+            Weight::Semibold,
+            MUTED,
+            Align::Left,
+            title,
+        );
+        self.text(
+            PAGE_W - MARGIN - 220.0,
+            self.y + 9.0,
+            220.0,
+            9.0,
+            Weight::Regular,
+            MUTED,
+            Align::Right,
+            store,
+        );
+        self.line(
+            MARGIN,
+            self.y + 16.0,
+            PAGE_W - MARGIN,
+            self.y + 16.0,
+            LINE,
+            0.7,
+        );
+        self.y += 28.0;
+    }
+
+    fn ensure(&mut self, height: f32) {
+        if self.y + height > CONTENT_BOTTOM {
+            self.new_page();
+        }
+    }
+
+    fn header(&mut self, store: Option<&StoreProfile>, title: &str, meta: Vec<(String, String)>) {
+        let store_name = store
+            .map(|profile| profile.store_name.clone())
+            .unwrap_or_else(|| "Bazar Ledger".to_string());
+        self.op(Op::Logo {
+            x: MARGIN,
+            y: self.y,
+            size: 38.0,
+        });
+        let text_x = MARGIN + 48.0;
+        let mut cursor = self.y + 13.0;
+        for line in wrap(&store_name, 280.0, Weight::Semibold, 15.0) {
+            self.text(
+                text_x,
+                cursor,
+                280.0,
+                15.0,
+                Weight::Semibold,
+                INK,
+                Align::Left,
+                line,
+            );
+            cursor += 17.0;
+        }
+        if let Some(profile) = store {
+            let mut details = Vec::new();
+            if !profile.owner_name.trim().is_empty() {
+                details.push(profile.owner_name.clone());
+            }
+            if let Some(phone) = &profile.phone {
+                details.push(phone.clone());
+            }
+            if let Some(address) = &profile.address {
+                details.push(address.clone());
+            }
+            for line in wrap(&details.join("  |  "), 280.0, Weight::Regular, 8.5) {
+                if line.is_empty() {
+                    continue;
+                }
+                self.text(
+                    text_x,
+                    cursor,
+                    280.0,
+                    8.5,
+                    Weight::Regular,
+                    MUTED,
+                    Align::Left,
+                    line,
+                );
+                cursor += 11.0;
+            }
+        }
+        let meta_x = PAGE_W - MARGIN - 185.0;
+        self.text(
+            meta_x,
+            self.y + 14.0,
+            185.0,
+            16.0,
+            Weight::Semibold,
+            GREEN,
+            Align::Right,
+            title.to_string(),
+        );
+        let mut meta_y = self.y + 30.0;
+        for (label, value) in meta {
+            self.text(
+                meta_x,
+                meta_y,
+                185.0,
+                8.5,
+                Weight::Regular,
+                MUTED,
+                Align::Right,
+                format!("{label}: {value}"),
+            );
+            meta_y += 11.5;
+        }
+        self.y = cursor.max(meta_y).max(self.y + 44.0) + 8.0;
+        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, GREEN, 1.6);
+        self.y += 14.0;
+    }
+
+    fn summary_band(&mut self, metrics: Vec<(String, String)>) {
+        let columns = 3usize;
+        let rows = metrics.len().div_ceil(columns);
+        let cell_w = CONTENT_W / columns as f32;
+        let cell_h = 44.0;
+        self.ensure(rows as f32 * cell_h + 10.0);
+        let top = self.y;
+        self.rect(
+            MARGIN,
+            top,
+            CONTENT_W,
+            rows as f32 * cell_h,
+            Some(BAND),
+            Some(LINE),
+            4.0,
+        );
+        for (index, (label, value)) in metrics.iter().enumerate() {
+            let col = index % columns;
+            let row = index / columns;
+            let x = MARGIN + col as f32 * cell_w;
+            let y = top + row as f32 * cell_h;
+            if col > 0 {
+                self.line(x, y + 7.0, x, y + cell_h - 7.0, LINE, 0.7);
+            }
+            if row > 0 {
+                self.line(x + 10.0, y, x + cell_w - 10.0, y, LINE, 0.7);
+            }
+            let label_lines = wrap(label, cell_w - 20.0, Weight::Regular, 8.0);
+            self.text(
+                x + 10.0,
+                y + 15.0,
+                cell_w - 20.0,
+                8.0,
+                Weight::Regular,
+                MUTED,
+                Align::Left,
+                label_lines.first().cloned().unwrap_or_default(),
+            );
+            self.text(
+                x + 10.0,
+                y + 33.0,
+                cell_w - 20.0,
+                13.0,
+                Weight::Semibold,
+                INK,
+                Align::Left,
+                value.clone(),
+            );
+        }
+        self.y = top + rows as f32 * cell_h + 16.0;
+    }
+
+    fn section_title(&mut self, title: &str) {
+        self.ensure(58.0);
+        self.rect(MARGIN, self.y + 1.0, 3.0, 13.0, Some(AMBER), None, 1.0);
+        self.text(
+            MARGIN + 9.0,
+            self.y + 12.0,
+            CONTENT_W - 9.0,
+            11.5,
+            Weight::Semibold,
+            GREEN_DARK,
+            Align::Left,
+            title.to_string(),
+        );
+        self.y += 20.0;
+    }
+
+    fn empty_state(&mut self, message: &str) {
+        self.ensure(42.0);
+        self.rect(
+            MARGIN,
+            self.y,
+            CONTENT_W,
+            34.0,
+            Some(ZEBRA),
+            Some(LINE),
+            4.0,
+        );
+        self.text(
+            MARGIN + 12.0,
+            self.y + 21.0,
+            CONTENT_W - 24.0,
+            9.5,
+            Weight::Regular,
+            MUTED,
+            Align::Left,
+            message.to_string(),
+        );
+        self.y += 46.0;
+    }
+
+    fn table(&mut self, columns: &[Column], rows: Vec<Vec<Cell>>) {
+        let header_h = 22.0;
+        self.draw_table_header(columns, header_h);
+        for (row_index, row) in rows.iter().enumerate() {
+            let prepared: Vec<Vec<String>> = row
+                .iter()
+                .zip(columns.iter())
+                .map(|(cell, column)| wrap(&cell.text, column.width - 14.0, cell.weight, 9.0))
+                .collect();
+            let line_count = prepared.iter().map(Vec::len).max().unwrap_or(1);
+            let row_h = (line_count as f32 * 12.0 + 10.0).max(24.0);
+            if self.y + row_h > CONTENT_BOTTOM {
+                self.new_page();
+                self.draw_table_header(columns, header_h);
+            }
+            let top = self.y;
+            if row_index % 2 == 1 {
+                self.rect(MARGIN, top, CONTENT_W, row_h, Some(ZEBRA), None, 0.0);
+            }
+            let mut x = MARGIN;
+            for ((cell, column), lines) in row.iter().zip(columns.iter()).zip(prepared.iter()) {
+                for (line_index, line) in lines.iter().enumerate() {
+                    self.text(
+                        x + 7.0,
+                        top + 15.0 + line_index as f32 * 12.0,
+                        column.width - 14.0,
+                        9.0,
+                        cell.weight,
+                        cell.color,
+                        column.align,
+                        line.clone(),
+                    );
+                }
+                x += column.width;
+            }
+            self.line(MARGIN, top + row_h, PAGE_W - MARGIN, top + row_h, LINE, 0.6);
+            self.y = top + row_h;
+        }
+        self.y += 14.0;
+    }
+
+    fn draw_table_header(&mut self, columns: &[Column], height: f32) {
+        self.ensure(height + 24.0);
+        let top = self.y;
+        self.rect(MARGIN, top, CONTENT_W, height, Some(GREEN), None, 2.0);
+        let mut x = MARGIN;
+        for column in columns {
+            self.text(
+                x + 7.0,
+                top + 14.5,
+                column.width - 14.0,
+                8.5,
+                Weight::Semibold,
+                WHITE,
+                column.align,
+                column.title.clone(),
+            );
+            x += column.width;
+        }
+        self.y = top + height;
+    }
+
+    fn totals_block(&mut self, title: &str, rows: Vec<(String, String, bool)>) {
+        let height = 24.0 + rows.len() as f32 * 19.0 + 10.0;
+        self.ensure(height);
+        self.section_title(title);
+        let box_x = PAGE_W - MARGIN - 290.0;
+        let top = self.y;
+        let box_h = rows.len() as f32 * 19.0 + 12.0;
+        self.rect(box_x, top, 290.0, box_h, Some(BAND), Some(LINE), 4.0);
+        for (index, (label, value, strong)) in rows.iter().enumerate() {
+            let y = top + 18.0 + index as f32 * 19.0;
+            let weight = if *strong {
+                Weight::Semibold
+            } else {
+                Weight::Regular
+            };
+            self.text(
+                box_x + 12.0,
+                y,
+                168.0,
+                9.0,
+                weight,
+                if *strong { INK } else { MUTED },
+                Align::Left,
+                label.clone(),
+            );
+            self.text(
+                box_x + 180.0,
+                y,
+                98.0,
+                9.5,
+                weight,
+                INK,
+                Align::Right,
+                value.clone(),
+            );
+            if *strong && index > 0 {
+                self.line(box_x + 12.0, y - 13.0, box_x + 278.0, y - 13.0, LINE, 0.8);
+            }
+        }
+        self.y = top + box_h + 14.0;
+    }
+
+    fn finish(mut self) -> Vec<u8> {
+        let total = self.pages.len();
+        let labels = labels(self.options.bn());
+        for (index, page) in self.pages.iter_mut().enumerate() {
+            page.push(Op::Line {
+                x1: MARGIN,
+                y1: 802.0,
+                x2: PAGE_W - MARGIN,
+                y2: 802.0,
+                color: LINE,
+                width: 0.7,
+            });
+            page.push(Op::Text {
+                x: MARGIN,
+                y: 816.0,
+                width: 330.0,
+                size: 8.0,
+                weight: Weight::Regular,
+                color: MUTED,
+                align: Align::Left,
+                text: format!(
+                    "{}  |  Bazar Ledger {}",
+                    self.store_name, self.options.app_version
+                ),
+            });
+            page.push(Op::Text {
+                x: PAGE_W - MARGIN - 150.0,
+                y: 816.0,
+                width: 150.0,
+                size: 8.0,
+                weight: Weight::Regular,
+                color: MUTED,
+                align: Align::Right,
+                text: localize_digits(
+                    &format!("{} {} {} {}", labels.page, index + 1, labels.of, total),
+                    self.options.bn(),
+                ),
+            });
+        }
+        render(self.pages, &self.title, &self.options)
+    }
+}
+
+struct Column {
+    title: String,
+    width: f32,
+    align: Align,
+}
+
+impl Column {
+    fn left(title: &str, width: f32) -> Self {
+        Self {
+            title: title.to_string(),
+            width,
+            align: Align::Left,
+        }
+    }
+    fn right(title: &str, width: f32) -> Self {
+        Self {
+            title: title.to_string(),
+            width,
+            align: Align::Right,
+        }
+    }
+}
+
+struct Cell {
+    text: String,
+    weight: Weight,
+    color: (u8, u8, u8),
+}
+
+impl Cell {
+    fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            weight: Weight::Regular,
+            color: INK,
+        }
+    }
+    fn strong(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            weight: Weight::Semibold,
+            color: INK,
+        }
+    }
+    fn muted(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            weight: Weight::Regular,
+            color: MUTED,
+        }
+    }
+    fn red(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            weight: Weight::Semibold,
+            color: RED,
+        }
+    }
+}
+
+#[allow(clippy::expect_used)]
+fn krilla_font(weight: Weight, bengali: bool) -> Font {
+    Font::new(Arc::new(font_bytes(weight, bengali).to_vec()).into(), 0)
+        .expect("bundled PDF font must parse")
+}
+
+fn fill(color: (u8, u8, u8)) -> Fill {
+    Fill {
+        paint: rgb::Color::new(color.0, color.1, color.2).into(),
+        opacity: NormalizedF32::ONE,
+        rule: Default::default(),
+    }
+}
+
+#[allow(clippy::expect_used)]
+fn render(pages: Vec<Vec<Op>>, title: &str, options: &PdfOptions) -> Vec<u8> {
+    let mut document = Document::new();
+    document.set_metadata(
+        Metadata::new()
+            .title(title.to_string())
+            .creator("Bazar Ledger".to_string())
+            .producer(format!("Bazar Ledger {}", options.app_version))
+            .language(if options.bn() { "bn" } else { "en" }.to_string()),
+    );
+    let fonts: HashMap<(bool, bool), Font> = [
+        ((false, false), krilla_font(Weight::Regular, false)),
+        ((true, false), krilla_font(Weight::Semibold, false)),
+        ((false, true), krilla_font(Weight::Regular, true)),
+        ((true, true), krilla_font(Weight::Semibold, true)),
+    ]
+    .into_iter()
+    .collect();
+    for ops in pages {
+        let mut page =
+            document.start_page_with(PageSettings::from_wh(PAGE_W, PAGE_H).expect("A4 page"));
+        let mut surface = page.surface();
+        for op in ops {
+            match op {
+                Op::Text {
+                    x,
+                    y,
+                    width,
+                    size,
+                    weight,
+                    color,
+                    align,
+                    text,
+                } => {
+                    surface.set_stroke(None);
+                    surface.set_fill(Some(fill(color)));
+                    let total_width = text_width(&text, weight, size);
+                    let mut cursor = match align {
+                        Align::Left => x,
+                        Align::Right => x + width - total_width,
+                    };
+                    for (bengali, run) in segments(&text) {
+                        let font = fonts
+                            .get(&(weight == Weight::Semibold, bengali))
+                            .expect("font")
+                            .clone();
+                        surface.draw_text(
+                            Point::from_xy(cursor, y),
+                            font,
+                            size,
+                            &run,
+                            false,
+                            TextDirection::Auto,
+                        );
+                        cursor += shaped_width(&run, weight, bengali, size);
+                    }
+                }
+                Op::Rect {
+                    x,
+                    y,
+                    w,
+                    h,
+                    fill: fill_color,
+                    stroke: stroke_color,
+                    radius,
+                } => {
+                    surface.set_fill(fill_color.map(fill));
+                    surface.set_stroke(stroke_color.map(|color| Stroke {
+                        paint: rgb::Color::new(color.0, color.1, color.2).into(),
+                        width: 0.7,
+                        ..Default::default()
+                    }));
+                    let mut builder = PathBuilder::new();
+                    if radius > 0.0 {
+                        let r = radius.min(w / 2.0).min(h / 2.0);
+                        builder.move_to(x + r, y);
+                        builder.line_to(x + w - r, y);
+                        builder.quad_to(x + w, y, x + w, y + r);
+                        builder.line_to(x + w, y + h - r);
+                        builder.quad_to(x + w, y + h, x + w - r, y + h);
+                        builder.line_to(x + r, y + h);
+                        builder.quad_to(x, y + h, x, y + h - r);
+                        builder.line_to(x, y + r);
+                        builder.quad_to(x, y, x + r, y);
+                        builder.close();
+                    } else if let Some(rect) = Rect::from_xywh(x, y, w, h) {
+                        builder.push_rect(rect);
+                    }
+                    if let Some(path) = builder.finish() {
+                        surface.draw_path(&path);
+                    }
+                }
+                Op::Line {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    color,
+                    width,
+                } => {
+                    surface.set_fill(None);
+                    surface.set_stroke(Some(Stroke {
+                        paint: rgb::Color::new(color.0, color.1, color.2).into(),
+                        width,
+                        ..Default::default()
+                    }));
+                    let mut builder = PathBuilder::new();
+                    builder.move_to(x1, y1);
+                    builder.line_to(x2, y2);
+                    if let Some(path) = builder.finish() {
+                        surface.draw_path(&path);
+                    }
+                }
+                Op::Logo { x, y, size } => {
+                    draw_logo(&mut surface, x, y, size);
+                }
+            }
+        }
+        surface.finish();
+        page.finish();
+    }
+    document.finish().expect("PDF document must serialize")
+}
+
+/// The hand-drawn balance mark, redrawn as print vectors at small size.
+fn draw_logo(surface: &mut krilla::surface::Surface<'_>, x: f32, y: f32, size: f32) {
+    let s = size / 512.0;
+    let px = |value: f32| x + value * s;
+    let py = |value: f32| y + value * s;
+    surface.set_stroke(None);
+    surface.set_fill(Some(fill(GREEN)));
+    let mut builder = PathBuilder::new();
+    let r = 4.0;
+    builder.move_to(x + r, y);
+    builder.line_to(x + size - r, y);
+    builder.quad_to(x + size, y, x + size, y + r);
+    builder.line_to(x + size, y + size - r);
+    builder.quad_to(x + size, y + size, x + size - r, y + size);
+    builder.line_to(x + r, y + size);
+    builder.quad_to(x, y + size, x, y + size - r);
+    builder.line_to(x, y + r);
+    builder.quad_to(x, y, x + r, y);
+    builder.close();
+    if let Some(path) = builder.finish() {
+        surface.draw_path(&path);
+    }
+    let cream = (247, 243, 227);
+    surface.set_fill(None);
+    surface.set_stroke(Some(Stroke {
+        paint: rgb::Color::new(cream.0, cream.1, cream.2).into(),
+        width: 20.0 * s,
+        ..Default::default()
+    }));
+    let mut lines = PathBuilder::new();
+    lines.move_to(px(118.0), py(158.0));
+    lines.line_to(px(394.0), py(158.0));
+    lines.move_to(px(256.0), py(128.0));
+    lines.line_to(px(256.0), py(384.0));
+    lines.move_to(px(118.0), py(158.0));
+    lines.line_to(px(82.0), py(244.0));
+    lines.move_to(px(118.0), py(158.0));
+    lines.line_to(px(154.0), py(244.0));
+    lines.move_to(px(394.0), py(158.0));
+    lines.line_to(px(358.0), py(244.0));
+    lines.move_to(px(394.0), py(158.0));
+    lines.line_to(px(430.0), py(244.0));
+    if let Some(path) = lines.finish() {
+        surface.draw_path(&path);
+    }
+    for (cx, cy, radius, color) in [
+        (256.0, 112.0, 20.0, AMBER),
+        (118.0, 158.0, 13.0, cream),
+        (394.0, 158.0, 13.0, cream),
+        (102.0, 224.0, 17.0, (143, 188, 106)),
+        (136.0, 224.0, 17.0, (143, 188, 106)),
+        (119.0, 200.0, 17.0, (143, 188, 106)),
+    ] {
+        surface.set_stroke(None);
+        surface.set_fill(Some(fill(color)));
+        let mut circle = PathBuilder::new();
+        let (cx, cy, radius) = (px(cx), py(cy), radius * s);
+        let k = 0.5523 * radius;
+        circle.move_to(cx + radius, cy);
+        circle.cubic_to(cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius);
+        circle.cubic_to(cx - k, cy + radius, cx - radius, cy + k, cx - radius, cy);
+        circle.cubic_to(cx - radius, cy - k, cx - k, cy - radius, cx, cy - radius);
+        circle.cubic_to(cx + k, cy - radius, cx + radius, cy - k, cx + radius, cy);
+        circle.close();
+        if let Some(path) = circle.finish() {
+            surface.draw_path(&path);
+        }
+    }
+    surface.set_fill(Some(fill(AMBER)));
+    for (left, right) in [(62.0, 174.0), (338.0, 450.0)] {
+        let mut pan = PathBuilder::new();
+        pan.move_to(px(left), py(244.0));
+        pan.line_to(px(right), py(244.0));
+        pan.cubic_to(
+            px(right),
+            py(292.0),
+            px((left + right) / 2.0 + 28.0),
+            py(300.0),
+            px((left + right) / 2.0),
+            py(300.0),
+        );
+        pan.cubic_to(
+            px((left + right) / 2.0 - 28.0),
+            py(300.0),
+            px(left),
+            py(292.0),
+            px(left),
+            py(244.0),
+        );
+        pan.close();
+        if let Some(path) = pan.finish() {
+            surface.draw_path(&path);
+        }
+    }
+    surface.set_fill(Some(fill(cream)));
+    let mut book = PathBuilder::new();
+    book.move_to(px(92.0), py(396.0));
+    book.cubic_to(
+        px(146.0),
+        py(370.0),
+        px(208.0),
+        py(370.0),
+        px(256.0),
+        py(396.0),
+    );
+    book.cubic_to(
+        px(304.0),
+        py(370.0),
+        px(366.0),
+        py(370.0),
+        px(420.0),
+        py(396.0),
+    );
+    book.line_to(px(420.0), py(448.0));
+    book.cubic_to(
+        px(366.0),
+        py(422.0),
+        px(304.0),
+        py(422.0),
+        px(256.0),
+        py(448.0),
+    );
+    book.cubic_to(
+        px(208.0),
+        py(422.0),
+        px(146.0),
+        py(422.0),
+        px(92.0),
+        py(448.0),
+    );
+    book.close();
+    if let Some(path) = book.finish() {
+        surface.draw_path(&path);
+    }
+}
+
+fn store_name(store: Option<&StoreProfile>) -> String {
+    store
+        .map(|profile| profile.store_name.clone())
+        .unwrap_or_else(|| "Bazar Ledger".to_string())
+}
+
+fn party_label(name: &str, code: &Option<String>) -> String {
+    match code {
+        Some(code) if !code.is_empty() => format!("{name}\n{code}"),
+        _ => name.to_string(),
+    }
+}
+
+fn method_label(method: &str, labels: &Labels) -> String {
+    match method {
+        "cash" => labels.cash.to_string(),
+        "bank" => labels.bank.to_string(),
+        "mobile_banking" | "mobile" => labels.mobile.to_string(),
+        "cheque" | "check" => labels.cheque.to_string(),
+        other => other.replace('_', " "),
+    }
 }
 
 pub fn daily_summary_pdf(
@@ -147,135 +1437,528 @@ pub fn daily_summary_pdf(
     sales: &[SaleView],
     payments: &[PaymentView],
     activity: &[ItemActivity],
+    options: &PdfOptions,
 ) -> Vec<u8> {
-    let mut lines = store_lines(store);
-    lines.extend([
-        format!("Business date: {}", dashboard.business_date),
-        format!("Turnover (BDT): {}", dashboard.turnover),
-        format!("Received from wholesalers (BDT): {}", dashboard.received),
-        format!("Paid to farmers (BDT): {}", dashboard.paid),
-        format!("Farmer payable (BDT): {}", dashboard.farmer_payable),
-        format!(
-            "Wholesaler outstanding (BDT): {}",
-            dashboard.wholesaler_outstanding
+    let bn = options.bn();
+    let labels = labels(bn);
+    let title = format!(
+        "{} {}",
+        labels.daily_title,
+        format_date(&dashboard.business_date, options)
+    );
+    let mut doc = Builder::new(title, store_name(store), options.clone());
+    doc.header(
+        store,
+        labels.daily_title,
+        vec![
+            (
+                labels.sale_date.to_string(),
+                format_date(&dashboard.business_date, options),
+            ),
+            (labels.generated.to_string(), format_generated(options)),
+        ],
+    );
+    doc.summary_band(vec![
+        (
+            labels.total_sales.to_string(),
+            money(dashboard.turnover, bn),
         ),
-        format!("Posted sales: {}", dashboard.sale_count),
-        String::new(),
-        "Sales".to_string(),
+        (labels.received.to_string(), money(dashboard.received, bn)),
+        (labels.paid.to_string(), money(dashboard.paid, bn)),
+        (
+            labels.due_farmers.to_string(),
+            money(dashboard.farmer_payable, bn),
+        ),
+        (
+            labels.due_wholesalers.to_string(),
+            money(dashboard.wholesaler_outstanding, bn),
+        ),
+        (
+            labels.saved_sales.to_string(),
+            plain_number(&dashboard.sale_count.to_string(), bn),
+        ),
     ]);
+
+    doc.section_title(labels.sales);
     if sales.is_empty() {
-        lines.push("No sales recorded for this date.".to_string());
+        doc.empty_state(labels.no_sales);
+    } else {
+        let rows = sales
+            .iter()
+            .map(|sale| {
+                let items = sale
+                    .lines
+                    .iter()
+                    .map(|line| {
+                        format!(
+                            "{}\n{} {} × {} = {}",
+                            line.item_name,
+                            plain_number(&line.quantity.to_string(), bn),
+                            line.unit_name,
+                            money(line.unit_price, bn),
+                            money(line.line_total, bn)
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let status = match sale.status {
+                    RecordStatus::Posted => Cell::muted(labels.saved),
+                    RecordStatus::Voided => Cell::red(labels.cancelled),
+                };
+                vec![
+                    Cell::new(party_label(&sale.farmer_name, &sale.farmer_code)),
+                    Cell::new(party_label(&sale.wholesaler_name, &sale.wholesaler_code)),
+                    Cell::new(items),
+                    Cell::strong(money(sale.total, bn)),
+                    status,
+                ]
+            })
+            .collect();
+        doc.table(
+            &[
+                Column::left(labels.farmer, 126.0),
+                Column::left(labels.wholesaler, 126.0),
+                Column::left(labels.items, 129.28),
+                Column::right(labels.total, 72.0),
+                Column::left(labels.status, 58.0),
+            ],
+            rows,
+        );
     }
-    for sale in sales {
-        lines.push(format!(
-            "{} -> {} : {} BDT ({})",
-            sale.farmer_name,
-            sale.wholesaler_name,
-            sale.total,
-            match sale.status {
-                bazar_domain::RecordStatus::Posted => "posted",
-                bazar_domain::RecordStatus::Voided => "voided",
-            }
-        ));
-        for line in &sale.lines {
-            lines.push(format!(
-                "    {} {} x {} = {} BDT",
-                line.quantity, line.item_name, line.unit_price, line.line_total
-            ));
+
+    doc.section_title(labels.payments);
+    if payments.is_empty() {
+        doc.empty_state(labels.no_payments);
+    } else {
+        let rows = payments
+            .iter()
+            .map(|payment| {
+                let direction = match payment.direction {
+                    PaymentDirection::PaidToFarmer => labels.paid_to_farmer,
+                    PaymentDirection::ReceivedFromWholesaler => labels.received_from_wholesaler,
+                };
+                vec![
+                    Cell::new(party_label(&payment.party_name, &payment.party_code)),
+                    Cell::new(format!(
+                        "{}\n{}",
+                        direction,
+                        method_label(&payment.method, &labels)
+                    )),
+                    Cell::muted(payment.reference.clone().unwrap_or_else(|| "-".to_string())),
+                    Cell::strong(money(payment.amount, bn)),
+                    match payment.status {
+                        RecordStatus::Posted => Cell::muted(labels.saved),
+                        RecordStatus::Voided => Cell::red(labels.cancelled),
+                    },
+                ]
+            })
+            .collect();
+        doc.table(
+            &[
+                Column::left(labels.party, 176.0),
+                Column::left(labels.detail, 135.28),
+                Column::left(labels.reference, 70.0),
+                Column::right(labels.amount, 72.0),
+                Column::left(labels.status, 48.0),
+            ],
+            rows,
+        );
+    }
+
+    doc.section_title(labels.item_activity);
+    if activity.is_empty() {
+        doc.empty_state(labels.no_items);
+    } else {
+        let rows = activity
+            .iter()
+            .map(|row| {
+                vec![
+                    Cell::new(row.item_name.clone()),
+                    Cell::new(format!(
+                        "{} {}",
+                        plain_number(&row.quantity, bn),
+                        row.unit_name
+                    )),
+                    Cell::new(plain_number(&row.sale_count.to_string(), bn)),
+                    Cell::strong(money(row.total, bn)),
+                ]
+            })
+            .collect();
+        doc.table(
+            &[
+                Column::left(labels.item, 211.28),
+                Column::right(labels.quantity, 110.0),
+                Column::right(labels.sales, 70.0),
+                Column::right(labels.total, 120.0),
+            ],
+            rows,
+        );
+    }
+
+    let saved_sales_total: Decimal = sales
+        .iter()
+        .filter(|sale| sale.status == RecordStatus::Posted)
+        .map(|sale| sale.total.decimal())
+        .sum();
+    let cancelled_total: Decimal = sales
+        .iter()
+        .filter(|sale| sale.status == RecordStatus::Voided)
+        .map(|sale| sale.total.decimal())
+        .sum();
+    let received_total: Decimal = payments
+        .iter()
+        .filter(|payment| {
+            payment.status == RecordStatus::Posted
+                && payment.direction == PaymentDirection::ReceivedFromWholesaler
+        })
+        .map(|payment| payment.amount.decimal())
+        .sum();
+    let paid_total: Decimal = payments
+        .iter()
+        .filter(|payment| {
+            payment.status == RecordStatus::Posted
+                && payment.direction == PaymentDirection::PaidToFarmer
+        })
+        .map(|payment| payment.amount.decimal())
+        .sum();
+    doc.totals_block(
+        labels.check,
+        vec![
+            (
+                labels.saved_sales_total.to_string(),
+                money_decimal(saved_sales_total, bn),
+                false,
+            ),
+            (
+                labels.cancelled_sales.to_string(),
+                money_decimal(cancelled_total, bn),
+                false,
+            ),
+            (
+                labels.received_total.to_string(),
+                money_decimal(received_total, bn),
+                false,
+            ),
+            (
+                labels.paid_total.to_string(),
+                money_decimal(paid_total, bn),
+                false,
+            ),
+            (
+                labels.total_sales.to_string(),
+                money(dashboard.turnover, bn),
+                true,
+            ),
+        ],
+    );
+    doc.finish()
+}
+
+fn movement_label(movement: &str, bn: bool) -> String {
+    if let Some(base) = movement.strip_suffix("_reversal") {
+        return format!(
+            "{} ({})",
+            movement_label(base, bn),
+            if bn { "বাতিল" } else { "cancelled" }
+        );
+    }
+    let text = match (movement, bn) {
+        ("farmer_payable_increase", true) | ("wholesaler_receivable_increase", true) => "বিক্রয়",
+        ("farmer_payable_increase", false) | ("wholesaler_receivable_increase", false) => "Sale",
+        ("farmer_payment", true) => "কৃষককে দেওয়া",
+        ("farmer_payment", false) => "Paid to farmer",
+        ("wholesaler_receipt", true) => "পাইকারের কাছ থেকে পাওয়া",
+        ("wholesaler_receipt", false) => "Received from wholesaler",
+        ("opening_balance", true) => "পুরনো বাকি",
+        ("opening_balance", false) => "Old due (before app)",
+        ("opening_balance_void", true) => "পুরনো বাকি বাতিল",
+        ("opening_balance_void", false) => "Old due cancelled",
+        (other, _) => return other.replace('_', " "),
+    };
+    text.to_string()
+}
+
+fn balance_label(party: &PartyView, labels: &Labels) -> &'static str {
+    let value = party.balance.decimal();
+    if value.is_zero() {
+        labels.settled_balance
+    } else {
+        match (party.kind, value.is_sign_positive()) {
+            (PartyKind::Farmer, true) => labels.payable_due,
+            (PartyKind::Farmer, false) => labels.advance_paid,
+            (PartyKind::Wholesaler, true) => labels.outstanding_due,
+            (PartyKind::Wholesaler, false) => labels.advance_received,
         }
     }
-    lines.push(String::new());
-    lines.push("Payments and receipts".to_string());
-    if payments.is_empty() {
-        lines.push("No payments recorded for this date.".to_string());
-    }
-    for payment in payments {
-        lines.push(format!(
-            "{} : {} BDT ({}, {})",
-            payment.party_name,
-            payment.amount,
-            payment.method,
-            match payment.status {
-                bazar_domain::RecordStatus::Posted => "posted",
-                bazar_domain::RecordStatus::Voided => "voided",
-            }
-        ));
-    }
-    lines.push(String::new());
-    lines.push("Item activity by unit".to_string());
-    for row in activity {
-        lines.push(format!(
-            "{}: {} {} in {} sale(s) = {} BDT",
-            row.item_name, row.quantity, row.unit_name, row.sale_count, row.total
-        ));
-    }
-    if sales.iter().any(|sale| {
-        has_non_latin(&sale.farmer_name)
-            || has_non_latin(&sale.wholesaler_name)
-            || sale.lines.iter().any(|line| has_non_latin(&line.item_name))
-    }) || payments
-        .iter()
-        .any(|payment| has_non_latin(&payment.party_name))
-        || activity
-            .iter()
-            .any(|row| has_non_latin(&row.item_name) || has_non_latin(&row.unit_name))
-    {
-        lines.push(String::new());
-        lines.push("Note: PDF uses a Latin font; non-Latin names appear as ? here.".to_string());
-        lines.push("Full names remain in the app and CSV export.".to_string());
-    }
-    render_pdf(
-        &format!("Bazar Ledger daily summary - {}", dashboard.business_date),
-        &lines,
-    )
 }
 
 pub fn party_ledger_pdf(
     store: Option<&StoreProfile>,
     party: &PartyView,
     entries: &[LedgerEntryView],
+    options: &PdfOptions,
 ) -> Vec<u8> {
-    let mut lines = store_lines(store);
-    lines.extend(vec![
-        format!("Party: {} {}", party.code, party.name),
-        format!(
-            "Kind: {}",
-            match party.kind {
-                bazar_domain::PartyKind::Farmer => "Farmer",
-                bazar_domain::PartyKind::Wholesaler => "Wholesaler",
-            }
+    let bn = options.bn();
+    let labels = labels(bn);
+    let title = format!("{} {} {}", labels.party_title, party.code, party.name);
+    let mut doc = Builder::new(title, store_name(store), options.clone());
+    let period = match (entries.first(), entries.last()) {
+        (Some(first), Some(last)) if first.business_date != last.business_date => format!(
+            "{} - {}",
+            format_date(&first.business_date, options),
+            format_date(&last.business_date, options)
         ),
-    ]);
+        (Some(first), _) => format_date(&first.business_date, options),
+        _ => labels.all_entries.to_string(),
+    };
+    doc.header(
+        store,
+        labels.party_title,
+        vec![
+            (labels.period.to_string(), period.clone()),
+            (labels.generated.to_string(), format_generated(options)),
+        ],
+    );
+
+    doc.ensure(86.0);
+    let party_top = doc.y;
+    doc.rect(
+        MARGIN,
+        party_top,
+        CONTENT_W,
+        70.0,
+        Some(WHITE),
+        Some(LINE),
+        4.0,
+    );
+    doc.rect(MARGIN, party_top, 4.0, 70.0, Some(GREEN), None, 2.0);
+    let kind = match party.kind {
+        PartyKind::Farmer => labels.kind_farmer,
+        PartyKind::Wholesaler => labels.kind_wholesaler,
+    };
+    doc.text(
+        MARGIN + 16.0,
+        party_top + 24.0,
+        320.0,
+        14.0,
+        Weight::Semibold,
+        INK,
+        Align::Left,
+        party.name.clone(),
+    );
+    let mut details = vec![format!("{}  |  {}", party.code, kind)];
     if let Some(phone) = &party.phone {
-        lines.push(format!("Phone: {phone}"));
+        details.push(format!("{}: {}", labels.phone, phone));
     }
     if let Some(address) = &party.address {
-        lines.push(format!("Village / address: {address}"));
+        details.push(format!("{}: {}", labels.address, address));
     }
-    lines.push(format!("Current balance (BDT): {}", party.balance));
-    lines.push(String::new());
-    lines.push(
-        "Date        Movement                         Amount (BDT)   Balance (BDT)".to_string(),
+    let mut detail_y = party_top + 42.0;
+    for line in wrap(&details.join("  |  "), 320.0, Weight::Regular, 8.5) {
+        doc.text(
+            MARGIN + 16.0,
+            detail_y,
+            320.0,
+            8.5,
+            Weight::Regular,
+            MUTED,
+            Align::Left,
+            line,
+        );
+        detail_y += 11.0;
+    }
+    doc.text(
+        PAGE_W - MARGIN - 170.0,
+        party_top + 22.0,
+        154.0,
+        8.0,
+        Weight::Regular,
+        MUTED,
+        Align::Right,
+        balance_label(party, &labels).to_string(),
     );
+    doc.text(
+        PAGE_W - MARGIN - 170.0,
+        party_top + 45.0,
+        154.0,
+        16.0,
+        Weight::Semibold,
+        GREEN_DARK,
+        Align::Right,
+        money_decimal(party.balance.decimal().abs(), bn),
+    );
+    doc.y = party_top + 86.0;
+
+    let opening = entries
+        .first()
+        .map(|entry| entry.running_balance.decimal() - entry.amount.decimal())
+        .unwrap_or(Decimal::ZERO);
+    let added: Decimal = entries
+        .iter()
+        .map(|entry| entry.amount.decimal())
+        .filter(|amount| amount.is_sign_positive())
+        .sum();
+    let settled: Decimal = entries
+        .iter()
+        .map(|entry| entry.amount.decimal())
+        .filter(|amount| amount.is_sign_negative())
+        .sum::<Decimal>()
+        .abs();
+    doc.summary_band(vec![
+        (labels.opening.to_string(), money_decimal(opening, bn)),
+        (labels.added.to_string(), money_decimal(added, bn)),
+        (labels.settled.to_string(), money_decimal(settled, bn)),
+        (labels.closing.to_string(), money(party.balance, bn)),
+        (
+            labels.entries.to_string(),
+            plain_number(&entries.len().to_string(), bn),
+        ),
+        (labels.period.to_string(), period.clone()),
+    ]);
+
+    doc.section_title(labels.movement);
     if entries.is_empty() {
-        lines.push("No ledger entries yet.".to_string());
+        doc.empty_state(labels.no_entries);
+    } else {
+        let rows = entries
+            .iter()
+            .map(|entry| {
+                let date = match entry_time(&entry.created_at, options) {
+                    Some(time) => {
+                        format!("{}\n{}", format_date(&entry.business_date, options), time)
+                    }
+                    None => format_date(&entry.business_date, options),
+                };
+                vec![
+                    Cell::muted(date),
+                    Cell::new(movement_label(&entry.movement_type, bn)),
+                    Cell::strong(signed_money(entry.amount, bn)),
+                    Cell::strong(money(entry.running_balance, bn)),
+                ]
+            })
+            .collect();
+        doc.table(
+            &[
+                Column::left(labels.date, 92.0),
+                Column::left(labels.movement, 199.28),
+                Column::right(labels.amount, 105.0),
+                Column::right(labels.balance, 115.0),
+            ],
+            rows,
+        );
     }
-    for entry in entries {
-        lines.push(format!(
-            "{}  {:<32} {:>12} {:>14}",
-            entry.business_date, entry.movement_type, entry.amount, entry.running_balance
-        ));
+
+    doc.totals_block(
+        labels.check,
+        vec![
+            (
+                labels.opening.to_string(),
+                money_decimal(opening, bn),
+                false,
+            ),
+            (labels.added.to_string(), money_decimal(added, bn), false),
+            (
+                labels.settled.to_string(),
+                money_decimal(-settled, bn),
+                false,
+            ),
+            (labels.closing.to_string(), money(party.balance, bn), true),
+        ],
+    );
+
+    doc.ensure(58.0);
+    let signature_y = doc.y + 34.0;
+    for (x, label) in [
+        (MARGIN, labels.prepared_by),
+        (PAGE_W - MARGIN - 190.0, labels.received_by),
+    ] {
+        doc.line(x, signature_y, x + 190.0, signature_y, MUTED, 0.7);
+        doc.text(
+            x,
+            signature_y + 14.0,
+            190.0,
+            8.5,
+            Weight::Regular,
+            MUTED,
+            Align::Left,
+            label.to_string(),
+        );
     }
-    if has_non_latin(&party.name)
-        || party.address.as_deref().is_some_and(has_non_latin)
-        || party.phone.as_deref().is_some_and(has_non_latin)
-    {
-        lines.push(String::new());
-        lines.push("Note: PDF uses a Latin font; non-Latin names appear as ? here.".to_string());
-        lines.push("Full names remain in the app and CSV export.".to_string());
-    }
-    render_pdf(
-        &format!("Bazar Ledger party ledger - {} {}", party.code, party.name),
-        &lines,
+    doc.y = signature_y + 22.0;
+    doc.finish()
+}
+
+/// Professional save-dialog filename: store, document, party or date.
+pub fn daily_pdf_filename(store: Option<&StoreProfile>, date: &str) -> String {
+    format!(
+        "{}-daily-summary-{date}.pdf",
+        filename_part(&store_name(store))
     )
+}
+
+pub fn party_pdf_filename(store: Option<&StoreProfile>, party: &PartyView) -> String {
+    format!(
+        "{}-party-ledger-{}-{}.pdf",
+        filename_part(&store_name(store)),
+        party.code,
+        filename_part(&party.name)
+    )
+}
+
+fn filename_part(value: &str) -> String {
+    let mut out = String::new();
+    let mut last_dash = false;
+    for ch in value.trim().chars() {
+        if ch.is_alphanumeric() || is_bengali(ch) || ch == '\u{200c}' || ch == '\u{200d}' {
+            out.push(ch);
+            last_dash = false;
+        } else if !last_dash && !out.is_empty() {
+            out.push('-');
+            last_dash = true;
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        "bazar-ledger".to_string()
+    } else {
+        trimmed
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .trim_matches('-')
+            .to_string()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn money_uses_lakh_grouping_and_bangla_digits() {
+        let value = Money::parse("12345678.5").expect("money");
+        assert_eq!(money(value, false), "৳1,23,45,678.50");
+        assert_eq!(money(value, true), "৳১,২৩,৪৫,৬৭৮.৫০");
+    }
+
+    #[test]
+    fn segments_keep_bengali_runs_together() {
+        let runs = segments("F-0001 মোঃ আব্দুর রহিম (Farmer)");
+        assert!(runs.iter().any(|(bn, text)| *bn && text.contains("আব্দুর")));
+        assert!(runs
+            .iter()
+            .any(|(bn, text)| !*bn && text.contains("F-0001")));
+    }
+
+    #[test]
+    fn clusters_do_not_split_conjuncts() {
+        assert_eq!(clusters("ক্ষ্মা"), vec!["ক্ষ্মা".to_string()]);
+        assert_eq!(clusters("কৃষি"), vec!["কৃ".to_string(), "ষি".to_string()]);
+    }
+
+    #[test]
+    fn filename_keeps_bangla_name() {
+        assert_eq!(filename_part("রহিম ট্রেডার্স"), "রহিম-ট্রেডার্স");
+    }
 }

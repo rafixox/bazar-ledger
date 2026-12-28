@@ -22,6 +22,8 @@ uuid.workspace = true
 ureq = { version = "3", features = ["rustls", "json"] }
 aes-gcm = "0.10"
 base64 = "0.22"
+krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
+rustybuzz = "0.20"
 
 [lints]
 workspace = true
