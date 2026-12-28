@@ -2334,6 +2334,8 @@ footer { flex-wrap: wrap; white-space: normal; overflow-x: visible; }
 }
 .due-actions strong {
   overflow-wrap: anywhere;
+}
+
 /* ===== Dense professional tables (owner screenshot, 2026-12-28) =====
    Form controls keep the 38px token. Dense data surfaces use one
    tighter table token so the ledger header, row actions, and
