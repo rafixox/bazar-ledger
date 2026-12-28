@@ -156,7 +156,7 @@ fn daily_and_party_pdfs_embed_bangla_fonts_and_reconcile() {
 }
 
 #[test]
-fn long_ledger_paginates_with_repeated_structure() {
+fn compact_long_ledger_paginates_with_repeated_structure() {
     let service = LedgerService::new(Arc::new(SqliteStore::in_memory().expect("store")));
     let farmer = create_party(&service, PartyKind::Farmer, "ব্যস্ত কৃষক", None);
     for index in 0..80 {
@@ -174,7 +174,7 @@ fn long_ledger_paginates_with_repeated_structure() {
         &PdfOptions::bangla(),
     );
     assert_professional_pdf(&pdf);
-    assert!(page_count(&pdf) >= 3, "long ledger spans pages");
+    assert_eq!(page_count(&pdf), 2, "80 compact rows fit two pages");
 }
 
 #[test]
@@ -197,4 +197,31 @@ fn empty_daily_and_party_pdfs_have_proper_empty_states() {
     let ledger = party_ledger_pdf(Some(&profile), &party, &[], &PdfOptions::bangla());
     assert_professional_pdf(&ledger);
     assert_eq!(page_count(&ledger), 1);
+}
+
+#[test]
+fn dummy_sized_ledger_fits_four_pages() {
+    let service = LedgerService::new(Arc::new(SqliteStore::in_memory().expect("store")));
+    let farmer = create_party(
+        &service,
+        PartyKind::Farmer,
+        "মোঃ আব্দুর রহিম ও ক্ষুদ্র কৃষি পরিবার",
+        None,
+    );
+    for index in 0..152 {
+        service
+            .opening_balance(farmer.id, "10", "2026-12-01", &format!("entry {index}"))
+            .expect("opening entry");
+    }
+    let party = service.get_party(farmer.id).expect("party");
+    assert_eq!(party.balance.to_string(), "1520.00");
+    let entries = service.party_ledger(farmer.id).expect("ledger");
+    let pdf = party_ledger_pdf(
+        Some(&store_profile()),
+        &party,
+        &entries,
+        &PdfOptions::bangla(),
+    );
+    assert_professional_pdf(&pdf);
+    assert_eq!(page_count(&pdf), 4, "152 compact rows fit four pages");
 }

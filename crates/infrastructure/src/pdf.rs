@@ -4,7 +4,7 @@ use bazar_application::{
 use bazar_domain::{Money, PartyKind, PaymentDirection, RecordStatus};
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
 use krilla::color::rgb;
-use krilla::geom::{PathBuilder, Point, Rect};
+use krilla::geom::{PathBuilder, Point};
 use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
@@ -17,19 +17,14 @@ use std::sync::Arc;
 
 const PAGE_W: f32 = 595.28;
 const PAGE_H: f32 = 841.89;
-const MARGIN: f32 = 42.0;
+const MARGIN: f32 = 32.0;
 const CONTENT_W: f32 = PAGE_W - MARGIN * 2.0;
-const CONTENT_BOTTOM: f32 = 788.0;
+const CONTENT_BOTTOM: f32 = 800.0;
 const GREEN: (u8, u8, u8) = (20, 83, 45);
-const GREEN_DARK: (u8, u8, u8) = (13, 59, 31);
 const INK: (u8, u8, u8) = (23, 33, 26);
-const MUTED: (u8, u8, u8) = (91, 107, 96);
-const LINE: (u8, u8, u8) = (216, 222, 216);
-const BAND: (u8, u8, u8) = (238, 244, 238);
-const ZEBRA: (u8, u8, u8) = (247, 249, 247);
-const AMBER: (u8, u8, u8) = (232, 163, 61);
+const MUTED: (u8, u8, u8) = (82, 92, 86);
+const LINE: (u8, u8, u8) = (205, 211, 205);
 const RED: (u8, u8, u8) = (156, 58, 28);
-const WHITE: (u8, u8, u8) = (255, 255, 255);
 
 const PLEX_REGULAR: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf");
 const PLEX_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf");
@@ -121,15 +116,6 @@ enum Op {
         align: Align,
         text: String,
     },
-    Rect {
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        fill: Option<(u8, u8, u8)>,
-        stroke: Option<(u8, u8, u8)>,
-        radius: f32,
-    },
     Line {
         x1: f32,
         y1: f32,
@@ -202,7 +188,6 @@ struct Labels {
     bank: &'static str,
     mobile: &'static str,
     cheque: &'static str,
-    entries: &'static str,
     period: &'static str,
     all_entries: &'static str,
     payable_due: &'static str,
@@ -271,7 +256,6 @@ fn labels(bn: bool) -> Labels {
             bank: "ব্যাংক",
             mobile: "মোবাইল ব্যাংকিং",
             cheque: "চেক",
-            entries: "লেনদেন",
             period: "সময়কাল",
             all_entries: "সব লেনদেন",
             payable_due: "পাওনা বাকি",
@@ -338,7 +322,6 @@ fn labels(bn: bool) -> Labels {
             bank: "Bank",
             mobile: "Mobile banking",
             cheque: "Cheque",
-            entries: "Entries",
             period: "Period",
             all_entries: "All entries",
             payable_due: "Payable due",
@@ -678,28 +661,6 @@ impl Builder {
         });
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn rect(
-        &mut self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        fill: Option<(u8, u8, u8)>,
-        stroke: Option<(u8, u8, u8)>,
-        radius: f32,
-    ) {
-        self.op(Op::Rect {
-            x,
-            y,
-            w,
-            h,
-            fill,
-            stroke,
-            radius,
-        });
-    }
-
     fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, color: (u8, u8, u8), width: f32) {
         self.op(Op::Line {
             x1,
@@ -718,19 +679,19 @@ impl Builder {
         let store = self.store_name.clone();
         self.text(
             MARGIN,
-            self.y + 9.0,
-            320.0,
-            9.0,
+            self.y + 8.0,
+            340.0,
+            8.0,
             Weight::Semibold,
             MUTED,
             Align::Left,
             title,
         );
         self.text(
-            PAGE_W - MARGIN - 220.0,
-            self.y + 9.0,
-            220.0,
-            9.0,
+            PAGE_W - MARGIN - 180.0,
+            self.y + 8.0,
+            180.0,
+            8.0,
             Weight::Regular,
             MUTED,
             Align::Right,
@@ -738,13 +699,13 @@ impl Builder {
         );
         self.line(
             MARGIN,
-            self.y + 16.0,
+            self.y + 13.0,
             PAGE_W - MARGIN,
-            self.y + 16.0,
+            self.y + 13.0,
             LINE,
-            0.7,
+            0.6,
         );
-        self.y += 28.0;
+        self.y += 19.0;
     }
 
     fn ensure(&mut self, height: f32) {
@@ -760,22 +721,22 @@ impl Builder {
         self.op(Op::Logo {
             x: MARGIN,
             y: self.y,
-            size: 38.0,
+            size: 27.0,
         });
-        let text_x = MARGIN + 48.0;
-        let mut cursor = self.y + 13.0;
-        for line in wrap(&store_name, 280.0, Weight::Semibold, 15.0) {
+        let text_x = MARGIN + 34.0;
+        let mut cursor = self.y + 11.0;
+        for line in wrap(&store_name, 255.0, Weight::Semibold, 13.0) {
             self.text(
                 text_x,
                 cursor,
-                280.0,
-                15.0,
+                255.0,
+                13.0,
                 Weight::Semibold,
                 INK,
                 Align::Left,
                 line,
             );
-            cursor += 17.0;
+            cursor += 14.5;
         }
         if let Some(profile) = store {
             let mut details = Vec::new();
@@ -788,247 +749,334 @@ impl Builder {
             if let Some(address) = &profile.address {
                 details.push(address.clone());
             }
-            for line in wrap(&details.join("  |  "), 280.0, Weight::Regular, 8.5) {
+            for line in wrap(&details.join("  |  "), 255.0, Weight::Regular, 8.0) {
                 if line.is_empty() {
                     continue;
                 }
                 self.text(
                     text_x,
                     cursor,
-                    280.0,
-                    8.5,
+                    255.0,
+                    8.0,
                     Weight::Regular,
                     MUTED,
                     Align::Left,
                     line,
                 );
-                cursor += 11.0;
+                cursor += 10.0;
             }
         }
-        let meta_x = PAGE_W - MARGIN - 185.0;
+        let meta_x = PAGE_W - MARGIN - 205.0;
         self.text(
             meta_x,
-            self.y + 14.0,
-            185.0,
-            16.0,
+            self.y + 11.0,
+            205.0,
+            13.0,
             Weight::Semibold,
-            GREEN,
+            INK,
             Align::Right,
             title.to_string(),
         );
-        let mut meta_y = self.y + 30.0;
+        let mut meta_y = self.y + 23.0;
         for (label, value) in meta {
             self.text(
                 meta_x,
                 meta_y,
-                185.0,
-                8.5,
+                205.0,
+                8.0,
                 Weight::Regular,
                 MUTED,
                 Align::Right,
                 format!("{label}: {value}"),
             );
-            meta_y += 11.5;
+            meta_y += 10.0;
         }
-        self.y = cursor.max(meta_y).max(self.y + 44.0) + 8.0;
-        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, GREEN, 1.6);
-        self.y += 14.0;
+        self.y = cursor.max(meta_y).max(self.y + 29.0) + 3.0;
+        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, GREEN, 1.0);
+        self.y += 8.0;
     }
 
     fn summary_band(&mut self, metrics: Vec<(String, String)>) {
         let columns = 3usize;
         let rows = metrics.len().div_ceil(columns);
         let cell_w = CONTENT_W / columns as f32;
-        let cell_h = 44.0;
-        self.ensure(rows as f32 * cell_h + 10.0);
+        let prepared: Vec<(Vec<String>, String, f32)> = metrics
+            .iter()
+            .map(|(label, value)| {
+                let label_lines = wrap(label, cell_w - 12.0, Weight::Regular, 7.5);
+                let mut value_size = 10.0;
+                while value_size > 8.0
+                    && text_width(value, Weight::Semibold, value_size) > cell_w - 12.0
+                {
+                    value_size -= 0.5;
+                }
+                (label_lines, value.clone(), value_size)
+            })
+            .collect();
+        let row_heights: Vec<f32> = (0..rows)
+            .map(|row| {
+                let label_lines = prepared
+                    .iter()
+                    .skip(row * columns)
+                    .take(columns)
+                    .map(|item| item.0.len())
+                    .max()
+                    .unwrap_or(1);
+                19.0 + label_lines as f32 * 8.5
+            })
+            .collect();
+        let total_h: f32 = row_heights.iter().sum();
+        self.ensure(total_h + 8.0);
         let top = self.y;
-        self.rect(
-            MARGIN,
-            top,
-            CONTENT_W,
-            rows as f32 * cell_h,
-            Some(BAND),
-            Some(LINE),
-            4.0,
-        );
-        for (index, (label, value)) in metrics.iter().enumerate() {
-            let col = index % columns;
-            let row = index / columns;
-            let x = MARGIN + col as f32 * cell_w;
-            let y = top + row as f32 * cell_h;
-            if col > 0 {
-                self.line(x, y + 7.0, x, y + cell_h - 7.0, LINE, 0.7);
-            }
+        self.line(MARGIN, top, PAGE_W - MARGIN, top, LINE, 0.7);
+        let mut row_top = top;
+        for (row, cell_h) in row_heights.iter().copied().enumerate() {
             if row > 0 {
-                self.line(x + 10.0, y, x + cell_w - 10.0, y, LINE, 0.7);
+                self.line(MARGIN, row_top, PAGE_W - MARGIN, row_top, LINE, 0.5);
             }
-            let label_lines = wrap(label, cell_w - 20.0, Weight::Regular, 8.0);
-            self.text(
-                x + 10.0,
-                y + 15.0,
-                cell_w - 20.0,
-                8.0,
-                Weight::Regular,
-                MUTED,
-                Align::Left,
-                label_lines.first().cloned().unwrap_or_default(),
-            );
-            self.text(
-                x + 10.0,
-                y + 33.0,
-                cell_w - 20.0,
-                13.0,
-                Weight::Semibold,
-                INK,
-                Align::Left,
-                value.clone(),
-            );
-        }
-        self.y = top + rows as f32 * cell_h + 16.0;
-    }
-
-    fn section_title(&mut self, title: &str) {
-        self.ensure(58.0);
-        self.rect(MARGIN, self.y + 1.0, 3.0, 13.0, Some(AMBER), None, 1.0);
-        self.text(
-            MARGIN + 9.0,
-            self.y + 12.0,
-            CONTENT_W - 9.0,
-            11.5,
-            Weight::Semibold,
-            GREEN_DARK,
-            Align::Left,
-            title.to_string(),
-        );
-        self.y += 20.0;
-    }
-
-    fn empty_state(&mut self, message: &str) {
-        self.ensure(42.0);
-        self.rect(
-            MARGIN,
-            self.y,
-            CONTENT_W,
-            34.0,
-            Some(ZEBRA),
-            Some(LINE),
-            4.0,
-        );
-        self.text(
-            MARGIN + 12.0,
-            self.y + 21.0,
-            CONTENT_W - 24.0,
-            9.5,
-            Weight::Regular,
-            MUTED,
-            Align::Left,
-            message.to_string(),
-        );
-        self.y += 46.0;
-    }
-
-    fn table(&mut self, columns: &[Column], rows: Vec<Vec<Cell>>) {
-        let header_h = 22.0;
-        self.draw_table_header(columns, header_h);
-        for (row_index, row) in rows.iter().enumerate() {
-            let prepared: Vec<Vec<String>> = row
-                .iter()
-                .zip(columns.iter())
-                .map(|(cell, column)| wrap(&cell.text, column.width - 14.0, cell.weight, 9.0))
-                .collect();
-            let line_count = prepared.iter().map(Vec::len).max().unwrap_or(1);
-            let row_h = (line_count as f32 * 12.0 + 10.0).max(24.0);
-            if self.y + row_h > CONTENT_BOTTOM {
-                self.new_page();
-                self.draw_table_header(columns, header_h);
-            }
-            let top = self.y;
-            if row_index % 2 == 1 {
-                self.rect(MARGIN, top, CONTENT_W, row_h, Some(ZEBRA), None, 0.0);
-            }
-            let mut x = MARGIN;
-            for ((cell, column), lines) in row.iter().zip(columns.iter()).zip(prepared.iter()) {
-                for (line_index, line) in lines.iter().enumerate() {
+            for col in 0..columns {
+                let Some((label_lines, value, value_size)) = prepared.get(row * columns + col)
+                else {
+                    continue;
+                };
+                let x = MARGIN + col as f32 * cell_w;
+                if col > 0 {
+                    self.line(x, row_top + 3.0, x, row_top + cell_h - 3.0, LINE, 0.5);
+                }
+                for (index, line) in label_lines.iter().enumerate() {
                     self.text(
-                        x + 7.0,
-                        top + 15.0 + line_index as f32 * 12.0,
-                        column.width - 14.0,
-                        9.0,
-                        cell.weight,
-                        cell.color,
-                        column.align,
+                        x + 6.0,
+                        row_top + 9.5 + index as f32 * 8.5,
+                        cell_w - 12.0,
+                        7.5,
+                        Weight::Regular,
+                        MUTED,
+                        Align::Left,
                         line.clone(),
                     );
                 }
-                x += column.width;
+                self.text(
+                    x + 6.0,
+                    row_top + cell_h - 5.0,
+                    cell_w - 12.0,
+                    *value_size,
+                    Weight::Semibold,
+                    INK,
+                    Align::Left,
+                    value.clone(),
+                );
             }
-            self.line(MARGIN, top + row_h, PAGE_W - MARGIN, top + row_h, LINE, 0.6);
-            self.y = top + row_h;
+            row_top += cell_h;
         }
+        self.line(MARGIN, row_top, PAGE_W - MARGIN, row_top, LINE, 0.7);
+        self.y = row_top + 7.0;
+    }
+
+    fn section_title(&mut self, title: &str) {
+        self.ensure(38.0);
+        self.text(
+            MARGIN,
+            self.y + 10.0,
+            CONTENT_W,
+            10.0,
+            Weight::Semibold,
+            INK,
+            Align::Left,
+            title.to_string(),
+        );
         self.y += 14.0;
     }
 
+    fn empty_state(&mut self, message: &str) {
+        let lines = wrap(message, CONTENT_W - 8.0, Weight::Regular, 8.5);
+        let height = 7.0 + lines.len() as f32 * 10.5;
+        self.ensure(height + 6.0);
+        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, LINE, 0.6);
+        for (index, line) in lines.iter().enumerate() {
+            self.text(
+                MARGIN + 4.0,
+                self.y + 12.0 + index as f32 * 10.5,
+                CONTENT_W - 8.0,
+                8.5,
+                Weight::Regular,
+                MUTED,
+                Align::Left,
+                line.clone(),
+            );
+        }
+        self.y += height;
+        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, LINE, 0.6);
+        self.y += 8.0;
+    }
+
+    fn table(&mut self, columns: &[Column], rows: Vec<Vec<Cell>>) {
+        let header_h = 16.0;
+        self.draw_table_header(columns, header_h);
+        for row in rows.iter() {
+            let mut prepared: Vec<Vec<String>> = row
+                .iter()
+                .zip(columns.iter())
+                .map(|(cell, column)| wrap(&cell.text, column.width - 8.0, cell.weight, 8.5))
+                .collect();
+            loop {
+                let line_count = prepared.iter().map(Vec::len).max().unwrap_or(1);
+                let available_lines =
+                    (((CONTENT_BOTTOM - self.y - 3.8) / 10.2).floor() as usize).max(1);
+                let draw_lines = line_count.min(available_lines);
+                let row_h = draw_lines as f32 * 10.2 + 3.8;
+                if self.y + row_h > CONTENT_BOTTOM {
+                    self.new_page();
+                    self.draw_table_header(columns, header_h);
+                    continue;
+                }
+                let top = self.y;
+                let mut x = MARGIN;
+                for ((cell, column), lines) in row.iter().zip(columns.iter()).zip(prepared.iter()) {
+                    for (line_index, line) in lines.iter().take(draw_lines).enumerate() {
+                        self.text(
+                            x + 4.0,
+                            top + 10.6 + line_index as f32 * 10.2,
+                            column.width - 8.0,
+                            8.5,
+                            cell.weight,
+                            cell.color,
+                            column.align,
+                            line.clone(),
+                        );
+                    }
+                    x += column.width;
+                }
+                self.line(
+                    MARGIN,
+                    top + row_h,
+                    PAGE_W - MARGIN,
+                    top + row_h,
+                    LINE,
+                    0.45,
+                );
+                self.y = top + row_h;
+                if draw_lines >= line_count {
+                    break;
+                }
+                for lines in &mut prepared {
+                    let rest = lines.split_off(draw_lines.min(lines.len()));
+                    *lines = if rest.is_empty() {
+                        vec![String::new()]
+                    } else {
+                        rest
+                    };
+                }
+                self.new_page();
+                self.draw_table_header(columns, header_h);
+            }
+        }
+        self.y += 8.0;
+    }
+
     fn draw_table_header(&mut self, columns: &[Column], height: f32) {
-        self.ensure(height + 24.0);
+        self.ensure(height + 16.0);
         let top = self.y;
-        self.rect(MARGIN, top, CONTENT_W, height, Some(GREEN), None, 2.0);
+        self.line(MARGIN, top, PAGE_W - MARGIN, top, INK, 0.8);
         let mut x = MARGIN;
         for column in columns {
             self.text(
-                x + 7.0,
-                top + 14.5,
-                column.width - 14.0,
-                8.5,
+                x + 4.0,
+                top + 11.5,
+                column.width - 8.0,
+                8.0,
                 Weight::Semibold,
-                WHITE,
+                INK,
                 column.align,
                 column.title.clone(),
             );
             x += column.width;
         }
+        self.line(
+            MARGIN,
+            top + height,
+            PAGE_W - MARGIN,
+            top + height,
+            INK,
+            0.6,
+        );
         self.y = top + height;
     }
 
     fn totals_block(&mut self, title: &str, rows: Vec<(String, String, bool)>) {
-        let height = 24.0 + rows.len() as f32 * 19.0 + 10.0;
-        self.ensure(height);
+        let prepared: Vec<(Vec<String>, String, bool)> = rows
+            .into_iter()
+            .map(|(label, value, strong)| {
+                (
+                    wrap(
+                        &label,
+                        185.0,
+                        if strong {
+                            Weight::Semibold
+                        } else {
+                            Weight::Regular
+                        },
+                        8.5,
+                    ),
+                    value,
+                    strong,
+                )
+            })
+            .collect();
+        let rows_h: f32 = prepared
+            .iter()
+            .map(|(lines, _, _)| (lines.len() as f32 * 10.2 + 3.8).max(14.0))
+            .sum();
+        self.ensure(15.0 + rows_h + 8.0);
         self.section_title(title);
-        let box_x = PAGE_W - MARGIN - 290.0;
-        let top = self.y;
-        let box_h = rows.len() as f32 * 19.0 + 12.0;
-        self.rect(box_x, top, 290.0, box_h, Some(BAND), Some(LINE), 4.0);
-        for (index, (label, value, strong)) in rows.iter().enumerate() {
-            let y = top + 18.0 + index as f32 * 19.0;
+        let box_x = MARGIN;
+        let mut y = self.y;
+        self.line(box_x, y, PAGE_W - MARGIN, y, LINE, 0.6);
+        for (label_lines, value, strong) in prepared.iter() {
+            let row_h = (label_lines.len() as f32 * 10.2 + 3.8).max(14.0);
+            if *strong {
+                self.line(box_x, y + 1.5, PAGE_W - MARGIN, y + 1.5, INK, 0.7);
+                self.line(box_x, y + 3.5, PAGE_W - MARGIN, y + 3.5, INK, 0.7);
+            }
             let weight = if *strong {
                 Weight::Semibold
             } else {
                 Weight::Regular
             };
+            for (index, line) in label_lines.iter().enumerate() {
+                self.text(
+                    box_x + 4.0,
+                    y + 10.4 + index as f32 * 10.2,
+                    360.0,
+                    8.5,
+                    weight,
+                    if *strong { INK } else { MUTED },
+                    Align::Left,
+                    line.clone(),
+                );
+            }
+            let mut value_size = 9.0;
+            while value_size > 8.0 && text_width(value, weight, value_size) > 150.0 {
+                value_size -= 0.5;
+            }
             self.text(
-                box_x + 12.0,
-                y,
-                168.0,
-                9.0,
-                weight,
-                if *strong { INK } else { MUTED },
-                Align::Left,
-                label.clone(),
-            );
-            self.text(
-                box_x + 180.0,
-                y,
-                98.0,
-                9.5,
+                box_x + CONTENT_W - 154.0,
+                y + 10.4,
+                150.0,
+                value_size,
                 weight,
                 INK,
                 Align::Right,
                 value.clone(),
             );
-            if *strong && index > 0 {
-                self.line(box_x + 12.0, y - 13.0, box_x + 278.0, y - 13.0, LINE, 0.8);
+            y += row_h;
+            if *strong {
+                self.line(box_x, y - 1.5, PAGE_W - MARGIN, y - 1.5, INK, 0.7);
+                self.line(box_x, y + 0.5, PAGE_W - MARGIN, y + 0.5, INK, 0.7);
+            } else {
+                self.line(box_x, y, PAGE_W - MARGIN, y, LINE, 0.45);
             }
         }
-        self.y = top + box_h + 14.0;
+        self.y = y + 8.0;
     }
 
     fn finish(mut self) -> Vec<u8> {
@@ -1037,17 +1085,17 @@ impl Builder {
         for (index, page) in self.pages.iter_mut().enumerate() {
             page.push(Op::Line {
                 x1: MARGIN,
-                y1: 802.0,
+                y1: 810.0,
                 x2: PAGE_W - MARGIN,
-                y2: 802.0,
+                y2: 810.0,
                 color: LINE,
                 width: 0.7,
             });
             page.push(Op::Text {
                 x: MARGIN,
-                y: 816.0,
-                width: 330.0,
-                size: 8.0,
+                y: 822.0,
+                width: 360.0,
+                size: 7.5,
                 weight: Weight::Regular,
                 color: MUTED,
                 align: Align::Left,
@@ -1058,9 +1106,9 @@ impl Builder {
             });
             page.push(Op::Text {
                 x: PAGE_W - MARGIN - 150.0,
-                y: 816.0,
+                y: 822.0,
                 width: 150.0,
-                size: 8.0,
+                size: 7.5,
                 weight: Weight::Regular,
                 color: MUTED,
                 align: Align::Right,
@@ -1205,41 +1253,6 @@ fn render(pages: Vec<Vec<Op>>, title: &str, options: &PdfOptions) -> Vec<u8> {
                         cursor += shaped_width(&run, weight, bengali, size);
                     }
                 }
-                Op::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    fill: fill_color,
-                    stroke: stroke_color,
-                    radius,
-                } => {
-                    surface.set_fill(fill_color.map(fill));
-                    surface.set_stroke(stroke_color.map(|color| Stroke {
-                        paint: rgb::Color::new(color.0, color.1, color.2).into(),
-                        width: 0.7,
-                        ..Default::default()
-                    }));
-                    let mut builder = PathBuilder::new();
-                    if radius > 0.0 {
-                        let r = radius.min(w / 2.0).min(h / 2.0);
-                        builder.move_to(x + r, y);
-                        builder.line_to(x + w - r, y);
-                        builder.quad_to(x + w, y, x + w, y + r);
-                        builder.line_to(x + w, y + h - r);
-                        builder.quad_to(x + w, y + h, x + w - r, y + h);
-                        builder.line_to(x + r, y + h);
-                        builder.quad_to(x, y + h, x, y + h - r);
-                        builder.line_to(x, y + r);
-                        builder.quad_to(x, y, x + r, y);
-                        builder.close();
-                    } else if let Some(rect) = Rect::from_xywh(x, y, w, h) {
-                        builder.push_rect(rect);
-                    }
-                    if let Some(path) = builder.finish() {
-                        surface.draw_path(&path);
-                    }
-                }
                 Op::Line {
                     x1,
                     y1,
@@ -1272,138 +1285,97 @@ fn render(pages: Vec<Vec<Op>>, title: &str, options: &PdfOptions) -> Vec<u8> {
     document.finish().expect("PDF document must serialize")
 }
 
-/// The hand-drawn balance mark, redrawn as print vectors at small size.
+/// The hand-drawn balance mark as a small monochrome print drawing.
 fn draw_logo(surface: &mut krilla::surface::Surface<'_>, x: f32, y: f32, size: f32) {
     let s = size / 512.0;
     let px = |value: f32| x + value * s;
     let py = |value: f32| y + value * s;
-    surface.set_stroke(None);
-    surface.set_fill(Some(fill(GREEN)));
-    let mut builder = PathBuilder::new();
-    let r = 4.0;
-    builder.move_to(x + r, y);
-    builder.line_to(x + size - r, y);
-    builder.quad_to(x + size, y, x + size, y + r);
-    builder.line_to(x + size, y + size - r);
-    builder.quad_to(x + size, y + size, x + size - r, y + size);
-    builder.line_to(x + r, y + size);
-    builder.quad_to(x, y + size, x, y + size - r);
-    builder.line_to(x, y + r);
-    builder.quad_to(x, y, x + r, y);
-    builder.close();
-    if let Some(path) = builder.finish() {
-        surface.draw_path(&path);
-    }
-    let cream = (247, 243, 227);
     surface.set_fill(None);
     surface.set_stroke(Some(Stroke {
-        paint: rgb::Color::new(cream.0, cream.1, cream.2).into(),
-        width: 20.0 * s,
+        paint: rgb::Color::new(GREEN.0, GREEN.1, GREEN.2).into(),
+        width: 24.0 * s,
         ..Default::default()
     }));
     let mut lines = PathBuilder::new();
-    lines.move_to(px(118.0), py(158.0));
-    lines.line_to(px(394.0), py(158.0));
-    lines.move_to(px(256.0), py(128.0));
-    lines.line_to(px(256.0), py(384.0));
-    lines.move_to(px(118.0), py(158.0));
-    lines.line_to(px(82.0), py(244.0));
-    lines.move_to(px(118.0), py(158.0));
-    lines.line_to(px(154.0), py(244.0));
-    lines.move_to(px(394.0), py(158.0));
-    lines.line_to(px(358.0), py(244.0));
-    lines.move_to(px(394.0), py(158.0));
-    lines.line_to(px(430.0), py(244.0));
+    lines.move_to(px(92.0), py(150.0));
+    lines.line_to(px(420.0), py(150.0));
+    lines.move_to(px(256.0), py(104.0));
+    lines.line_to(px(256.0), py(402.0));
+    lines.move_to(px(92.0), py(150.0));
+    lines.line_to(px(48.0), py(258.0));
+    lines.move_to(px(92.0), py(150.0));
+    lines.line_to(px(136.0), py(258.0));
+    lines.move_to(px(420.0), py(150.0));
+    lines.line_to(px(376.0), py(258.0));
+    lines.move_to(px(420.0), py(150.0));
+    lines.line_to(px(464.0), py(258.0));
+    lines.move_to(px(48.0), py(258.0));
+    lines.cubic_to(
+        px(58.0),
+        py(322.0),
+        px(126.0),
+        py(322.0),
+        px(136.0),
+        py(258.0),
+    );
+    lines.move_to(px(376.0), py(258.0));
+    lines.cubic_to(
+        px(386.0),
+        py(322.0),
+        px(454.0),
+        py(322.0),
+        px(464.0),
+        py(258.0),
+    );
+    lines.move_to(px(112.0), py(402.0));
+    lines.cubic_to(
+        px(170.0),
+        py(372.0),
+        px(218.0),
+        py(374.0),
+        px(256.0),
+        py(402.0),
+    );
+    lines.cubic_to(
+        px(294.0),
+        py(374.0),
+        px(342.0),
+        py(372.0),
+        px(400.0),
+        py(402.0),
+    );
+    lines.move_to(px(112.0), py(448.0));
+    lines.cubic_to(
+        px(170.0),
+        py(418.0),
+        px(218.0),
+        py(420.0),
+        px(256.0),
+        py(448.0),
+    );
+    lines.cubic_to(
+        px(294.0),
+        py(420.0),
+        px(342.0),
+        py(418.0),
+        px(400.0),
+        py(448.0),
+    );
     if let Some(path) = lines.finish() {
         surface.draw_path(&path);
     }
-    for (cx, cy, radius, color) in [
-        (256.0, 112.0, 20.0, AMBER),
-        (118.0, 158.0, 13.0, cream),
-        (394.0, 158.0, 13.0, cream),
-        (102.0, 224.0, 17.0, (143, 188, 106)),
-        (136.0, 224.0, 17.0, (143, 188, 106)),
-        (119.0, 200.0, 17.0, (143, 188, 106)),
-    ] {
-        surface.set_stroke(None);
-        surface.set_fill(Some(fill(color)));
-        let mut circle = PathBuilder::new();
-        let (cx, cy, radius) = (px(cx), py(cy), radius * s);
-        let k = 0.5523 * radius;
-        circle.move_to(cx + radius, cy);
-        circle.cubic_to(cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius);
-        circle.cubic_to(cx - k, cy + radius, cx - radius, cy + k, cx - radius, cy);
-        circle.cubic_to(cx - radius, cy - k, cx - k, cy - radius, cx, cy - radius);
-        circle.cubic_to(cx + k, cy - radius, cx + radius, cy - k, cx + radius, cy);
-        circle.close();
-        if let Some(path) = circle.finish() {
-            surface.draw_path(&path);
-        }
-    }
-    surface.set_fill(Some(fill(AMBER)));
-    for (left, right) in [(62.0, 174.0), (338.0, 450.0)] {
-        let mut pan = PathBuilder::new();
-        pan.move_to(px(left), py(244.0));
-        pan.line_to(px(right), py(244.0));
-        pan.cubic_to(
-            px(right),
-            py(292.0),
-            px((left + right) / 2.0 + 28.0),
-            py(300.0),
-            px((left + right) / 2.0),
-            py(300.0),
-        );
-        pan.cubic_to(
-            px((left + right) / 2.0 - 28.0),
-            py(300.0),
-            px(left),
-            py(292.0),
-            px(left),
-            py(244.0),
-        );
-        pan.close();
-        if let Some(path) = pan.finish() {
-            surface.draw_path(&path);
-        }
-    }
-    surface.set_fill(Some(fill(cream)));
-    let mut book = PathBuilder::new();
-    book.move_to(px(92.0), py(396.0));
-    book.cubic_to(
-        px(146.0),
-        py(370.0),
-        px(208.0),
-        py(370.0),
-        px(256.0),
-        py(396.0),
-    );
-    book.cubic_to(
-        px(304.0),
-        py(370.0),
-        px(366.0),
-        py(370.0),
-        px(420.0),
-        py(396.0),
-    );
-    book.line_to(px(420.0), py(448.0));
-    book.cubic_to(
-        px(366.0),
-        py(422.0),
-        px(304.0),
-        py(422.0),
-        px(256.0),
-        py(448.0),
-    );
-    book.cubic_to(
-        px(208.0),
-        py(422.0),
-        px(146.0),
-        py(422.0),
-        px(92.0),
-        py(448.0),
-    );
-    book.close();
-    if let Some(path) = book.finish() {
+    surface.set_stroke(None);
+    surface.set_fill(Some(fill(GREEN)));
+    let mut circle = PathBuilder::new();
+    let (cx, cy, radius) = (px(256.0), py(82.0), 24.0 * s);
+    let k = 0.5523 * radius;
+    circle.move_to(cx + radius, cy);
+    circle.cubic_to(cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius);
+    circle.cubic_to(cx - k, cy + radius, cx - radius, cy + k, cx - radius, cy);
+    circle.cubic_to(cx - radius, cy - k, cx - k, cy - radius, cx, cy - radius);
+    circle.cubic_to(cx + k, cy - radius, cx + radius, cy - k, cx + radius, cy);
+    circle.close();
+    if let Some(path) = circle.finish() {
         surface.draw_path(&path);
     }
 }
@@ -1416,7 +1388,7 @@ fn store_name(store: Option<&StoreProfile>) -> String {
 
 fn party_label(name: &str, code: &Option<String>) -> String {
     match code {
-        Some(code) if !code.is_empty() => format!("{name}\n{code}"),
+        Some(code) if !code.is_empty() => format!("{name} ({code})"),
         _ => name.to_string(),
     }
 }
@@ -1441,6 +1413,20 @@ pub fn daily_summary_pdf(
 ) -> Vec<u8> {
     let bn = options.bn();
     let labels = labels(bn);
+    let mut sales = sales.iter().collect::<Vec<_>>();
+    sales.sort_by(|a, b| {
+        a.business_date
+            .cmp(&b.business_date)
+            .then_with(|| a.created_at.cmp(&b.created_at))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    let mut payments = payments.iter().collect::<Vec<_>>();
+    payments.sort_by(|a, b| {
+        a.business_date
+            .cmp(&b.business_date)
+            .then_with(|| a.created_at.cmp(&b.created_at))
+            .then_with(|| a.id.cmp(&b.id))
+    });
     let title = format!(
         "{} {}",
         labels.daily_title,
@@ -1485,13 +1471,14 @@ pub fn daily_summary_pdf(
     } else {
         let rows = sales
             .iter()
+            .copied()
             .map(|sale| {
                 let items = sale
                     .lines
                     .iter()
                     .map(|line| {
                         format!(
-                            "{}\n{} {} × {} = {}",
+                            "{} {} {} × {} = {}",
                             line.item_name,
                             plain_number(&line.quantity.to_string(), bn),
                             line.unit_name,
@@ -1516,9 +1503,9 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.farmer, 126.0),
-                Column::left(labels.wholesaler, 126.0),
-                Column::left(labels.items, 129.28),
+                Column::left(labels.farmer, 112.0),
+                Column::left(labels.wholesaler, 112.0),
+                Column::left(labels.items, 177.28),
                 Column::right(labels.total, 72.0),
                 Column::left(labels.status, 58.0),
             ],
@@ -1532,6 +1519,7 @@ pub fn daily_summary_pdf(
     } else {
         let rows = payments
             .iter()
+            .copied()
             .map(|payment| {
                 let direction = match payment.direction {
                     PaymentDirection::PaidToFarmer => labels.paid_to_farmer,
@@ -1540,7 +1528,7 @@ pub fn daily_summary_pdf(
                 vec![
                     Cell::new(party_label(&payment.party_name, &payment.party_code)),
                     Cell::new(format!(
-                        "{}\n{}",
+                        "{}, {}",
                         direction,
                         method_label(&payment.method, &labels)
                     )),
@@ -1555,11 +1543,11 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.party, 176.0),
-                Column::left(labels.detail, 135.28),
-                Column::left(labels.reference, 70.0),
+                Column::left(labels.party, 170.0),
+                Column::left(labels.detail, 150.0),
+                Column::left(labels.reference, 82.0),
                 Column::right(labels.amount, 72.0),
-                Column::left(labels.status, 48.0),
+                Column::left(labels.status, 57.28),
             ],
             rows,
         );
@@ -1586,10 +1574,10 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.item, 211.28),
+                Column::left(labels.item, 221.28),
                 Column::right(labels.quantity, 110.0),
                 Column::right(labels.sales, 70.0),
-                Column::right(labels.total, 120.0),
+                Column::right(labels.total, 130.0),
             ],
             rows,
         );
@@ -1702,7 +1690,22 @@ pub fn party_ledger_pdf(
     let labels = labels(bn);
     let title = format!("{} {} {}", labels.party_title, party.code, party.name);
     let mut doc = Builder::new(title, store_name(store), options.clone());
-    let period = match (entries.first(), entries.last()) {
+    // A statement reads in business-date order. Edits and cancellations
+    // are recorded later, so created order alone would distort both the
+    // period and the running balance.
+    let mut ordered: Vec<LedgerEntryView> = entries.to_vec();
+    ordered.sort_by(|a, b| {
+        a.business_date
+            .cmp(&b.business_date)
+            .then_with(|| a.created_at.cmp(&b.created_at))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    let mut running = Decimal::ZERO;
+    for entry in &mut ordered {
+        running += entry.amount.decimal();
+        entry.running_balance = Money::new(running);
+    }
+    let period = match (ordered.first(), ordered.last()) {
         (Some(first), Some(last)) if first.business_date != last.business_date => format!(
             "{} - {}",
             format_date(&first.business_date, options),
@@ -1720,32 +1723,11 @@ pub fn party_ledger_pdf(
         ],
     );
 
-    doc.ensure(86.0);
-    let party_top = doc.y;
-    doc.rect(
-        MARGIN,
-        party_top,
-        CONTENT_W,
-        70.0,
-        Some(WHITE),
-        Some(LINE),
-        4.0,
-    );
-    doc.rect(MARGIN, party_top, 4.0, 70.0, Some(GREEN), None, 2.0);
     let kind = match party.kind {
         PartyKind::Farmer => labels.kind_farmer,
         PartyKind::Wholesaler => labels.kind_wholesaler,
     };
-    doc.text(
-        MARGIN + 16.0,
-        party_top + 24.0,
-        320.0,
-        14.0,
-        Weight::Semibold,
-        INK,
-        Align::Left,
-        party.name.clone(),
-    );
+    let name_lines = wrap(&party.name, 340.0, Weight::Semibold, 12.5);
     let mut details = vec![format!("{}  |  {}", party.code, kind)];
     if let Some(phone) = &party.phone {
         details.push(format!("{}: {}", labels.phone, phone));
@@ -1753,43 +1735,72 @@ pub fn party_ledger_pdf(
     if let Some(address) = &party.address {
         details.push(format!("{}: {}", labels.address, address));
     }
-    let mut detail_y = party_top + 42.0;
-    for line in wrap(&details.join("  |  "), 320.0, Weight::Regular, 8.5) {
+    let detail_lines = wrap(&details.join("  |  "), 340.0, Weight::Regular, 8.0);
+    let party_h =
+        (name_lines.len() as f32 * 14.0 + detail_lines.len() as f32 * 10.0 + 8.0).max(38.0);
+    doc.ensure(party_h + 6.0);
+    let party_top = doc.y;
+    let mut name_y = party_top + 12.0;
+    for line in &name_lines {
         doc.text(
-            MARGIN + 16.0,
+            MARGIN,
+            name_y,
+            340.0,
+            12.5,
+            Weight::Semibold,
+            INK,
+            Align::Left,
+            line.clone(),
+        );
+        name_y += 14.0;
+    }
+    let mut detail_y = name_y + 1.0;
+    for line in &detail_lines {
+        if line.is_empty() {
+            continue;
+        }
+        doc.text(
+            MARGIN,
             detail_y,
-            320.0,
-            8.5,
+            340.0,
+            8.0,
             Weight::Regular,
             MUTED,
             Align::Left,
-            line,
+            line.clone(),
         );
-        detail_y += 11.0;
+        detail_y += 10.0;
     }
     doc.text(
         PAGE_W - MARGIN - 170.0,
-        party_top + 22.0,
-        154.0,
-        8.0,
+        party_top + 10.0,
+        170.0,
+        7.5,
         Weight::Regular,
         MUTED,
         Align::Right,
         balance_label(party, &labels).to_string(),
     );
+    let balance_text = money_decimal(party.balance.decimal().abs(), bn);
+    let mut balance_size = 13.0;
+    while balance_size > 9.0 && text_width(&balance_text, Weight::Semibold, balance_size) > 170.0 {
+        balance_size -= 0.5;
+    }
     doc.text(
         PAGE_W - MARGIN - 170.0,
-        party_top + 45.0,
-        154.0,
-        16.0,
+        party_top + 27.0,
+        170.0,
+        balance_size,
         Weight::Semibold,
-        GREEN_DARK,
+        INK,
         Align::Right,
-        money_decimal(party.balance.decimal().abs(), bn),
+        balance_text,
     );
-    doc.y = party_top + 86.0;
+    doc.y = party_top + party_h;
+    doc.line(MARGIN, doc.y, PAGE_W - MARGIN, doc.y, LINE, 0.6);
+    doc.y += 7.0;
 
-    let opening = entries
+    let opening = ordered
         .first()
         .map(|entry| entry.running_balance.decimal() - entry.amount.decimal())
         .unwrap_or(Decimal::ZERO);
@@ -1808,24 +1819,18 @@ pub fn party_ledger_pdf(
         (labels.opening.to_string(), money_decimal(opening, bn)),
         (labels.added.to_string(), money_decimal(added, bn)),
         (labels.settled.to_string(), money_decimal(settled, bn)),
-        (labels.closing.to_string(), money(party.balance, bn)),
-        (
-            labels.entries.to_string(),
-            plain_number(&entries.len().to_string(), bn),
-        ),
-        (labels.period.to_string(), period.clone()),
     ]);
 
     doc.section_title(labels.movement);
-    if entries.is_empty() {
+    if ordered.is_empty() {
         doc.empty_state(labels.no_entries);
     } else {
-        let rows = entries
+        let rows = ordered
             .iter()
             .map(|entry| {
                 let date = match entry_time(&entry.created_at, options) {
                     Some(time) => {
-                        format!("{}\n{}", format_date(&entry.business_date, options), time)
+                        format!("{}, {}", format_date(&entry.business_date, options), time)
                     }
                     None => format_date(&entry.business_date, options),
                 };
@@ -1839,10 +1844,10 @@ pub fn party_ledger_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.date, 92.0),
-                Column::left(labels.movement, 199.28),
-                Column::right(labels.amount, 105.0),
-                Column::right(labels.balance, 115.0),
+                Column::left(labels.date, 125.0),
+                Column::left(labels.movement, 165.28),
+                Column::right(labels.amount, 115.0),
+                Column::right(labels.balance, 126.0),
             ],
             rows,
         );
@@ -1866,8 +1871,8 @@ pub fn party_ledger_pdf(
         ],
     );
 
-    doc.ensure(58.0);
-    let signature_y = doc.y + 34.0;
+    doc.ensure(30.0);
+    let signature_y = doc.y + 17.0;
     for (x, label) in [
         (MARGIN, labels.prepared_by),
         (PAGE_W - MARGIN - 190.0, labels.received_by),
@@ -1875,16 +1880,16 @@ pub fn party_ledger_pdf(
         doc.line(x, signature_y, x + 190.0, signature_y, MUTED, 0.7);
         doc.text(
             x,
-            signature_y + 14.0,
+            signature_y + 10.0,
             190.0,
-            8.5,
+            8.0,
             Weight::Regular,
             MUTED,
             Align::Left,
             label.to_string(),
         );
     }
-    doc.y = signature_y + 22.0;
+    doc.y = signature_y + 14.0;
     doc.finish()
 }
 

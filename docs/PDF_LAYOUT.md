@@ -48,33 +48,50 @@ Sources:
 
 ## Choices for Bazar Ledger
 
-- A4 portrait, 42pt margins, footer reserved below the content area.
+Owner feedback on v0.6.5 (2026-12-28): the card-style layout read as
+generic AI design and wasted space. PDFs are compact ruled ledger
+documents, not dashboard cards. Do not return to filled summary cards,
+dark filled table header bars, accent ticks, rounded boxes, zebra
+fills, large padding, or large empty page areas.
+
+- A4 portrait, 32pt margins, footer reserved below the content area.
   Every page carries store name, app version, and Page X of Y.
-- Header: hand-drawn balance logo redrawn as print vectors, store name,
-  owner, phone, and address from the setup profile, document title in
-  the app language, sale date or period, and generated date and time
-  with AM/PM in the user's date and time format preferences.
-- Summary band first: the money numbers that matter, labelled in plain
-  English or Bangla, taka amounts with lakh grouping, never truncated.
-  Bangla documents use Bangla digits.
-- Tables: dark green header row repeated on every page, right-aligned
-  amounts and quantities with units, left-aligned names in full and
-  wrapping, zebra rows and rules that survive black-and-white printing,
-  cancelled rows marked in red with the plain word Cancelled.
-- Party ledger: party block with name, F/W code, kind, phone, address,
-  and the closing balance with its proper label (Payable due, Advance
-  paid, Outstanding due, Advance received, Settled). Running balance
-  on every row. Prepared by and Received by signature lines at the end.
-- Reconciliation block kept together on one page: saved sales total,
-  cancelled sales excluded, received and paid totals, and the daily
-  total; or opening, added, settled, and closing for a party.
+- White page, ink text, thin hairline rules, and a double rule above
+  and below grand totals. The single brand green is used only for the
+  small monochrome balance logo and one header rule.
+- Compact header: logo, store name, owner, phone, and address in tight
+  lines; document title in the app language; sale date or period;
+  generated date and time with AM/PM in the user preferences.
+- Summary is a compact ruled strip, not a card: small plain labels,
+  taka amounts with lakh grouping, never truncated. Bangla documents
+  use Bangla digits. Party summary shows opening, added, and settled;
+  closing balance sits with the party name, and period sits in the
+  header, so nothing is repeated to fill space.
+- Tables: plain semibold header text between hairlines, repeated on
+  every page; compact 8.5pt rows; date and time on one line;
+  right-aligned amounts and quantities with units; left-aligned names
+  in full and wrapping; cancelled rows marked plainly in red with the
+  word Cancelled, readable in black-and-white printing.
+- Party ledger entries read in business-date order, with the running
+  balance recomputed in that order, so later edits and cancellations
+  do not distort the period or the balance sequence. Party name, F/W
+  code, kind, phone, address, and closing balance under its proper
+  due or advance label. Prepared by and Received by signature lines.
+- Reconciliation is a full-width ruled table kept together on one
+  page: saved sales total, cancelled sales excluded, received and
+  paid totals, and the daily total; or opening, added, settled, and
+  closing for a party.
 - Empty periods and empty ledgers show a proper empty state inside the
   PDF. Long names and item lists wrap; nothing uses an ellipsis.
+- Density proof from the fresh dummy backup: farmer F-0001 with 152
+  entries went from 9 pages (12 rows on page 1, 20 rows on later
+  pages, totals alone on page 9) to 4 pages (43 rows on page 1, 52
+  rows on full later pages). Dummy daily summary for 26 Dec 2026 went
+  from 3 pages to 2 pages.
 - Filenames carry store, document type, party code and name or date,
   for example `রহিম-ট্রেডার্স-party-ledger-F-0001-মোঃ-আব্দুর-রহিম.pdf`.
   The OS save dialog is unchanged.
-- Restrained old-app identity: deep green, amber accent, ink text,
-  maximum 4pt corner radius, no filler words, no emojis, no em dashes.
+- No filler words, no emojis, no em dashes.
 
 ## Bangla shaping
 
