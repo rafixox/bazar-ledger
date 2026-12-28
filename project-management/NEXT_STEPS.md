@@ -37,9 +37,14 @@ gives the go-ahead for a specific item.
 assumptions (DEC-006, BLK-001..008) against the PRD and record changes.
 Until then, in order:
 
-1. Owner Mac retest of v0.6.5: in-app update; generate daily summary
-   and farmer/wholesaler party ledger PDFs with Bangla names and a long
-   period; check totals, page numbers, grayscale print. Then v0.6.4
+1. Owner Mac retest of v0.6.6: in-app update; with dummy data check
+   live ledger newest date first, about twice the rows visible,
+   avatar left with name/code stacked, quiet actions, tight header
+   and pagination, maximized and small Extra large, Bangla dark,
+   master/payments/profile tables; generate daily 26 Dec 2026 and
+   F-0001 party PDFs in Bangla and English, check page counts,
+   totals, grayscale print. Then decide PR #1 merge or changes.
+   Then v0.6.4
    checks: search a new farmer,
    wholesaler, and item and use the Add row (name prefilled, save
    auto-selects, cancel keeps search); partial vs exact match;

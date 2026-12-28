@@ -149,3 +149,35 @@ Implementation: one global rule at the top of `src/app/styles.css`
 (`scrollbar-width: none`, `-ms-overflow-style: none`,
 `*::-webkit-scrollbar { display: none; width: 0; height: 0; }`),
 guarded by `src/app/styles.test.ts`.
+
+## Dense tables (owner screenshot, 2026-12-28)
+
+The owner called the live ledger "messed up": about 110px rows, seven
+visible, avatars and codes centered above or below wrapped names,
+middle-aligned cells, oversized actions, header, and pagination, and
+non-chronological order after dummy import. The fix is one shared
+table system, not a ledger-only patch:
+
+- Shared `PartyIdentity`: avatar fixed at the left, semibold name and
+  muted code stacked beside it, optional meta under the code. Used in
+  the live ledger, master data, payments, and profile. Long Bangla
+  and English names wrap in full; nothing truncates.
+- Top-aligned cells on one baseline rhythm. Date and time stack
+  tight; item name is semibold with the muted calculation beside it;
+  notes sit under the line; total is right-aligned tabular with a
+  fixed-slot status stamp under it. Cancelled rows are muted with a
+  red stamp and struck amount only, never a full-row strike.
+- Dense table token `--table-control-h` (34px, 30px compact density,
+  scaled by text size) shared by the ledger header controls, quiet
+  square row actions, and pagination. Form controls keep the 38px
+  `--control-h`. One-item ledger rows measure 54px (48px compact);
+  multi-line sales and long names grow only with content.
+- Chronology is business date first, then entry time, in the live
+  ledger, payments, profile histories, and reports. Imported
+  insertion order never decides order. Party ledger running
+  balances compute in business-date order; daily PDFs print in
+  entry order.
+- Rendered proof: `docs/screenshots/ledger-dense-wide.png` (14 rows
+  visible at 1600x1000, before 7), `ledger-dense-split.png`,
+  `ledger-dense-small-xlarge.png`, `ledger-dense-bangla-dark.png`,
+  `tables-dense-lists.png`.

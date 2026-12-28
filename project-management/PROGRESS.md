@@ -1,7 +1,15 @@
 # Project Progress
 
-Last updated: 2026-12-28 (professional PDF layout, v0.6.5)
+Last updated: 2026-12-28 (dense tables + compact PDFs, v0.6.6)
 Timezone: Asia/Dhaka
+
+## 2026-12-28 v0.6.6
+
+Dense professional tables and chronology plus compact ruled PDFs in
+one release (TASK-465, TASK-466). Ledger one-item rows 54px, 14
+visible at 1600x1000; dummy F-0001 PDF 9 pages to 4. Cargo 77,
+pnpm 139. Owner Mac retest pending. Senior-PM PR #1 rebased onto
+v0.6.6 main, not merged.
 
 ## Overall status
 

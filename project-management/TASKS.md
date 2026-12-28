@@ -340,3 +340,23 @@ For each substantial task, add or link a detail section:
   filenames. Evidence: docs/PDF_LAYOUT.md,
   phase-reports/2026-12-28-professional-pdf.md. Cargo 75, pnpm 136.
   v0.6.5.
+
+- [x] TASK-465 `DONE` - Compact ruled PDF layout: owner rejected the
+  v0.6.5 card design as generic AI design with wasted space. PDFs are
+  now traditional print ledger documents with hairline rules, compact
+  header and summary strip, plain table headers, dense readable rows,
+  business-date-order party entries, and no dashboard cards. Dummy
+  F-0001 152 entries: 9 pages to 4 pages. Evidence:
+  docs/PDF_LAYOUT.md, phase-reports/2026-12-28-compact-pdf.md.
+  Cargo 77, pnpm 139. v0.6.6.
+
+- [x] TASK-466 `DONE` - Dense professional tables and chronology:
+  owner screenshot showed about 110px ledger rows, seven visible,
+  centered avatars/codes, oversized actions/header/pagination, and
+  non-chronological order after dummy import. Shared PartyIdentity
+  (avatar left, name/code stacked), dense table token (34px header,
+  actions, pagination; 54px one-item rows), top-aligned cells, and
+  business-date-first sorting in ledger, payments, profile, and
+  reports. Rendered: 14 rows visible at 1600x1000. Evidence:
+  docs/UI_UX_GUIDELINES.md, phase-reports/2026-12-28-dense-tables.md,
+  docs/screenshots/ledger-dense-*.png. Cargo 77, pnpm 139. v0.6.6.

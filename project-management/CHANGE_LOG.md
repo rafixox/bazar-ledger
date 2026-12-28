@@ -1,5 +1,25 @@
 # Change Log
 
+## 2026-12-28 - v0.6.6 dense tables, chronology, compact PDFs
+
+- Owner screenshot: live ledger rows about 110px, seven visible,
+  centered avatars/codes, oversized actions/header/pagination,
+  non-chronological order. Shared PartyIdentity, dense table token
+  (34px header/actions/pagination, 54px one-item rows, 14 visible
+  at 1600x1000), top-aligned cells, business-date-first sorting
+  everywhere. Same release as the compact ruled PDF redesign below.
+  Cargo 77, pnpm 139.
+
+## 2026-12-28 - v0.6.6 compact ruled PDF layout
+
+- Owner feedback: v0.6.5 PDFs looked like generic AI card design
+  with wasted space. Rebuilt as compact traditional ledger
+  documents: white page, hairline rules, double rule at grand
+  totals, ruled summary strip, plain table headers, dense rows,
+  date and time on one line. Dummy F-0001 152 entries went from
+  9 pages to 4 pages; dummy daily summary from 3 pages to 2 pages.
+  Shaped Bangla, totals, repeated headers, and selectable text kept.
+
 ## 2026-12-28 - Fresh dummy 2-month backup delivered (not in repo)
 
 - New fictional backup `bazar-ledger-dummy-2-months-2026-12-28.bazarledger`

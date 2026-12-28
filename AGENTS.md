@@ -169,3 +169,24 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   1024x640, 1366x768, 1920x1080 and Small to Extra large text,
   Bangla and English, before release. Guarded by
   `src/app/styles.test.ts`.
+
+- Compact ruled PDF documents (owner rule, 2026-12-28): generated
+  PDFs are traditional print ledger documents, not dashboard cards.
+  White page, ink text, hairline rules, double rule at grand totals,
+  compact header and summary strip, plain table headers, dense
+  readable rows, and no wasted page space. No filled summary cards,
+  dark filled header bars, accent ticks, rounded boxes, or zebra
+  fills. See `docs/PDF_LAYOUT.md`.
+
+- Dense professional tables (owner screenshot, 2026-12-28): the live
+  ledger and every table/list use the shared PartyIdentity (avatar
+  fixed left, name and muted code stacked beside it, never centered
+  or wrapped under the avatar), top-aligned cells, and the table
+  token `--table-control-h` (34px, 30px compact) shared by the
+  ledger header, row actions, and pagination. One-item ledger rows
+  are about 54px (48px compact); long names, multi-line sales, and
+  notes grow only with content. Form controls keep `--control-h`.
+  Sales, payments, profile histories, and reports sort by business
+  date first, then entry time; imported insertion order never
+  decides chronology. Party ledger running balances compute in
+  business-date order.

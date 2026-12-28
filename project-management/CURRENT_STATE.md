@@ -1,8 +1,23 @@
 # Current Project State
 
-Last updated: 2026-12-28 (searchable dropdown Add row, v0.6.4)
+Last updated: 2026-12-28 (dense tables + compact PDFs, v0.6.6)
 
 ## Latest (2026-12-28)
+
+v0.6.6 dense tables, chronology, compact PDFs: owner rejected the
+v0.6.5 PDF card design as generic AI design with wasted space and
+called the live ledger messed up (about 110px rows, seven visible,
+centered avatars/codes, non-chronological order). PDFs are now
+compact ruled ledger documents (dummy F-0001 152 entries: 9 pages to
+4; dummy daily: 3 pages to 2). Tables share PartyIdentity (avatar
+left, name/code stacked) and a dense table token (34px header,
+actions, pagination; 54px one-item rows; 14 visible at 1600x1000).
+Sales, payments, profile, and reports sort by business date first.
+Reports: phase-reports/2026-12-28-compact-pdf.md,
+phase-reports/2026-12-28-dense-tables.md. Cargo 77, pnpm 139,
+fmt/clippy/lint/typecheck/build green. Owner Mac retest pending:
+update in-app, check ledger density and order with dummy data,
+generate daily and F-0001 PDFs in Bangla and English.
 
 v0.6.5 professional PDFs: daily summary and party ledger share one A4
 layout system with store header and logo, summary band, repeating
