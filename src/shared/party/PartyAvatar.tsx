@@ -100,3 +100,50 @@ export function PartyAvatar({ partyId, name, hasPhoto, size = 32 }: Props) {
     </span>
   );
 }
+
+interface PartyIdentityProps {
+  partyId: string;
+  name: string;
+  code?: string | null | undefined;
+  meta?: string | undefined;
+  hasPhoto?: boolean | undefined;
+  avatarSize?: number | undefined;
+  title?: string | undefined;
+  onClick?: (() => void) | undefined;
+}
+
+/**
+ * One party identity for every table and list: avatar fixed at the
+ * left, name and muted code stacked beside it, optional meta under
+ * the code. The text column wraps in full; the avatar and code never
+ * wrap under the name or center themselves in the cell.
+ */
+export function PartyIdentity({
+  partyId,
+  name,
+  code,
+  meta,
+  hasPhoto = false,
+  avatarSize = 28,
+  title,
+  onClick,
+}: PartyIdentityProps) {
+  const content = (
+    <>
+      <PartyAvatar partyId={partyId} name={name} hasPhoto={hasPhoto} size={avatarSize} />
+      <span className="party-identity-text">
+        <span className="party-name">{name}</span>
+        {code && <small className="party-code">{code}</small>}
+        {meta && <small className="party-meta">{meta}</small>}
+      </span>
+    </>
+  );
+  if (onClick) {
+    return (
+      <button type="button" className="party-link party-identity" title={title} onClick={onClick}>
+        {content}
+      </button>
+    );
+  }
+  return <span className="party-identity">{content}</span>;
+}

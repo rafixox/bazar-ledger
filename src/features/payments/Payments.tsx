@@ -20,7 +20,7 @@ import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
-import { PartyAvatar } from "../../shared/party/PartyAvatar";
+import { PartyAvatar, PartyIdentity } from "../../shared/party/PartyAvatar";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
@@ -491,13 +491,14 @@ export function Payments({
                 .map((payment) => (
                   <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
                     <span className="payments-recent-main">
-                      <PartyAvatar partyId={payment.party_id} name={payment.party_name} hasPhoto={payment.party_has_photo} size={26} />
-                      <span>
-                        <span className="party-name">{payment.party_name}</span>
-                        <small>
-                          {formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)} · {methodLabel(t, payment.method)}
-                        </small>
-                      </span>
+                      <PartyIdentity
+                        partyId={payment.party_id}
+                        name={payment.party_name}
+                        code={payment.party_code}
+                        meta={`${formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)} · ${methodLabel(t, payment.method)}`}
+                        hasPhoto={payment.party_has_photo}
+                        avatarSize={28}
+                      />
                     </span>
                     <strong>{formatMoney(payment.amount)}</strong>
                   </li>
@@ -529,47 +530,17 @@ export function Payments({
           <ul className="rows compact-rows">
             {payments.map((payment) => (
               <li key={payment.id} className={payment.status === "voided" ? "voided" : ""}>
-                <span>
-                  <button
-                    type="button"
-                    className="party-link"
+                <span className="payments-history-main">
+                  <PartyIdentity
+                    partyId={payment.party_id}
+                    name={payment.party_name}
+                    code={payment.party_code}
+                    meta={`${formatBusinessDateTime(payment.business_date, payment.created_at, locale, dateFormat, timeFormat)} · ${payment.direction === "paid_to_farmer" ? t.paidToFarmer : t.receivedFromWholesaler} · ${methodLabel(t, payment.method)} · ${payment.status === "voided" ? t.voided : t.posted}${payment.reference ? ` · ${payment.reference}` : ""}`}
+                    hasPhoto={payment.party_has_photo}
+                    avatarSize={28}
                     title={t.viewProfile}
                     onClick={() => onOpenProfile(payment.party_id)}
-                  >
-<PartyAvatar partyId={payment.party_id} name={payment.party_name} hasPhoto={payment.party_has_photo} size={26} /><span className="party-name">{payment.party_name}</span>
-                    {payment.party_code && (
-                      <small className="party-code">{payment.party_code}</small>
-                    )}
-                  </button>{" "}
-                  <small>
-                    {formatBusinessDateTime(
-                      payment.business_date,
-                      payment.created_at,
-                      locale,
-                      dateFormat,
-                      timeFormat,
-                    )}{" "}
-                    ·{" "}
-                    <span
-                      className={
-                        payment.direction === "paid_to_farmer"
-                          ? "direction-label direction-out"
-                          : "direction-label direction-in"
-                      }
-                    >
-                      {payment.direction === "paid_to_farmer" ? (
-                        <ArrowUpRightIcon size={13} />
-                      ) : (
-                        <ArrowDownLeftIcon size={13} />
-                      )}
-                      {payment.direction === "paid_to_farmer"
-                        ? t.paidToFarmer
-                        : t.receivedFromWholesaler}
-                    </span>{" "}
-                    · {methodLabel(t, payment.method)} ·{" "}
-                    {payment.status === "voided" ? t.voided : t.posted}
-                    {payment.reference ? ` · ${payment.reference}` : ""}
-                  </small>
+                  />
                 </span>
                 <span className="row-end">
                   <strong>{formatMoney(payment.amount)}</strong>

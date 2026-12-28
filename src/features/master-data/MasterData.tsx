@@ -11,7 +11,7 @@ import {
 import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
-import { PartyAvatar } from "../../shared/party/PartyAvatar";
+import { PartyIdentity } from "../../shared/party/PartyAvatar";
 import { useBusy } from "../../shared/ui/useBusy";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -356,22 +356,16 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
             {parties.map((party) => (
               <li key={party.id}>
                 <span className="master-row-main">
-                  <PartyAvatar partyId={party.id} name={party.name} hasPhoto={party.has_photo} size={34} />
-                  <span className="master-row-text">
-                    <button
-                      type="button"
-                      className="party-link"
-                      title={t.viewProfile}
-                      onClick={() => onOpenProfile(party.id)}
-                    >
-                      <span className="party-name">{party.name}</span>
-                      {party.code && <small className="party-code">{party.code}</small>}
-                    </button>{" "}
-                    <span className="master-row-meta">
-                      {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}
-                      {party.phone ? ` · ${party.phone}` : ""}
-                    </span>
-                  </span>
+                  <PartyIdentity
+                    partyId={party.id}
+                    name={party.name}
+                    code={party.code}
+                    meta={`${party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}${party.phone ? ` · ${party.phone}` : ""}`}
+                    hasPhoto={party.has_photo}
+                    avatarSize={30}
+                    title={t.viewProfile}
+                    onClick={() => onOpenProfile(party.id)}
+                  />
                 </span>
                 <span className="master-row-balance">{partyBalanceLabel(t, party.kind, party.balance)}</span>
                 {!party.merged_into_id && (

@@ -349,3 +349,32 @@ describe("responsive and text-size proof (owner rule 2026-12-27)", () => {
     expect(responsive).toContain(".compact-head { flex-wrap: wrap; }");
   });
 });
+
+describe("dense professional table system", () => {
+  it("uses one tight table height for header, actions, and pagination", () => {
+    expect(styles).toContain("--table-control-h: calc(34px * var(--font-scale, 1));");
+    expect(styles).toContain("--table-row-min: calc(54px * var(--font-scale, 1));");
+    expect(styles).toContain(".density-compact {\n  --table-control-h: calc(30px * var(--font-scale, 1));");
+    expect(styles).toContain("height: var(--table-control-h);");
+    expect(styles).toContain(".pagination button,");
+  });
+
+  it("keeps party identity left aligned with avatar beside stacked name and code", () => {
+    expect(styles).toContain(".party-identity {");
+    expect(styles).toContain("align-items: flex-start;");
+    expect(styles).toContain("justify-content: flex-start;");
+    expect(styles).toContain("flex-wrap: nowrap;");
+    expect(styles).toContain(".party-identity-text {");
+    expect(styles).not.toContain(".party-identity {\n  display: flex;\n  align-items: center;");
+  });
+
+  it("top-aligns compact ledger cells and grows only with content", () => {
+    expect(styles).toContain(".ledger-table tbody td {");
+    expect(styles).toContain("height: var(--table-row-min);");
+    expect(styles).toContain("vertical-align: top;");
+    expect(styles).toContain(".ledger-line {");
+    expect(styles).toContain("flex-wrap: wrap;");
+    expect(styles).toContain(".cell-total-amount {");
+    expect(styles).toContain("min-width: calc(64px * var(--font-scale, 1));");
+  });
+});

@@ -1655,7 +1655,7 @@ impl Store for SqliteStore {
                 .map_err(storage)?;
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT t.id {where_clause} ORDER BY t.created_at DESC, t.id DESC LIMIT ?4 OFFSET ?5"
+                    "SELECT t.id {where_clause} ORDER BY t.business_date DESC, t.created_at DESC, t.id DESC LIMIT ?4 OFFSET ?5"
                 ))
                 .map_err(storage)?;
             let rows = stmt
@@ -1805,7 +1805,7 @@ impl Store for SqliteStore {
                 .map_err(storage)?;
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT p.id {where_clause} ORDER BY p.created_at DESC, p.id DESC LIMIT ?3 OFFSET ?4"
+                    "SELECT p.id {where_clause} ORDER BY p.business_date DESC, p.created_at DESC, p.id DESC LIMIT ?3 OFFSET ?4"
                 ))
                 .map_err(storage)?;
             let rows = stmt
@@ -1959,7 +1959,7 @@ impl Store for SqliteStore {
     fn party_ledger(&self, party_id: Uuid) -> Result<Vec<LedgerEntryView>, AppError> {
         self.with_conn(|conn| {
             let mut stmt = conn
-                .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY created_at,id")
+                .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY business_date,created_at,id")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![party_id.to_string()], |row| {
@@ -2094,7 +2094,7 @@ impl Store for SqliteStore {
                 Ok(ids)
             };
             let mut sale_ids = fetch_ids(&format!(
-                "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 ESCAPE '\\' OR lower(pw.name) LIKE ?4 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4 ESCAPE '\\')) ORDER BY t.created_at DESC LIMIT ?5 OFFSET ?6"
+                "SELECT t.id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.{party_column}=?1 AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) AND (lower(pf.name) LIKE ?4 ESCAPE '\\' OR lower(pw.name) LIKE ?4 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id=t.id AND lower(l.item_name_snapshot) LIKE ?4 ESCAPE '\\')) ORDER BY t.business_date DESC, t.created_at DESC, t.id DESC LIMIT ?5 OFFSET ?6"
             ))?;
             let has_more_sales = sale_ids.len() as i64 > limit;
             sale_ids.truncate(limit as usize);
@@ -2104,7 +2104,7 @@ impl Store for SqliteStore {
                 .collect::<Result<Vec<_>, _>>()?;
 
             let mut payment_ids = fetch_ids(
-                "SELECT id FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 ESCAPE '\\' OR lower(direction) LIKE ?4 ESCAPE '\\' OR lower(COALESCE(reference,'')) LIKE ?4 ESCAPE '\\') ORDER BY created_at DESC LIMIT ?5 OFFSET ?6",
+                "SELECT id FROM payments WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3) AND (lower(method) LIKE ?4 ESCAPE '\\' OR lower(direction) LIKE ?4 ESCAPE '\\' OR lower(COALESCE(reference,'')) LIKE ?4 ESCAPE '\\') ORDER BY business_date DESC, created_at DESC, id DESC LIMIT ?5 OFFSET ?6",
             )?;
             let has_more_payments = payment_ids.len() as i64 > limit;
             payment_ids.truncate(limit as usize);
@@ -2129,7 +2129,7 @@ impl Store for SqliteStore {
             )?;
 
             let mut stmt = conn
-                .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY created_at,id")
+                .prepare("SELECT id,party_kind,source_type,source_id,movement_type,amount,business_date,created_at,reversal_of FROM ledger_entries WHERE party_id=?1 ORDER BY business_date,created_at,id")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![party_id.to_string()], |row| {
@@ -2457,7 +2457,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.created_at",
+                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.id",
                 )
                 .map_err(storage)?;
             let rows = stmt

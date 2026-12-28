@@ -682,3 +682,74 @@ fn paged_queries_report_totals_and_honor_offset_and_search() {
     assert_eq!(profile.total_sales, 4);
     assert_eq!(profile.total_ledger, 4);
 }
+
+#[test]
+fn imported_out_of_order_records_sort_by_business_date_not_insertion() {
+    let seed = seeded();
+    for date in ["2026-11-16", "2026-11-15", "2026-12-21"] {
+        seed.service
+            .record_sale(RecordSale {
+                farmer_id: seed.farmer,
+                wholesaler_id: seed.wholesaler,
+                business_date: date.to_string(),
+                note: None,
+                lines: vec![SaleLineInput {
+                    item_id: seed.item,
+                    unit_id: seed.unit,
+                    quantity: "1".to_string(),
+                    unit_price: Some("10".to_string()),
+                }],
+            })
+            .expect("sale");
+        seed.service
+            .record_payment(RecordPayment {
+                party_kind: PartyKind::Farmer,
+                party_id: seed.farmer,
+                direction: PaymentDirection::PaidToFarmer,
+                amount: "1".to_string(),
+                method: "cash".to_string(),
+                reference: None,
+                business_date: date.to_string(),
+            })
+            .expect("payment");
+    }
+    let sales = seed
+        .service
+        .list_sales(None, "", None, 10, 0)
+        .expect("sales");
+    assert_eq!(
+        sales
+            .items
+            .iter()
+            .map(|sale| sale.business_date.as_str())
+            .collect::<Vec<_>>(),
+        ["2026-12-21", "2026-11-16", "2026-11-15"]
+    );
+    let payments = seed
+        .service
+        .list_payments(None, "", 10, 0)
+        .expect("payments");
+    assert_eq!(
+        payments
+            .items
+            .iter()
+            .map(|payment| payment.business_date.as_str())
+            .collect::<Vec<_>>(),
+        ["2026-12-21", "2026-11-16", "2026-11-15"]
+    );
+    let ledger = seed.service.party_ledger(seed.farmer).expect("ledger");
+    assert!(ledger
+        .windows(2)
+        .all(|pair| pair[0].business_date <= pair[1].business_date));
+    assert_eq!(
+        ledger.last().expect("last").running_balance.to_string(),
+        "27.00"
+    );
+    let profile = seed
+        .service
+        .party_profile(seed.farmer, None, None, "", 10, 0)
+        .expect("profile");
+    assert_eq!(profile.sales[0].business_date, "2026-12-21");
+    assert_eq!(profile.payments[0].business_date, "2026-12-21");
+    assert_eq!(profile.ledger[0].business_date, "2026-12-21");
+}

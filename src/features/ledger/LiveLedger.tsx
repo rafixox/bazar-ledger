@@ -9,7 +9,7 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
 import { BanIcon, BookIcon, PencilIcon } from "../../shared/ui/icons";
-import { PartyAvatar } from "../../shared/party/PartyAvatar";
+import { PartyIdentity } from "../../shared/party/PartyAvatar";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -147,32 +147,28 @@ export function LiveLedger({
                     className="cell-date cell-datetime"
                     title={formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}
                   >
-                    {formatDisplayDate(sale.business_date, locale, dateFormat)}
+                    <span className="cell-date-main">{formatDisplayDate(sale.business_date, locale, dateFormat)}</span>
                     <small>{formatDisplayTime(sale.created_at, locale, timeFormat)}</small>
                   </td>
                   <td className="cell-name" data-label={t.farmer}>
-                    <button
-                      type="button"
-                      className="party-link"
+                    <PartyIdentity
+                      partyId={sale.farmer_id}
+                      name={sale.farmer_name}
+                      code={sale.farmer_code}
+                      hasPhoto={sale.farmer_has_photo}
                       title={`${sale.farmer_name}${sale.farmer_code ? ` ${sale.farmer_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.farmer_id)}
-                    >
-<PartyAvatar partyId={sale.farmer_id} name={sale.farmer_name} hasPhoto={sale.farmer_has_photo} size={24} /><span className="party-name">{sale.farmer_name}</span>
-                      {sale.farmer_code && <small className="party-code">{sale.farmer_code}</small>}
-                    </button>
+                    />
                   </td>
                   <td className="cell-name" data-label={t.wholesaler}>
-                    <button
-                      type="button"
-                      className="party-link"
+                    <PartyIdentity
+                      partyId={sale.wholesaler_id}
+                      name={sale.wholesaler_name}
+                      code={sale.wholesaler_code}
+                      hasPhoto={sale.wholesaler_has_photo}
                       title={`${sale.wholesaler_name}${sale.wholesaler_code ? ` ${sale.wholesaler_code}` : ""} · ${t.viewProfile}`}
                       onClick={() => onOpenProfile(sale.wholesaler_id)}
-                    >
-<PartyAvatar partyId={sale.wholesaler_id} name={sale.wholesaler_name} hasPhoto={sale.wholesaler_has_photo} size={24} /><span className="party-name">{sale.wholesaler_name}</span>
-                      {sale.wholesaler_code && (
-                        <small className="party-code">{sale.wholesaler_code}</small>
-                      )}
-                    </button>
+                    />
                   </td>
                   <td className="cell-lines" data-label={t.item}>
                     {sale.lines.map((line) => (
@@ -190,7 +186,7 @@ export function LiveLedger({
                     {sale.note && <small className="ledger-note">{sale.note}</small>}
                   </td>
                   <td className="num cell-total" data-label={t.total}>
-                    <strong>{formatMoney(sale.total)}</strong>{" "}
+                    <strong className="cell-total-amount">{formatMoney(sale.total)}</strong>
                     <small className={sale.status === "voided" ? "stamp voided" : "stamp"} title={sale.revision > 1 ? t.edited : undefined}>
                       {sale.status === "voided" ? t.voided : t.posted}
                       {sale.revision > 1 ? ` · ${t.edited}` : ""}

@@ -37,7 +37,7 @@ import {
   type FieldErrors,
 } from "../../shared/validation/validation";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
-import { PartyAvatar, clearPartyPhotoCache } from "../../shared/party/PartyAvatar";
+import { PartyAvatar, PartyIdentity, clearPartyPhotoCache } from "../../shared/party/PartyAvatar";
 import { PhotoField } from "../../shared/party/PhotoField";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -540,12 +540,17 @@ export function PartyProfile({
             <ul className="rows compact-rows">
               {profile.sales.slice(0, 5).map((sale) => (
                 <li key={sale.id}>
-                  <span>
-                    <button type="button" className="party-link" onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}>
-                      <span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span>
-                      <small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small>
-                    </button>{" "}
-                    <small>{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</small>
+                  <span className="profile-recent-main">
+                    <PartyIdentity
+                      partyId={farmer ? sale.wholesaler_id : sale.farmer_id}
+                      name={farmer ? sale.wholesaler_name : sale.farmer_name}
+                      code={farmer ? sale.wholesaler_code : sale.farmer_code}
+                      meta={formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}
+                      hasPhoto={farmer ? sale.wholesaler_has_photo : sale.farmer_has_photo}
+                      avatarSize={28}
+                      title={t.viewProfile}
+                      onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}
+                    />
                   </span>
                   <strong>{formatMoney(sale.total)}</strong>
                 </li>
@@ -572,13 +577,13 @@ export function PartyProfile({
           {profile.sales.length === 0 ? (
             <EmptyState compact icon={<BookIcon size={18} />} text={farmer ? t.noSellingYet : t.noBuyingYet} />
           ) : (
-            <div className="table-wrap"><table className="profile-table">
+            <div className="table-wrap"><table className="profile-table profile-sales-table">
               <thead><tr><th>{t.dateTime}</th><th>{farmer ? t.wholesaler : t.farmer}</th><th>{t.item}</th><th>{t.status}</th><th className="num">{t.total}</th></tr></thead>
               <tbody>
               {profile.sales.map((sale) => (
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <td className="cell-date">{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</td>
-                  <td><button type="button" className="party-link" title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)}><span className="party-name">{farmer ? sale.wholesaler_name : sale.farmer_name}</span><small className="party-code">{farmer ? sale.wholesaler_code : sale.farmer_code}</small></button></td>
+                  <td><PartyIdentity partyId={farmer ? sale.wholesaler_id : sale.farmer_id} name={farmer ? sale.wholesaler_name : sale.farmer_name} code={farmer ? sale.wholesaler_code : sale.farmer_code} hasPhoto={farmer ? sale.wholesaler_has_photo : sale.farmer_has_photo} avatarSize={28} title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)} /></td>
                   <td>{sale.lines.map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`).join(", ")}{sale.note ? ` · ${sale.note}` : ""}</td>
                   <td><small className={sale.status === "voided" ? "stamp voided" : "stamp"}>{sale.status === "voided" ? t.voided : t.posted}</small></td>
                   <td className="num"><strong>{formatMoney(sale.total)}</strong></td>
