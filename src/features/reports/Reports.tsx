@@ -5,10 +5,13 @@ import {
   type AutoBackup,
   type BackupPreview,
   type Dashboard,
+  type DayClose,
   type Diagnostics,
   type ItemActivity,
   type LedgerEntry,
   type Party,
+  type PartyKind,
+  type StoreProfile,
 } from "../../shared/api/client";
 import {
   errorText,
@@ -30,7 +33,8 @@ import {
 } from "../../shared/date/dateFormat";
 import { dateRange, focusField } from "../../shared/validation/validation";
 import { partyOption } from "../../shared/party/partyBalance";
-import { AlertIcon, BookIcon, ChartIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
+import { AlertIcon, BookIcon, ChartIcon, CopyIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon, WalletIcon } from "../../shared/ui/icons";
+import { copyText, daySummaryText } from "../../shared/receipt/receiptText";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
@@ -46,6 +50,8 @@ interface Props {
   parties: Party[];
   refreshKey: number;
   onOpenProfile: (partyId: string) => void;
+  onRecordMoney?: ((partyId: string, kind: PartyKind) => void) | undefined;
+  store?: StoreProfile | null | undefined;
   onChanged: () => Promise<void>;
   onImported: () => void;
   notify: (message: string, error?: boolean) => void;
@@ -161,7 +167,7 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
   );
 }
 
-export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onChanged, onImported, notify }: Props) {
+export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, onImported, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -179,7 +185,9 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
   const [autoPreview, setAutoPreview] = useState<BackupPreview | null>(null);
   const [autoUnderstood, setAutoUnderstood] = useState(false);
-  const [tab, setTab] = useState<"daily" | "party" | "backup" | "diagnostics">("daily");
+  const [tab, setTab] = useState<"closing" | "daily" | "party" | "backup" | "diagnostics">("closing");
+  const [dayClose, setDayClose] = useState<DayClose | null>(null);
+  const [dayCloseError, setDayCloseError] = useState(false);
   const { busy, run: runBusy } = useBusy();
 
   useEffect(() => {
@@ -209,6 +217,27 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
       api.listAutoBackups().then(setAutoBackups).catch(() => setAutoBackups([]));
     }
   }, [diagnostics?.last_backup_at]);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let cancelled = false;
+    api
+      .dayClose(date)
+      .then((result) => {
+        if (cancelled) return;
+        setDayClose(result);
+        setDayCloseError(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setDayCloseError(true);
+        notify(errorText(error, t), true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date, refreshKey, notify, t]);
+
 
   async function refreshAutoBackups() {
     if (isDesktop()) {
@@ -248,6 +277,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   }
 
   const tabs = [
+    { id: "closing" as const, label: t.dayClose, icon: <WalletIcon size={16} /> },
     { id: "daily" as const, label: t.dailyReport, icon: <ChartIcon size={16} /> },
     { id: "party" as const, label: t.partyLedger, icon: <BookIcon size={16} /> },
     { id: "backup" as const, label: t.backupRestore, icon: <ShieldIcon size={16} /> },
@@ -270,6 +300,136 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           </button>
         ))}
       </div>
+
+      {tab === "closing" && (
+      <div className="report-tab" aria-label={t.dayClose}>
+        <div className="hint-group">
+          <p className="hint">{t.dayCloseHelp}</p>
+          <p className="hint">{t.dayCloseNote}</p>
+        </div>
+        {!dayClose && (
+          <EmptyState
+            compact
+            icon={<WalletIcon size={18} />}
+            title={t.dayClose}
+            text={dayCloseError ? t.diagnosticsUnavailable : t.dayCloseHelp}
+            actionLabel={t.retry}
+            onAction={() => void onChanged()}
+          />
+        )}
+        {dayClose && (
+          <>
+            <dl className="stats daily-stats">
+              <div><dt>{t.turnoverAll}</dt><dd>{formatMoney(dayClose.turnover)}</dd><small>{dayClose.sale_count} {t.sales}</small></div>
+              <div><dt>{t.recordedReceived}</dt><dd>{formatMoney(dayClose.received)}</dd><small>{dayClose.wholesaler_receipt_count} {t.wholesalerReceipts}</small></div>
+              <div><dt>{t.recordedPaid}</dt><dd>{formatMoney(dayClose.paid)}</dd><small>{dayClose.farmer_payment_count} {t.farmerPayments}</small></div>
+              <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(dayClose.farmer_payable)}</dd><small>{dayClose.due_follow_up.farmer_due_count} {t.duePeople}</small></div>
+              <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dayClose.wholesaler_outstanding)}</dd><small>{dayClose.due_follow_up.wholesaler_due_count} {t.duePeople}</small></div>
+              <div>
+                <dt>{t.backup}</dt>
+                <dd>{dayClose.backup_status === "missing" ? t.backupMissing : dayClose.backup_status === "old" ? t.backupOld : t.backupRecent}</dd>
+                <small>
+                  {dayClose.last_backup_at
+                    ? `${t.lastBackup}: ${formatDisplayDateTime(dayClose.last_backup_at, locale, dateFormat, timeFormat)}`
+                    : t.lastBackup}
+                  {dayClose.backup_age_days !== null ? ` · ${t.backupAge}: ${dayClose.backup_age_days} ${t.daysOld}` : ""}
+                </small>
+              </div>
+            </dl>
+            <div className="action-row">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  void copyText(daySummaryText(dayClose, { t, locale, dateFormat, timeFormat, store })).then((ok) =>
+                    notify(ok ? t.daySummaryCopied : t.copyFailed, !ok),
+                  );
+                }}
+              >
+                <CopyIcon size={14} /> {t.copyDaySummary}
+              </button>
+              <button type="button" className="ghost" onClick={() => setTab("backup")}>
+                <ShieldIcon size={14} /> {t.backupToFile}
+              </button>
+            </div>
+            <dl className="stats">
+              <div><dt>{t.cancelledSales}</dt><dd>{dayClose.cancelled_sale_count}</dd></div>
+              <div><dt>{t.cancelledPayments}</dt><dd>{dayClose.cancelled_payment_count}</dd></div>
+            </dl>
+            <section aria-label={t.topItems}>
+              <h3>{t.topItems}</h3>
+              {dayClose.top_items.length === 0 ? (
+                <EmptyState compact icon={<ChartIcon size={18} />} text={t.noItemActivity} />
+              ) : (
+                <ul className="rows compact-rows due-list">
+                  {dayClose.top_items.map((row) => (
+                    <li key={`${row.item_name}-${row.unit_name}`}>
+                      <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {row.sale_count} {t.sales}</small></span>
+                      <strong>{formatMoney(row.total)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section aria-label={t.dueFollowUp}>
+              <h3>{t.dueFollowUp}</h3>
+              <p className="hint">{t.dueFollowUpHelp}</p>
+              <dl className="stats">
+                <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(dayClose.due_follow_up.farmer_due_total)}</dd></div>
+                <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dayClose.due_follow_up.wholesaler_due_total)}</dd></div>
+              </dl>
+              {dayClose.due_follow_up.entries.length === 0 ? (
+                <EmptyState compact icon={<WalletIcon size={18} />} title={t.dueFollowUp} text={t.noDues} />
+              ) : (
+                <ul className="rows compact-rows due-list">
+                  {dayClose.due_follow_up.entries.map((entry) => (
+                    <li key={entry.party_id}>
+                      <span className="due-party">
+                        <button
+                          type="button"
+                          className="party-link"
+                          title={`${entry.party_name} ${entry.party_code} · ${t.viewProfile}`}
+                          onClick={() => onOpenProfile(entry.party_id)}
+                        >
+                          <span className="party-name">{entry.party_name}</span>
+                          <small className="party-code">{entry.party_code}</small>
+                        </button>
+                        <small>
+                          {entry.party_kind === "farmer" ? t.farmer : t.wholesaler}
+                          {entry.active ? "" : ` · ${t.inactive}`}
+                          {entry.phone ? ` · ${entry.phone}` : ""}
+                          {` · ${t.oldestDue}: ${formatDisplayDate(entry.oldest_due_date, locale, dateFormat)} (${entry.age_days} ${t.daysOld})`}
+                          {entry.last_payment_date
+                            ? ` · ${entry.party_kind === "farmer" ? t.lastPayment : t.lastReceipt}: ${formatDisplayDate(entry.last_payment_date, locale, dateFormat)}`
+                            : ""}
+                          {entry.last_activity_date
+                            ? ` · ${t.lastActivity}: ${formatDisplayDate(entry.last_activity_date, locale, dateFormat)}`
+                            : ""}
+                        </small>
+                      </span>
+                      <span className="row-end due-actions">
+                        <strong>{formatMoney(entry.due_amount)}</strong>
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() => {
+                            if (onRecordMoney) onRecordMoney(entry.party_id, entry.party_kind);
+                            else onOpenProfile(entry.party_id);
+                          }}
+                        >
+                          {t.recordMoney}
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+      )}
+
       {tab === "daily" && (
       <div className="report-tab" aria-label={t.dailyReport}>
         {dashboard && (

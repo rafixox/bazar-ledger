@@ -4,6 +4,7 @@ import {
   isDesktop,
   type Party,
   type PartyProfile as Profile,
+  type StoreProfile,
 } from "../../shared/api/client";
 import {
   errorText,
@@ -43,7 +44,8 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
-import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
+import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, CopyIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
+import { balanceProofText, copyText } from "../../shared/receipt/receiptText";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -53,6 +55,7 @@ interface Props {
   dateFormat?: DateFormatPreference | undefined;
   timeFormat?: TimeFormatPreference | undefined;
   sameKindParties: Party[];
+  store?: StoreProfile | null | undefined;
   onBack: () => void;
   onOpenProfile: (partyId: string) => void;
   onChanged: () => Promise<void>;
@@ -68,6 +71,7 @@ export function PartyProfile({
   dateFormat,
   timeFormat,
   sameKindParties,
+  store,
   onBack,
   onOpenProfile,
   onChanged,
@@ -277,6 +281,18 @@ export function PartyProfile({
           </button>
             </>
           )}
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy}
+            onClick={() => {
+              void copyText(balanceProofText({ ...party, balance: totals.current_balance }, date, { t, locale, dateFormat, timeFormat, store })).then((ok) =>
+                notify(ok ? t.balanceCopied : t.copyFailed, !ok),
+              );
+            }}
+          >
+            <CopyIcon size={14} /> {t.copyBalance}
+          </button>
           <button
             type="button"
             className="ghost"

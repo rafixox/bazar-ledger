@@ -2301,6 +2301,39 @@ footer { flex-wrap: wrap; white-space: normal; overflow-x: visible; }
 .picker-create .picker-option-main { min-height: var(--control-h); }
 .picker-create svg { flex: none; }
 
+/* Day close and due follow-up (senior PM branch): money and party
+   details wrap fully. No ellipsis on due rows, one control height,
+   token gaps only. */
+.daily-stats small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.rows.compact-rows.due-list li {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.rows.compact-rows.due-list li > span {
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.due-party {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.due-party small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.due-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  white-space: normal;
+}
+.due-actions strong {
+  overflow-wrap: anywhere;
 /* ===== Dense professional tables (owner screenshot, 2026-12-28) =====
    Form controls keep the 38px token. Dense data surfaces use one
    tighter table token so the ledger header, row actions, and

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, isDesktop, type Item, type Sale } from "../../shared/api/client";
+import { api, isDesktop, type Item, type Sale, type StoreProfile } from "../../shared/api/client";
 import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type DateFormatPreference, type TimeFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
@@ -8,7 +8,8 @@ import { SearchInput } from "../../shared/ui/SearchInput";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { useBusy } from "../../shared/ui/useBusy";
 import { EmptyState } from "../../shared/ui/Section";
-import { BanIcon, BookIcon, PencilIcon } from "../../shared/ui/icons";
+import { BanIcon, BookIcon, CopyIcon, PencilIcon } from "../../shared/ui/icons";
+import { copyText, saleReceiptText } from "../../shared/receipt/receiptText";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   dateFormat?: DateFormatPreference | undefined;
   timeFormat?: TimeFormatPreference | undefined;
   refreshKey: number;
+  store?: StoreProfile | null | undefined;
   onChanged: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
   onEdit: (sale: Sale) => void;
@@ -30,6 +32,7 @@ export function LiveLedger({
   dateFormat,
   timeFormat,
   refreshKey,
+  store,
   onChanged,
   notify,
   onEdit,
@@ -193,30 +196,46 @@ export function LiveLedger({
                     </small>
                   </td>
                   <td className="cell-actions">
-                    {sale.status === "posted" && (
-                      <span className="row-actions">
-                        <button
-                          type="button"
-                          className="ghost icon-only"
-                          aria-label={t.edit}
-                          title={t.edit}
-                          disabled={busy}
-                          onClick={() => onEdit(sale)}
-                        >
-                          <PencilIcon size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="ghost danger icon-only"
-                          aria-label={t.void}
-                          title={t.void}
-                          disabled={busy}
-                          onClick={() => setVoiding(sale)}
-                        >
-                          <BanIcon size={14} />
-                        </button>
-                      </span>
-                    )}
+                    <span className="row-actions">
+                      <button
+                        type="button"
+                        className="ghost icon-only"
+                        aria-label={t.copyReceipt}
+                        title={t.copyReceipt}
+                        disabled={busy}
+                        onClick={() => {
+                          void copyText(saleReceiptText(sale, { t, locale, dateFormat, timeFormat, store })).then((ok) =>
+                            notify(ok ? t.receiptCopied : t.copyFailed, !ok),
+                          );
+                        }}
+                      >
+                        <CopyIcon size={14} />
+                      </button>
+                      {sale.status === "posted" && (
+                        <>
+                          <button
+                            type="button"
+                            className="ghost icon-only"
+                            aria-label={t.edit}
+                            title={t.edit}
+                            disabled={busy}
+                            onClick={() => onEdit(sale)}
+                          >
+                            <PencilIcon size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost danger icon-only"
+                            aria-label={t.void}
+                            title={t.void}
+                            disabled={busy}
+                            onClick={() => setVoiding(sale)}
+                          >
+                            <BanIcon size={14} />
+                          </button>
+                        </>
+                      )}
+                    </span>
                   </td>
                 </tr>
               );

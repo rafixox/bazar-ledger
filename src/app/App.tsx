@@ -149,6 +149,7 @@ export function App() {
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
+  const [paymentTarget, setPaymentTarget] = useState<{ id: string; kind: PartyKind; nonce: number } | null>(null);
   const openProfile = useCallback(
     (partyId: string) => {
       setProfileReturn((current) => (profileId ? current : view));
@@ -583,6 +584,7 @@ export function App() {
             dateFormat={dateFormat}
             timeFormat={timeFormat}
             sameKindParties={profileParty?.kind === "wholesaler" ? wholesalers : farmers}
+            store={authStatus?.store}
             onBack={() => {
               setProfileId(null);
               setView(profileReturn);
@@ -675,6 +677,7 @@ export function App() {
                 dateFormat={dateFormat}
                 timeFormat={timeFormat}
                 refreshKey={refreshKey}
+                store={authStatus?.store}
                 onChanged={refresh}
                 notify={notify}
                 onEdit={(sale) => {
@@ -716,6 +719,8 @@ export function App() {
             farmers={farmers}
             wholesalers={wholesalers}
             refreshKey={refreshKey}
+            initialParty={paymentTarget}
+            store={authStatus?.store}
             onOpenProfile={openProfile}
             onChanged={refresh}
             notify={notify}
@@ -732,7 +737,13 @@ export function App() {
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
             refreshKey={refreshKey}
+            store={authStatus?.store}
             onOpenProfile={openProfile}
+            onRecordMoney={(partyId, kind) => {
+              setPaymentTarget({ id: partyId, kind, nonce: Date.now() });
+              setProfileId(null);
+              setView("payments");
+            }}
             onChanged={refresh}
             onImported={() => {
               setEditingSale(null);
