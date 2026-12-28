@@ -38,6 +38,7 @@ import { copyText, daySummaryText } from "../../shared/receipt/receiptText";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
+import { PartyIdentity } from "../../shared/party/PartyAvatar";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -368,27 +369,14 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                   {dayClose.due_follow_up.entries.map((entry) => (
                     <li key={entry.party_id}>
                       <span className="due-party">
-                        <button
-                          type="button"
-                          className="party-link"
+                        <PartyIdentity
+                          partyId={entry.party_id}
+                          name={entry.party_name}
+                          code={entry.party_code}
+                          meta={`${entry.party_kind === "farmer" ? t.farmer : t.wholesaler}${entry.active ? "" : ` · ${t.inactive}`}${entry.phone ? ` · ${entry.phone}` : ""} · ${t.oldestDue}: ${formatDisplayDate(entry.oldest_due_date, locale, dateFormat)} (${entry.age_days} ${t.daysOld})${entry.last_payment_date ? ` · ${entry.party_kind === "farmer" ? t.lastPayment : t.lastReceipt}: ${formatDisplayDate(entry.last_payment_date, locale, dateFormat)}` : ""}${entry.last_activity_date ? ` · ${t.lastActivity}: ${formatDisplayDate(entry.last_activity_date, locale, dateFormat)}` : ""}`}
                           title={`${entry.party_name} ${entry.party_code} · ${t.viewProfile}`}
                           onClick={() => onOpenProfile(entry.party_id)}
-                        >
-                          <span className="party-name">{entry.party_name}</span>
-                          <small className="party-code">{entry.party_code}</small>
-                        </button>
-                        <small>
-                          {entry.party_kind === "farmer" ? t.farmer : t.wholesaler}
-                          {entry.active ? "" : ` · ${t.inactive}`}
-                          {entry.phone ? ` · ${entry.phone}` : ""}
-                          {` · ${t.oldestDue}: ${formatDisplayDate(entry.oldest_due_date, locale, dateFormat)} (${entry.age_days} ${t.daysOld})`}
-                          {entry.last_payment_date
-                            ? ` · ${entry.party_kind === "farmer" ? t.lastPayment : t.lastReceipt}: ${formatDisplayDate(entry.last_payment_date, locale, dateFormat)}`
-                            : ""}
-                          {entry.last_activity_date
-                            ? ` · ${t.lastActivity}: ${formatDisplayDate(entry.last_activity_date, locale, dateFormat)}`
-                            : ""}
-                        </small>
+                        />
                       </span>
                       <span className="row-end due-actions">
                         <strong>{formatMoney(entry.due_amount)}</strong>
