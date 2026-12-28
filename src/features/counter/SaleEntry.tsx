@@ -199,16 +199,8 @@ export function SaleEntry({
     }
   }, [editing]);
 
-  useEffect(() => {
-    if (!farmerId) {
-      const first = farmers.find((party) => party.active);
-      if (first) setFarmerId(first.id);
-    }
-    if (!wholesalerId) {
-      const first = wholesalers.find((party) => party.active);
-      if (first) setWholesalerId(first.id);
-    }
-  }, [farmers, wholesalers, farmerId, wholesalerId]);
+  // Never pre-select money parties (audit P0): the operator chooses
+  // farmer and wholesaler for every sale.
 
   useEffect(() => {
     if (!quickEnroll) return;

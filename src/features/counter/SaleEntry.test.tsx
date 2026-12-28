@@ -112,6 +112,13 @@ describe("SaleEntry", () => {
         onCancelEdit={vi.fn()}
       />,
     );
+    // Parties are never pre-selected (audit P0): choose both first.
+    const farmerInput = screen.getAllByRole("combobox")[0] as HTMLInputElement;
+    fireEvent.focus(farmerInput);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Rahim/ }));
+    const wholesalerInput = screen.getAllByRole("combobox")[1] as HTMLInputElement;
+    fireEvent.focus(wholesalerInput);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Akter/ }));
     // Pick the item and type quantity, leave unit and price empty:
     // exactly Sebastian's v0.2.5 screenshot.
     const itemInput = screen.getAllByRole("combobox")[2] as HTMLInputElement;

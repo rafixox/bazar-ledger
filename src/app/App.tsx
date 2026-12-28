@@ -129,6 +129,7 @@ export function App() {
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
+  const dateBeforeEditRef = useRef<string | null>(null);
   const [layout, setLayout] = useState(storedLayout);
   const [density, setDensity] = useState<Density>(() =>
     localStorage.getItem("bazar-ledger-density") === "compact" ? "compact" : "comfortable",
@@ -614,7 +615,13 @@ export function App() {
                 onSaved={refresh}
                 notify={notify}
                 editing={editingSale}
-                onCancelEdit={() => setEditingSale(null)}
+                onCancelEdit={() => {
+                  setEditingSale(null);
+                  if (dateBeforeEditRef.current) {
+                    setDate(dateBeforeEditRef.current);
+                    dateBeforeEditRef.current = null;
+                  }
+                }}
                 headerAction={panelButton("counter")}
               />
             </div>
@@ -683,6 +690,7 @@ export function App() {
                 onChanged={refresh}
                 notify={notify}
                 onEdit={(sale) => {
+                  dateBeforeEditRef.current = date;
                   setEditingSale(sale);
                   setDate(sale.business_date);
                 }}
