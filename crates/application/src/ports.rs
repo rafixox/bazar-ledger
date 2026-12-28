@@ -149,6 +149,7 @@ pub trait Store: Send + Sync {
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
     fn auth_status(&self) -> Result<AuthStatus, AppError>;
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError>;
+    fn create_credentials(&self, username: &str, password: &str) -> Result<SetupResult, AppError>;
     fn login(
         &self,
         username: &str,

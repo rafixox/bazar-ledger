@@ -17,6 +17,17 @@ The file is a zip archive containing exactly two entries:
   - `counts`: parties, items, sales, payments, ledger entries
   - `database_sha256`: hex SHA-256 of `database.sqlite`
 
+## Where backup lives
+
+Backup and restore is a main item in the left drawer. It holds backup
+to file, bring in backup file with preview and confirmation, last
+backup time, and automatic daily backups. Cloud sync stays in
+Settings, because it is provider-account setup with the user's own
+account; the Backup page links there. Reports no longer has a backup
+tab. The sign-in screen can restore a backup after preview,
+confirmation, and a safety copy, but cannot export one: exporting
+requires sign-in first when a login exists.
+
 ## Export
 
 One click ("Backup to file") with an OS save dialog. The snapshot is

@@ -238,3 +238,35 @@ fn expired_token_and_password_change_revoke_sessions() {
         .is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn no_credentials_then_create_login_without_store_profile() {
+    let store = Arc::new(SqliteStore::in_memory().expect("store"));
+    let service = LedgerService::new(store);
+    let fresh = service.auth_status().expect("status");
+    assert!(!fresh.has_credentials);
+    assert!(!fresh.setup_complete);
+    let created = service
+        .create_credentials("owner", "correct horse")
+        .expect("create credentials");
+    assert!(created.status.has_credentials);
+    assert!(created.status.store.is_none());
+    assert!(created.session_token.is_some());
+    assert_eq!(created.recovery_code.len(), 19);
+    // Creating again is refused; existing login stays untouched.
+    assert!(service
+        .create_credentials("other", "correct horse")
+        .is_err());
+    assert!(service.login("owner", "correct horse", true).is_ok());
+    // Store profile can be added later, separately.
+    let with_store = service
+        .update_store_profile(bazar_application::StoreProfile {
+            store_name: "Later Traders".into(),
+            owner_name: "Owner".into(),
+            phone: None,
+            address: None,
+        })
+        .expect("store later");
+    assert!(with_store.setup_complete);
+    assert_eq!(with_store.store.expect("store").store_name, "Later Traders");
+}

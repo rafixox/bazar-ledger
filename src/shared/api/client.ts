@@ -114,7 +114,7 @@ export interface StoreProfile {
   store_name: string; owner_name: string; phone: string | null; address: string | null;
 }
 export interface AuthStatus {
-  setup_complete: boolean; store: StoreProfile | null;
+  setup_complete: boolean; has_credentials: boolean; store: StoreProfile | null;
   username: string | null; auto_lock_minutes: number;
   session_expires_at: number | null; session_expired: boolean;
   unlocked: boolean;
@@ -207,6 +207,8 @@ export const api = {
     store_name: string; owner_name: string; phone: string | null;
     address: string | null; username: string; password: string;
   }) => call<SetupResult>("complete_setup", { input }),
+  createCredentials: (username: string, password: string) =>
+    call<SetupResult>("create_credentials", { username, password }),
   login: (username: string, password: string, staySignedIn: boolean) =>
     call<AuthStatus>("login", { username, password, staySignedIn }),
   lockApp: (revoke: boolean) => call<void>("lock_app", { revoke }),

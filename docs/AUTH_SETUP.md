@@ -5,18 +5,23 @@ account, and no email password reset.
 
 ## First run and upgrade
 
-On first run, and once after upgrading from a version without a store
-profile, a short setup wizard asks for:
+At startup the app checks the local database for a login ID and
+password. If none exists, the app opens straight away with no setup
+wizard and shows a dismissible prompt to create a login ID and
+password. Creating one is also available later in Settings, Security.
+Store details are optional and never block entry; they can be added
+later in Settings, Store profile, and then show in the drawer, top
+bar, and PDF reports. If a login exists, sign-in is required, subject
+to the 7-day stay-signed-in token below. Existing credentials and
+sales data are never touched by this check.
 
-1. Store name (required), owner/operator name, phone and address
-   (optional).
-2. A username and password for this computer.
-3. Language, theme, and the sale date.
-
-Existing sales data is not touched by setup. After setup, the store
-name shows in the drawer and top bar, and on daily and party ledger
-PDF reports with phone and address when set. Store details can be
-edited later in Settings.
+The sign-in screen also has Restore backup: preview, understood
+confirmation, and a safety copy before replacement. Current data
+totals are not shown before sign-in. Exporting a backup is not
+available on the sign-in screen; sign in first, then use Backup and
+restore in the left drawer. If the restored backup has a login, the
+app asks for that login; if it has none, the app opens straight away
+with the create-login prompt.
 
 ## How the password is stored
 
@@ -34,7 +39,7 @@ edited later in Settings.
 ## Stay signed in for 7 days
 
 Logging in with "Stay signed in for 7 days" checked (the default), and
-finishing setup, issues a random access token valid for a fixed
+creating the first login, issues a random access token valid for a fixed
 7 days from that login. It is not sliding: using the app does not
 extend it. Opening the app within those 7 days goes straight to the
 counter; after expiry the login screen says the 7 days are over and

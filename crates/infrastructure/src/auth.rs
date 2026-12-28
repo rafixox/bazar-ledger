@@ -201,6 +201,7 @@ fn status_from(conn: &Connection) -> Result<AuthStatus, AppError> {
         .flatten();
     Ok(AuthStatus {
         setup_complete: store.is_some() && username.is_some(),
+        has_credentials: username.is_some(),
         store,
         username,
         auto_lock_minutes,
@@ -289,7 +290,7 @@ impl SqliteStore {
         let code = recovery_code();
         let recovery_hash = hash_secret(&normalize_recovery(&code))?;
         self.with_conn(|conn| {
-            if status_from(conn)?.setup_complete {
+            if status_from(conn)?.has_credentials {
                 return Err(AppError::Conflict("setup is already complete; log in instead".into()));
             }
             let tx = conn.transaction().map_err(storage)?;
@@ -311,6 +312,42 @@ impl SqliteStore {
                 status: status_from(conn)?,
                 recovery_code: code,
                 session_token: Some(session_token),
+            })
+        })
+    }
+    /// Create the login ID/password without requiring store setup.
+    /// Store profile stays optional and can be added later in Settings.
+    pub(crate) fn create_credentials_impl(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<SetupResult, AppError> {
+        let username = validate_username(username)?;
+        validate_password(password, &username)?;
+        let password_hash = hash_secret(password)?;
+        let code = recovery_code();
+        let recovery_hash = hash_secret(&normalize_recovery(&code))?;
+        self.with_conn(|conn| {
+            if status_from(conn)?.has_credentials {
+                return Err(AppError::Conflict(
+                    "a login already exists; log in instead".into(),
+                ));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            let user_id = Uuid::new_v4().to_string();
+            let display_name = profile_from(&tx)?
+                .map(|profile| profile.owner_name)
+                .unwrap_or_default();
+            tx.execute(
+                "INSERT INTO app_users(id,username,username_normalized,display_name,password_hash,recovery_hash,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)",
+                params![user_id, username, username.to_lowercase(), display_name, password_hash, recovery_hash, now()],
+            ).map_err(storage)?;
+            let session_token = Some(issue_session(&tx, &user_id)?);
+            tx.commit().map_err(storage)?;
+            Ok(SetupResult {
+                status: status_from(conn)?,
+                recovery_code: code,
+                session_token,
             })
         })
     }
@@ -450,11 +487,8 @@ impl SqliteStore {
     ) -> Result<AuthStatus, AppError> {
         let profile = validate_profile(&profile)?;
         self.with_conn(|conn| {
-            if profile_from(conn)?.is_none() {
-                return Err(AppError::Validation("finish setup first".into()));
-            }
             conn.execute(
-                "UPDATE store_profile SET store_name=?1,owner_name=?2,phone=?3,address=?4,updated_at=?5 WHERE id=1",
+                "INSERT INTO store_profile(id,store_name,owner_name,phone,address,created_at,updated_at) VALUES(1,?1,?2,?3,?4,?5,?5) ON CONFLICT(id) DO UPDATE SET store_name=excluded.store_name,owner_name=excluded.owner_name,phone=excluded.phone,address=excluded.address,updated_at=excluded.updated_at",
                 params![profile.store_name, profile.owner_name, profile.phone, profile.address, now()],
             ).map_err(storage)?;
             conn.execute("UPDATE markets SET name=?1", params![profile.store_name]).map_err(storage)?;

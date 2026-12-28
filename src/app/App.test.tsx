@@ -134,12 +134,15 @@ describe("left drawer", () => {
     expect(screen.getByRole("tab", { name: /Pay farmer/ })).toBeTruthy();
   });
 
-  it("nav has four places and settings open in a dialog", async () => {
+  it("nav has five places including backup and settings open in a dialog", async () => {
     const user = userEvent.setup();
     render(<App />);
-    for (const name of ["Counter", "Master data", "Payments", "Reports"]) {
+    for (const name of ["Counter", "Master data", "Payments", "Reports", "Backup and restore"]) {
       expect(screen.getByRole("button", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toBeTruthy();
     }
+    await user.click(screen.getByRole("button", { name: /Backup and restore/ }));
+    expect(screen.getByRole("heading", { name: "Backup and restore" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Backup to file/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Language/ })).toBeTruthy();

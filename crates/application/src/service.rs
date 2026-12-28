@@ -645,6 +645,13 @@ impl LedgerService {
     pub fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
         self.store.complete_setup(input)
     }
+    pub fn create_credentials(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<SetupResult, AppError> {
+        self.store.create_credentials(username, password)
+    }
     pub fn login(
         &self,
         username: &str,

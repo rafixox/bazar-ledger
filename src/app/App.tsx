@@ -32,6 +32,8 @@ import { LiveLedger } from "../features/ledger/LiveLedger";
 import { MasterData } from "../features/master-data/MasterData";
 import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
+import { BackupRestore } from "../features/backup/BackupRestore";
+import { CreateCredentials } from "../shared/auth/CreateCredentials";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SyncSettings } from "../features/sync/SyncSettings";
@@ -72,7 +74,7 @@ import {
 } from "../shared/ui/icons";
 import type { PartyKind } from "../shared/api/client";
 
-type View = "counter" | "master" | "payments" | "reports";
+type View = "counter" | "master" | "payments" | "reports" | "backup";
 type PanelMode = "split" | "counter" | "ledger";
 type Density = "comfortable" | "compact";
 type TextSize = "small" | "default" | "large" | "extra-large";
@@ -158,6 +160,8 @@ export function App() {
   const [passwordDraft, setPasswordDraft] = useState({ current: "", next: "", confirm: "" });
   const [settingsError, setSettingsError] = useState("");
   const [updateWaiting, setUpdateWaiting] = useState(false);
+  const [loginPromptDismissed, setLoginPromptDismissed] = useState(false);
+  const [credentialsJustCreated, setCredentialsJustCreated] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
   const [paymentTarget, setPaymentTarget] = useState<{ id: string; kind: PartyKind; nonce: number } | null>(null);
@@ -312,7 +316,7 @@ export function App() {
         setAuthStatus(status);
         if (status.unlocked) setUnlocked(true);
       })
-      .catch(() => setAuthStatus({ setup_complete: false, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }))
+      .catch(() => setAuthStatus({ setup_complete: false, has_credentials: true, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }))
       .finally(() => setAuthChecked(true));
   }, []);
 
@@ -327,8 +331,27 @@ export function App() {
     setUnlocked(false);
   }, []);
 
+  const handleImported = useCallback(async () => {
+    setEditingSale(null);
+    setProfileId(null);
+    if (!isDesktop()) return;
+    try {
+      const status = await api.authStatus();
+      setAuthStatus(status);
+      if (status.has_credentials) {
+        setUnlocked(false);
+      } else {
+        setUnlocked(true);
+        setLoginPromptDismissed(false);
+        await refresh();
+      }
+    } catch {
+      void lockNow();
+    }
+  }, [lockNow, refresh]);
+
   useEffect(() => {
-    const minutes = authStatus?.auto_lock_minutes ?? 0;
+    const minutes = authStatus?.has_credentials ? authStatus.auto_lock_minutes : 0;
     if (!unlocked || minutes <= 0) return;
     let timer = window.setTimeout(() => void lockNow(false), minutes * 60000);
     const reset = () => {
@@ -341,7 +364,7 @@ export function App() {
       window.clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
     };
-  }, [unlocked, authStatus?.auto_lock_minutes, lockNow]);
+  }, [unlocked, authStatus?.auto_lock_minutes, authStatus?.has_credentials, lockNow]);
 
   // Automatic cloud upload (owner's own account; off by default).
   useEffect(() => {
@@ -371,12 +394,12 @@ export function App() {
   }, [unlocked]);
 
   useEffect(() => {
-    if (settingsOpen && authStatus?.store) {
+    if (settingsOpen) {
       setStoreDraft({
-        store_name: authStatus.store.store_name,
-        owner_name: authStatus.store.owner_name,
-        phone: authStatus.store.phone ?? "",
-        address: authStatus.store.address ?? "",
+        store_name: authStatus?.store?.store_name ?? "",
+        owner_name: authStatus?.store?.owner_name ?? "",
+        phone: authStatus?.store?.phone ?? "",
+        address: authStatus?.store?.address ?? "",
       });
       setPasswordDraft({ current: "", next: "", confirm: "" });
       setSettingsError("");
@@ -434,6 +457,11 @@ export function App() {
       active: view === "reports", current: view === "reports" && !profileId,
       onClick: () => { setProfileId(null); setView("reports"); },
     },
+    {
+      key: "backup", label: t.backupRestore, icon: <ShieldIcon size={18} />,
+      active: view === "backup", current: view === "backup" && !profileId,
+      onClick: () => { setProfileId(null); setView("backup"); },
+    },
   ];
   const profileParty = profileId
     ? [...farmers, ...wholesalers].find((party) => party.id === profileId)
@@ -448,7 +476,9 @@ export function App() {
         ? t.masterData
         : view === "payments"
           ? t.payments
-          : t.reports;
+          : view === "backup"
+            ? t.backupRestore
+            : t.reports;
 
   if (isDesktop() && authChecked && !unlocked) {
     return (
@@ -456,14 +486,15 @@ export function App() {
         <AuthGate
           t={t}
           locale={locale}
-          status={authStatus ?? { setup_complete: false, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }}
+          status={authStatus ?? { setup_complete: false, has_credentials: true, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }}
           date={date}
           dateFormat={dateFormat}
           theme={theme}
           onLocaleChange={setLocale}
           onThemeChange={setTheme}
           onDateChange={setDate}
-          onUnlocked={(status) => { setAuthStatus(status); setUnlocked(true); }}
+          onUnlocked={(status) => { setAuthStatus(status); setUnlocked(true); setLoginPromptDismissed(false); }}
+          onAuthStatusChange={setAuthStatus}
         />
       </div>
     );
@@ -527,7 +558,7 @@ export function App() {
             >
               <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>1</span>}
             </button>
-            {isDesktop() && (
+            {isDesktop() && authStatus?.has_credentials && (
               <button type="button" className="ghost drawer-settings-button" title={t.lockNow} aria-label={t.lockNow} onClick={() => void lockNow()}>
                 <ShieldIcon size={15} /> {t.lockNow}
               </button>
@@ -607,6 +638,27 @@ export function App() {
               <button type="button" className="primary" onClick={() => setCopyFallback(null)}>{t.cancel}</button>
             </div>
           </div>
+        </div>
+      )}
+      {isDesktop() && authStatus && !authStatus.has_credentials && !loginPromptDismissed && (
+        <div className="login-prompt" role="status">
+          <div>
+            <strong>{t.createLoginTitle}</strong>
+            <p>{t.createLoginHint}</p>
+          </div>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setSettingsTab("security");
+              setSettingsOpen(true);
+            }}
+          >
+            {t.createLogin}
+          </button>
+          <button type="button" className="ghost" onClick={() => setLoginPromptDismissed(true)}>
+            {t.createLoginLater}
+          </button>
         </div>
       )}
       <main>
@@ -788,17 +840,29 @@ export function App() {
               setView("payments");
             }}
             onChanged={refresh}
-            onImported={() => {
-              setEditingSale(null);
-              setProfileId(null);
-              void lockNow();
+            notify={notify}
+          />
+        </div>
+        <div hidden={Boolean(profileId) || view !== "backup"}>
+          <BackupRestore
+            t={t}
+            locale={locale}
+            dateFormat={dateFormat}
+            timeFormat={timeFormat}
+            diagnostics={diagnostics}
+            refreshKey={refreshKey}
+            onChanged={refresh}
+            onImported={() => void handleImported()}
+            onOpenCloudSync={() => {
+              setSettingsTab("sync");
+              setSettingsOpen(true);
             }}
             notify={notify}
           />
         </div>
       </main>
 
-      {view !== "reports" && (
+      {view !== "reports" && view !== "backup" && (
       <footer>
         <span>{t.turnover}: <strong>{formatMoney(dashboard?.turnover)}</strong></span>
         <span>{t.received}: <strong>{formatMoney(dashboard?.received)}</strong></span>
@@ -957,7 +1021,7 @@ export function App() {
             </button>
                 </section>
               )}
-              {settingsTab === "store" && isDesktop() && authStatus?.setup_complete && (
+              {settingsTab === "store" && isDesktop() && (
                 <section className="settings-panel" id="settings-panel-store" role="tabpanel" aria-labelledby="settings-tab-store">
                   <div className="store-identity-preview" aria-label={t.storePreview}>
                     <StoreIcon size={20} />
@@ -984,8 +1048,20 @@ export function App() {
               })()}>{t.saveStoreProfile}</button>
                 </section>
               )}
-              {settingsTab === "security" && isDesktop() && authStatus?.setup_complete && (
+              {settingsTab === "security" && isDesktop() && authStatus && (
                 <section className="settings-panel" id="settings-panel-security" role="tabpanel" aria-labelledby="settings-tab-security">
+              {!authStatus.has_credentials || credentialsJustCreated ? (
+                <CreateCredentials
+                  t={t}
+                  onCreated={(status) => {
+                    setAuthStatus(status);
+                    setCredentialsJustCreated(true);
+                    setLoginPromptDismissed(true);
+                  }}
+                  onDone={() => setCredentialsJustCreated(false)}
+                />
+              ) : (
+                <>
               <SearchableSelect
                 label={t.autoLock}
                 value={String(authStatus.auto_lock_minutes)}
@@ -1036,11 +1112,13 @@ export function App() {
               })()}>{t.changePassword}</button>
               {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
                   <p className="hint">{t.recoveryNote}</p>
+                </>
+              )}
                 </section>
               )}
               {settingsTab === "sync" && (
                 <section className="settings-panel" id="settings-panel-sync" role="tabpanel" aria-labelledby="settings-tab-sync">
-                  <SyncSettings t={t} notify={notify} onImported={() => { setSettingsOpen(false); void lockNow(false); }} />
+                  <SyncSettings t={t} notify={notify} onImported={() => { setSettingsOpen(false); void handleImported(); }} />
                 </section>
               )}
               {settingsTab === "updates" && (

@@ -518,7 +518,12 @@ pub async fn sync_download_confirm(
         .map_err(map_error)?;
     let _ = std::fs::remove_file(&temp);
     clear_token(&state.data_dir);
-    set_unlocked(&state, false);
+    let has_credentials = state
+        .service
+        .auth_status()
+        .map(|status| status.has_credentials)
+        .unwrap_or(true);
+    set_unlocked(&state, !has_credentials);
     Ok(result.safety_backup_path)
 }
 

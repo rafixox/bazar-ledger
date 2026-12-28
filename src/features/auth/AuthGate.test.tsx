@@ -1,9 +1,23 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../shared/i18n/messages";
 import { AuthGate } from "./AuthGate";
+
+const previewImportFile = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const importBackupFile = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const authStatus = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+
+vi.mock("../../shared/api/client", () => ({
+  api: {
+    login: vi.fn(async () => undefined),
+    resetPasswordWithRecovery: vi.fn(async () => undefined),
+    previewImportFile: (...args: unknown[]) => previewImportFile(...args),
+    importBackupFile: (...args: unknown[]) => importBackupFile(...args),
+    authStatus: (...args: unknown[]) => authStatus(...args),
+  },
+}));
 
 const t = messages("en");
 const base = {
@@ -12,73 +26,99 @@ const base = {
   date: "2026-12-27",
   dateFormat: "d-mmm-yy" as const,
   theme: "system" as const,
-  onLocaleChange: vi.fn(),
-  onThemeChange: vi.fn(),
-  onDateChange: vi.fn(),
-  onUnlocked: vi.fn(),
+  onLocaleChange: vi.fn(async () => undefined),
+  onThemeChange: vi.fn(async () => undefined),
+  onDateChange: vi.fn(async () => undefined),
+  onUnlocked: vi.fn(async () => undefined),
+  onAuthStatusChange: vi.fn(async () => undefined),
 };
+
+const loginStatus = {
+  setup_complete: true,
+  has_credentials: true,
+  store: { store_name: "Rahim Traders", owner_name: "Rahim", phone: null, address: null },
+  username: "rahim",
+  auto_lock_minutes: 0,
+  session_expires_at: null,
+  session_expired: false,
+  unlocked: false,
+};
+
+function preview(hasLogin: boolean) {
+  const summary = {
+    counts: { parties: 1, items: 1, sales: 1, payments: 0, ledger_entries: 1, farmers: 1, wholesalers: 0, farmer_payments: 0, wholesaler_receipts: 0, party_photos: 0 },
+    turnover: "100.00", received: "0.00", paid: "0.00",
+    farmer_payable: "100.00", wholesaler_outstanding: "0.00",
+    first_business_date: "2026-12-26", last_business_date: "2026-12-26",
+  };
+  return {
+    path: "/tmp/backup.bazarledger", format: "bazar-ledger-backup",
+    app_version: "0.7.1", schema_version: 10, created_at: "2026-12-28T10:00:00Z",
+    counts: summary.counts, farmer_payable: "100.00", wholesaler_outstanding: "0.00",
+    sales_total: "100.00", duplicate_party_groups: 0, file_sha256: "abc",
+    summary, current_summary: summary, store_name: "Restored Traders", has_login: hasLogin,
+  };
+}
+
+beforeEach(() => {
+  previewImportFile.mockReset();
+  importBackupFile.mockReset();
+  authStatus.mockReset();
+  base.onUnlocked.mockReset();
+  base.onAuthStatusChange.mockReset();
+});
 
 afterEach(() => cleanup());
 
-describe("setup wizard", () => {
-  it("validates store name, then password, step by step", async () => {
-    const user = userEvent.setup();
-    render(
-      <AuthGate
-        {...base}
-        status={{ setup_complete: false, store: null, username: null, auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false }}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: t.setupWelcome })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: t.continueLabel }));
-    expect(screen.getByText(t.valStoreName)).toBeTruthy();
-    await user.type(screen.getByLabelText(new RegExp(t.storeName)), "Rahim Traders");
-    await user.click(screen.getByRole("button", { name: t.continueLabel }));
-    await user.type(screen.getByLabelText(new RegExp(t.username)), "rahim");
-    await user.type(screen.getByLabelText(new RegExp(`^${t.password}`)), "short");
-    await user.click(screen.getByRole("button", { name: t.continueLabel }));
-    expect(screen.getByText(t.valPasswordShort)).toBeTruthy();
-  });
-});
-
 describe("login", () => {
-  it("shows store name, exact login label, and recovery entry", () => {
-    render(
-      <AuthGate
-        {...base}
-        status={{
-          setup_complete: true,
-          store: { store_name: "Rahim Traders", owner_name: "Rahim", phone: null, address: null },
-          username: "rahim",
-          auto_lock_minutes: 0, session_expires_at: null, session_expired: false, unlocked: false,
-        }}
-      />,
-    );
+  it("shows store name, exact login label, recovery, and restore without export", () => {
+    render(<AuthGate {...base} status={loginStatus} />);
     expect(screen.getByRole("heading", { name: "Rahim Traders" })).toBeTruthy();
     expect(screen.getByRole("button", { name: t.loginButton })).toBeTruthy();
     expect(screen.getByRole("button", { name: t.forgotPassword })).toBeTruthy();
+    expect(screen.getByRole("button", { name: new RegExp(t.restoreBackup) })).toBeTruthy();
+    expect(screen.getByText(t.exportNeedsSignIn)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(t.backupToFile) })).toBeNull();
     expect((screen.getByLabelText(new RegExp(t.username)) as HTMLInputElement).value).toBe("rahim");
-    // Stay signed in for 7 days is on by default.
     expect(
       screen.getByRole("checkbox", { name: t.staySignedIn }).getAttribute("aria-checked"),
     ).toBe("true");
   });
 
   it("explains an expired 7-day session in plain words", () => {
-    render(
-      <AuthGate
-        {...base}
-        status={{
-          setup_complete: true,
-          store: { store_name: "Rahim Traders", owner_name: "Rahim", phone: null, address: null },
-          username: "rahim",
-          auto_lock_minutes: 0,
-          session_expires_at: null,
-          session_expired: true,
-          unlocked: false,
-        }}
-      />,
-    );
+    render(<AuthGate {...base} status={{ ...loginStatus, session_expired: true }} />);
     expect(screen.getByText(t.sessionExpired)).toBeTruthy();
+  });
+
+  it("restores from sign-in after preview and confirmation, then asks for the backup login", async () => {
+    const user = userEvent.setup();
+    previewImportFile.mockResolvedValue(preview(true));
+    importBackupFile.mockResolvedValue({ safety_backup_path: "/tmp/safety.db", preview: preview(true) });
+    authStatus.mockResolvedValue({ ...loginStatus, username: "restored" });
+    render(<AuthGate {...base} status={loginStatus} />);
+    await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
+    expect(await screen.findByText("backup.bazarledger")).toBeTruthy();
+    expect(screen.queryByText(t.currentData)).toBeNull();
+    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    expect(importBackupFile).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: new RegExp(t.importUnderstand) }));
+    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    expect(await screen.findByText(new RegExp(t.signInAfterRestore))).toBeTruthy();
+    expect(importBackupFile).toHaveBeenCalledWith("/tmp/backup.bazarledger", "abc");
+    expect(base.onAuthStatusChange).toHaveBeenCalled();
+    expect(base.onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it("restoring a backup with no login opens the app instantly", async () => {
+    const user = userEvent.setup();
+    previewImportFile.mockResolvedValue(preview(false));
+    importBackupFile.mockResolvedValue({ safety_backup_path: "/tmp/safety.db", preview: preview(false) });
+    const noLogin = { ...loginStatus, setup_complete: false, has_credentials: false, username: null, unlocked: true };
+    authStatus.mockResolvedValue(noLogin);
+    render(<AuthGate {...base} status={loginStatus} />);
+    await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
+    await user.click(await screen.findByRole("checkbox", { name: new RegExp(t.importUnderstand) }));
+    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    expect(base.onUnlocked).toHaveBeenCalledWith(noLogin);
   });
 });

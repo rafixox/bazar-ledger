@@ -778,7 +778,8 @@ async fn preview_import_file(
     state: State<'_, AppState>,
     locale: Option<String>,
 ) -> Result<Option<BackupPreview>, String> {
-    require_unlocked(&state)?;
+    // Restore is available on the sign-in screen. Exporting a backup
+    // still requires sign-in (see backup_to_file).
     let Some(path) = app
         .dialog()
         .file()
@@ -806,14 +807,21 @@ fn import_backup_file(
     path: String,
     expected_file_sha256: Option<String>,
 ) -> Result<ImportResult, String> {
-    require_unlocked(&state)?;
+    // Sign-in restore: preview + explicit confirmation happened in the
+    // UI and import creates a safety copy before replacing data.
     let result = state
         .store
         .import_backup_file(&PathBuf::from(path), expected_file_sha256.as_deref())
         .map_err(map_error)?;
-    // The backup may carry a different store login; lock and log in again.
+    // The backup may carry a different store login; lock and log in
+    // again. A backup with no login opens instantly with a prompt.
     clear_token(&state.data_dir);
-    set_unlocked(&state, false);
+    let has_credentials = state
+        .service
+        .auth_status()
+        .map(|status| status.has_credentials)
+        .unwrap_or(true);
+    set_unlocked(&state, !has_credentials);
     Ok(result)
 }
 
@@ -866,7 +874,12 @@ fn restore_auto_backup(
         .import_backup_file(&source, expected_file_sha256.as_deref())
         .map_err(map_error)?;
     clear_token(&state.data_dir);
-    set_unlocked(&state, false);
+    let has_credentials = state
+        .service
+        .auth_status()
+        .map(|status| status.has_credentials)
+        .unwrap_or(true);
+    set_unlocked(&state, !has_credentials);
     Ok(result.safety_backup_path)
 }
 
@@ -1010,10 +1023,11 @@ async fn export_party_ledger_pdf(
 #[tauri::command]
 fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
     let mut status = state.service.auth_status().map_err(map_error)?;
-    status.unlocked = *state
-        .unlocked
-        .lock()
-        .map_err(|_| "validation: session is locked".to_string())?;
+    status.unlocked = !status.has_credentials
+        || *state
+            .unlocked
+            .lock()
+            .map_err(|_| "validation: session is locked".to_string())?;
     status.session_expired = *state
         .session_expired
         .lock()
@@ -1024,6 +1038,27 @@ fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
 #[tauri::command]
 fn complete_setup(state: State<'_, AppState>, input: SetupInput) -> Result<SetupResult, String> {
     let mut result = state.service.complete_setup(input).map_err(map_error)?;
+    if let Some(token) = result.session_token.take() {
+        save_token(&state.data_dir, &token);
+    }
+    set_session_expired(&state, false);
+    set_unlocked(&state, true);
+    result.status.unlocked = true;
+    Ok(result)
+}
+
+#[tauri::command]
+fn create_credentials(
+    state: State<'_, AppState>,
+    username: String,
+    password: String,
+) -> Result<SetupResult, String> {
+    // Only succeeds when no login exists yet (checked in Rust), so it
+    // is safe from the unlocked no-credentials app and Settings.
+    let mut result = state
+        .service
+        .create_credentials(&username, &password)
+        .map_err(map_error)?;
     if let Some(token) = result.session_token.take() {
         save_token(&state.data_dir, &token);
     }
@@ -1060,6 +1095,15 @@ fn login(
 /// token still resumes the session if the app is reopened within 7 days.
 #[tauri::command]
 fn lock_app(state: State<'_, AppState>, revoke: bool) {
+    let has_credentials = state
+        .service
+        .auth_status()
+        .map(|status| status.has_credentials)
+        .unwrap_or(true);
+    if !has_credentials {
+        set_unlocked(&state, true);
+        return;
+    }
     if revoke {
         let _ = state.service.revoke_all_sessions();
         clear_token(&state.data_dir);
@@ -1143,7 +1187,13 @@ pub fn run() {
             let service = LedgerService::new(store.clone());
             // Stay signed in: a valid 7-day token opens straight to the
             // counter; an expired or tampered one asks for the password.
-            let mut unlocked = false;
+            let has_credentials = service
+                .auth_status()
+                .map(|status| status.has_credentials)
+                .unwrap_or(true);
+            // No login ID/password yet: open instantly and prompt in
+            // the app. Existing credentials keep sign-in/token rules.
+            let mut unlocked = !has_credentials;
             let mut session_expired = false;
             if let Some(token) = load_token(&data_dir) {
                 match service.resume_session(&token) {
@@ -1168,6 +1218,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             auth_status,
             complete_setup,
+            create_credentials,
             login,
             lock_app,
             reset_password_with_recovery,

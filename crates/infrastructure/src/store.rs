@@ -2898,6 +2898,9 @@ impl Store for SqliteStore {
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError> {
         self.complete_setup_impl(input)
     }
+    fn create_credentials(&self, username: &str, password: &str) -> Result<SetupResult, AppError> {
+        self.create_credentials_impl(username, password)
+    }
     fn login(
         &self,
         username: &str,

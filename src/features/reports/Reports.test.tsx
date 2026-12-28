@@ -69,8 +69,7 @@ function renderReports() {
       refreshKey={0}
       onOpenProfile={vi.fn()}
       onChanged={vi.fn(async () => {})}
-      onImported={vi.fn()}
-      notify={vi.fn()}
+        notify={vi.fn()}
     />,
   );
 }
@@ -80,9 +79,10 @@ afterEach(cleanup);
 describe("Reports tabs", () => {
   it("shows day close and dues first, one job at a time", async () => {
     renderReports();
-    for (const label of [t.dayClose, t.dailyReport, t.partyLedger, t.backupRestore, t.diagnostics]) {
+    for (const label of [t.dayClose, t.dailyReport, t.partyLedger, t.diagnostics]) {
       expect(screen.getByRole("tab", { name: new RegExp(label) })).toBeTruthy();
     }
+    expect(screen.queryByRole("tab", { name: new RegExp(t.backupRestore) })).toBeNull();
     expect(await screen.findByText("Akter Enterprise")).toBeTruthy();
     expect(screen.getByText(t.backupMissing)).toBeTruthy();
     expect(screen.getByRole("button", { name: new RegExp(t.copyDaySummary) })).toBeTruthy();
@@ -97,12 +97,6 @@ describe("Reports tabs", () => {
     expect(screen.getByText(t.pickPartyFirst)).toBeTruthy();
   });
 
-  it("backup tab has one primary action and auto backup empty state", () => {
-    renderReports();
-    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t.backupRestore) }));
-    expect(screen.getByRole("button", { name: new RegExp(t.backupToFile) })).toBeTruthy();
-    expect(screen.getByText(t.noAutoBackupsYet)).toBeTruthy();
-  });
 
   it("diagnostics tab offers retry when unavailable", () => {
     renderReports();

@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   api,
   isDesktop,
-  type AutoBackup,
-  type BackupPreview,
   type Dashboard,
   type DayClose,
   type Diagnostics,
@@ -23,7 +21,6 @@ import {
   type MessageKey,
 } from "../../shared/i18n/messages";
 import { useBusy } from "../../shared/ui/useBusy";
-import { Checkbox } from "../../shared/ui/Checkbox";
 import { DatePicker } from "../../shared/ui/DatePicker";
 import {
   formatBusinessDateTime,
@@ -34,13 +31,14 @@ import {
 } from "../../shared/date/dateFormat";
 import { dateRange, focusField } from "../../shared/validation/validation";
 import { partyOption } from "../../shared/party/partyBalance";
-import { AlertIcon, BookIcon, ChartIcon, CopyIcon, DownloadIcon, FileTextIcon, ShieldIcon, UploadIcon, WalletIcon } from "../../shared/ui/icons";
+import { AlertIcon, BookIcon, ChartIcon, CopyIcon, DownloadIcon, FileTextIcon, ShieldIcon, WalletIcon } from "../../shared/ui/icons";
 import { copyText, daySummaryText } from "../../shared/receipt/receiptText";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
 import { Tabs, tabId, tabPanelId } from "../../shared/ui/Tabs";
+export { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -56,121 +54,11 @@ interface Props {
   onRecordMoney?: ((partyId: string, kind: PartyKind) => void) | undefined;
   store?: StoreProfile | null | undefined;
   onChanged: () => Promise<void>;
-  onImported: () => void;
   notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
 }
 
 
-export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel }: {
-  t: Record<MessageKey, string>; locale: Locale; dateFormat?: DateFormatPreference | undefined; timeFormat?: TimeFormatPreference | undefined; title: string; preview: BackupPreview;
-  understood: boolean; onUnderstood: (value: boolean) => void; busy: boolean;
-  onConfirm: () => void; onCancel: () => void;
-}) {
-  const [confirmAttempted, setConfirmAttempted] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const filename = preview.path.split(/[\\/]/).pop() ?? preview.path;
-  const summary = preview.summary;
-  const current = preview.current_summary;
-  const created = preview.created_at
-    ? formatDisplayDateTime(preview.created_at, locale, dateFormat, timeFormat)
-    : "-";
-  const range = summary.first_business_date
-    ? summary.first_business_date === summary.last_business_date
-      ? formatDisplayDate(summary.first_business_date, locale, dateFormat)
-      : `${formatDisplayDate(summary.first_business_date, locale, dateFormat)} to ${formatDisplayDate(summary.last_business_date, locale, dateFormat)}`
-    : t.noBusinessData;
-  const counts = [
-    [t.farmers, summary.counts.farmers],
-    [t.wholesalers, summary.counts.wholesalers],
-    [t.items, summary.counts.items],
-    [t.sales, summary.counts.sales],
-    [t.farmerPayments, summary.counts.farmer_payments],
-    [t.wholesalerReceipts, summary.counts.wholesaler_receipts],
-    [t.photo, summary.counts.party_photos ?? 0],
-  ] as const;
-  const money = [
-    [t.turnoverAll, current.turnover, summary.turnover],
-    [t.receivedAll, current.received, summary.received],
-    [t.paidAll, current.paid, summary.paid],
-    [t.farmerPayable, current.farmer_payable, summary.farmer_payable],
-    [t.wholesalerOutstanding, current.wholesaler_outstanding, summary.wholesaler_outstanding],
-  ] as const;
-  return (
-    <div className="preview-card backup-preview" role="group" aria-label={title} ref={cardRef}>
-      <div className="backup-preview-head">
-        <span className="backup-preview-icon" aria-hidden="true"><ShieldIcon size={20} /></span>
-        <div>
-          <h3>{title}</h3>
-          <p className="backup-filename" title={preview.path}>{filename}</p>
-        </div>
-      </div>
-      <dl className="backup-meta">
-        <div><dt>{t.created}</dt><dd>{created}</dd></div>
-        <div><dt>{t.appVersion}</dt><dd>{preview.app_version ?? "-"}</dd></div>
-        <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
-        <div><dt>{t.dataRange}</dt><dd>{range}</dd></div>
-        {preview.store_name && <div><dt>{t.storeInBackup}</dt><dd>{preview.store_name}</dd></div>}
-      </dl>
-      {preview.has_login && <p className="hint" role="note">{t.loginChangesWarning}</p>}
-      <section aria-label={t.recordsInBackup}>
-        <h4>{t.recordsInBackup}</h4>
-        <dl className="backup-counts">
-          {counts.map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-          ))}
-        </dl>
-        {preview.duplicate_party_groups > 0 && (
-          <p className="hint">{t.duplicateGroupsInBackup}: {preview.duplicate_party_groups}</p>
-        )}
-      </section>
-      <section aria-label={t.moneySummary}>
-        <h4>{t.moneySummary}</h4>
-        <div className="backup-money-wrap">
-          <table className="backup-money">
-            <thead><tr><th scope="col"></th><th scope="col">{t.currentData}</th><th scope="col">{t.afterImport}</th></tr></thead>
-            <tbody>
-              {money.map(([label, before, after]) => (
-                <tr key={label}><th scope="row">{label}</th><td>{formatMoney(before)}</td><td><strong>{formatMoney(after)}</strong></td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div className="replace-warning" role="alert">
-        <AlertIcon size={20} />
-        <div>
-          <strong>{t.replaceWarningTitle}</strong>
-          <ol>
-            <li>{t.replaceWarningStep1}</li>
-            <li>{t.replaceWarningStep2}</li>
-          </ol>
-        </div>
-      </div>
-      <div className="confirm-row">
-        <Checkbox label={t.importUnderstand} checked={understood} field="confirm" error={confirmAttempted && !understood ? t.valConfirmImport : undefined} onChange={onUnderstood} />
-      </div>
-      <div className="action-row dialog-actions">
-        <button className="ghost" onClick={onCancel}>{t.cancel}</button>
-        <button
-          className="primary danger-solid"
-          disabled={busy}
-          onClick={() => {
-            if (!understood) {
-              setConfirmAttempted(true);
-              requestAnimationFrame(() => focusField(cardRef.current, "confirm"));
-              return;
-            }
-            onConfirm();
-          }}
-        >
-          {t.replaceData}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, onImported, notify }: Props) {
+export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -183,12 +71,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const [activityPage, setActivityPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [preview, setPreview] = useState<BackupPreview | null>(null);
-  const [importUnderstood, setImportUnderstood] = useState(false);
-  const [autoBackups, setAutoBackups] = useState<AutoBackup[]>([]);
-  const [autoPreview, setAutoPreview] = useState<BackupPreview | null>(null);
-  const [autoUnderstood, setAutoUnderstood] = useState(false);
-  const [tab, setTab] = useState<"closing" | "daily" | "party" | "backup" | "diagnostics">("closing");
+  const [tab, setTab] = useState<"closing" | "daily" | "party" | "diagnostics">("closing");
   const [dayClose, setDayClose] = useState<DayClose | null>(null);
   const [dayCloseError, setDayCloseError] = useState(false);
   const [dueKind, setDueKind] = useState<"all" | PartyKind>("all");
@@ -217,11 +100,6 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
     };
   }, [ledgerLoaded, ledgerParty, ledgerPage, pageSize, refreshKey, notify, t]);
 
-  useEffect(() => {
-    if (isDesktop()) {
-      api.listAutoBackups().then(setAutoBackups).catch(() => setAutoBackups([]));
-    }
-  }, [diagnostics?.last_backup_at]);
 
   useEffect(() => {
     if (!isDesktop()) return;
@@ -244,28 +122,6 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   }, [date, refreshKey, notify, t]);
 
 
-  async function refreshAutoBackups() {
-    if (isDesktop()) {
-      try {
-        setAutoBackups(await api.listAutoBackups());
-      } catch {
-        setAutoBackups([]);
-      }
-    }
-  }
-
-  function clearLocalState() {
-    setActivity([]);
-    setLedger([]);
-    setLedgerTotal(0);
-    setLedgerLoaded(false);
-    setLedgerParty("");
-    setPreview(null);
-    setImportUnderstood(false);
-    setAutoPreview(null);
-    setAutoUnderstood(false);
-  }
-
   async function run(action: () => Promise<string | null>) {
     await runBusy(async () => {
       try {
@@ -273,7 +129,6 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
         if (message) {
           notify(message);
           await onChanged();
-          await refreshAutoBackups();
         }
       } catch (error) {
         notify(errorText(error, t), true);
@@ -285,7 +140,6 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
     { id: "closing" as const, label: t.dayClose, icon: <WalletIcon size={16} /> },
     { id: "daily" as const, label: t.dailyReport, icon: <ChartIcon size={16} /> },
     { id: "party" as const, label: t.partyLedger, icon: <BookIcon size={16} /> },
-    { id: "backup" as const, label: t.backupRestore, icon: <ShieldIcon size={16} /> },
     { id: "diagnostics" as const, label: t.diagnostics, icon: <ShieldIcon size={16} /> },
   ];
 
@@ -594,94 +448,6 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
         </ul>
         {ledgerLoaded && (
           <Pagination t={t} total={ledgerTotal} page={ledgerPage} pageSize={pageSize} onPage={setLedgerPage} onPageSize={(size) => { setPageSize(size); setActivityPage(0); setLedgerPage(0); }} />
-        )}
-      </div>
-      )}
-
-      {tab === "backup" && (
-      <div className="report-tab" role="tabpanel" id={tabPanelId("backup")} aria-labelledby={tabId("backup")}>
-        <div className="hint-group">
-          <p className="hint">{t.backupRestoreHelp}</p>
-          <p className="hint">{t.standaloneNote}</p>
-        </div>
-        <div className="action-row">
-        <button
-          className="primary"
-          onClick={() =>
-            void run(async () => {
-              const result = await api.backupToFile();
-              return result ? `${t.backup}: ${result.path}` : null;
-            })
-          }
-        >
-          <DownloadIcon size={14} /> {t.backupToFile}
-        </button>
-        <button
-          className="ghost"
-          onClick={() =>
-            void (async () => {
-              try {
-                setPreview(await api.previewImportFile());
-              } catch (error) {
-                notify(errorText(error, t), true);
-              }
-            })()
-          }
-        >
-          <UploadIcon size={14} /> {t.importBackup}
-        </button>
-        </div>
-        {preview && (
-          <BackupPreviewCard
-            t={t} locale={locale} dateFormat={dateFormat} timeFormat={timeFormat} title={t.importPreview} preview={preview}
-            understood={importUnderstood} onUnderstood={setImportUnderstood} busy={busy}
-            onCancel={() => { setPreview(null); setImportUnderstood(false); }}
-            onConfirm={() => void run(async () => {
-              const result = await api.importBackupFile(preview.path, preview.file_sha256);
-              clearLocalState();
-              onImported();
-              return `${t.restore}: ${t.safetyCopy} ${result.safety_backup_path}`;
-            })}
-          />
-        )}
-        <h3>{t.autoBackups}</h3>
-        <ul className="rows compact-rows">
-          {autoBackups.map((backup) => (
-            <li key={backup.name}>
-              <span>{backup.name}</span>
-              <button
-                className="ghost"
-                disabled={busy}
-                onClick={() =>
-                  void (async () => {
-                    try {
-                      setAutoPreview(await api.previewAutoBackup(backup.name));
-                      setAutoUnderstood(false);
-                    } catch (error) {
-                      notify(errorText(error, t), true);
-                    }
-                  })()
-                }
-              >
-                {t.restore}
-              </button>
-            </li>
-          ))}
-          {autoBackups.length === 0 && <li><EmptyState compact icon={<ShieldIcon size={18} />} title={t.autoBackups} text={t.noAutoBackupsYet} /></li>}
-        </ul>
-        {autoPreview && (
-          <BackupPreviewCard
-            t={t} locale={locale} dateFormat={dateFormat} timeFormat={timeFormat} title={t.restoreAutoBackup} preview={autoPreview}
-            understood={autoUnderstood} onUnderstood={setAutoUnderstood} busy={busy}
-            onCancel={() => { setAutoPreview(null); setAutoUnderstood(false); }}
-            onConfirm={() => void run(async () => {
-              const name = autoPreview.path.split(/[\/]/).pop() ?? "";
-              const safety = await api.restoreAutoBackup(name, autoPreview.file_sha256);
-              clearLocalState();
-              onImported();
-              return `${t.restore}: ${t.safetyCopy} ${safety}`;
-            })}
-          />
         )}
       </div>
       )}

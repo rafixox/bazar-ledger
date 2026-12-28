@@ -362,6 +362,9 @@ pub struct SetupInput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuthStatus {
     pub setup_complete: bool,
+    /// True when a login ID/password exists. No credentials means the
+    /// app opens instantly and only prompts to create one.
+    pub has_credentials: bool,
     pub store: Option<StoreProfile>,
     pub username: Option<String>,
     pub auto_lock_minutes: i64,
