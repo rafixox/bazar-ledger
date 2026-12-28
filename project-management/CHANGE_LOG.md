@@ -1,5 +1,17 @@
 # Change Log
 
+## 2026-12-28 - v0.6.7 day close, dues, UI/UX audit fixes
+
+- Senior PM improvements merged (PR #1): Reports Day close and
+  dues, FIFO due ageing with advance separated, backup health,
+  copy sale/payment receipt, balance proof, and day summary.
+- Deep UI/UX audit fixes: ruled day-close strip, backup line,
+  due equations and filtered capped due list, party PDF movement
+  detail and compact reconciliation, compact centered table rows,
+  profile filter presets and tab filters, modal focus, shared tabs,
+  TimePicker keyboard, contrast and plain-copy fixes.
+  Report: phase-reports/2026-12-28-ui-ux-audit.md.
+
 ## 2026-12-28 - v0.6.6 dense tables, chronology, compact PDFs
 
 - Owner screenshot: live ledger rows about 110px, seven visible,

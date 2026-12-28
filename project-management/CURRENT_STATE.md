@@ -1,7 +1,22 @@
 # Current Project State
 
-Last updated: 2026-12-28 (senior PM branch rebased onto v0.6.6; not merged)
+Last updated: 2026-12-28 (v0.6.7: senior PM merged, deep UI/UX audit fixes)
 ## Latest (2026-12-28)
+
+v0.6.7 senior PM merge + deep UI/UX audit: PR #1 merged to main
+(`9ef8b9f`, feature commits preserved). Day close and dues, FIFO due
+ageing with advance separated, backup health (recent = backed up
+today, owner to confirm), copy receipt/balance/day summary. Audit
+fixes: ruled day-close strip and backup line, due equations, capped
+filtered due list with age chips, party PDF movement detail with
+compact closing block, 38px centered one-line table rows, party code
+beside name, profile filter presets/search/tab filters, modal focus
+trap, shared tabs, TimePicker keyboard, contrast tokens, plain copy.
+Report: phase-reports/2026-12-28-ui-ux-audit.md. Cargo 81, pnpm 142,
+fmt/clippy/lint/typecheck/build green. Owner Mac retest pending with
+dummy data: day close 26 Dec, oldest dues W-0008/F-0010 at 61 days,
+advance equations, copy summary, party PDF detail, profile Items
+rows and filters.
 
 v0.6.6 dense tables, chronology, compact PDFs: owner rejected the
 v0.6.5 PDF card design as generic AI design with wasted space and
