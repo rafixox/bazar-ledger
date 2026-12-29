@@ -1,5 +1,18 @@
 # Change Log
 
+## 2026-12-29 - v0.7.4 number localization and numeric validation
+
+- Every module: Bangla digits with lakh grouping in Bangla UI,
+  Latin lakh in English (counter, ledger, payments, master,
+  enrollment, profiles, reports, dashboard, counts, pagination,
+  dates/times, backup preview, settings, cloud, color, confirm
+  dialogs, copy text, snackbars, PDFs).
+- Every numeric field accepts only valid numbers: letters/symbols
+  blocked with under-field BN/EN message, Bangla digits and comma
+  decimal accepted, money 2 / quantity 3 decimal places, Rust
+  rejects the same. CSV/backup/storage stay canonical Latin.
+  Report: phase-reports/2026-12-29-number-localization.md.
+
 ## 2026-12-28 - v0.6.7 day close, dues, UI/UX audit fixes
 
 - Senior PM improvements merged (PR #1): Reports Day close and

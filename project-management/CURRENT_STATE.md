@@ -1,7 +1,17 @@
 # Current Project State
 
-Last updated: 2026-12-28 (v0.7.3: destructive confirmation)
-## Latest (2026-12-28)
+Last updated: 2026-12-29 (v0.7.4: number localization)
+## Latest (2026-12-29)
+
+v0.7.4 proper number localization in every module (Bangla digits +
+lakh grouping, English Latin lakh) and numeric-only validation in
+every numeric field (shared TextField sanitizer, Bangla/comma input,
+under-field BN/EN messages, Rust authority). Storage/backup/CSV/sync
+stay canonical Latin. Report:
+phase-reports/2026-12-29-number-localization.md. Cargo 85, Tauri 5,
+pnpm 155. Owner Mac retest pending.
+
+## 2026-12-28
 
 v0.7.3 destructive confirmation for delete/remove/cancel/stop/join/
 restore/reset/discard, with Undo snackbars where safely restorable
