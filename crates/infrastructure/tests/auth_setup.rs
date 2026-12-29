@@ -270,3 +270,44 @@ fn no_credentials_then_create_login_without_store_profile() {
     assert!(with_store.setup_complete);
     assert_eq!(with_store.store.expect("store").store_name, "Later Traders");
 }
+
+#[test]
+fn create_account_keeps_existing_data_without_login() {
+    let store = Arc::new(SqliteStore::in_memory().expect("store"));
+    let service = LedgerService::new(store);
+    // Existing data from before any account existed.
+    let farmer = service
+        .create_party(bazar_application::CreateParty {
+            kind: bazar_domain::PartyKind::Farmer,
+            name: "Existing Farmer".into(),
+            phone: Some("01700000101".into()),
+            address: None,
+            confirm_distinct: true,
+            opening_balance: Some("1250".into()),
+            business_date: Some("2026-12-01".into()),
+        })
+        .expect("party before account");
+    assert!(!service.auth_status().expect("status").has_credentials);
+    // Short create-account form: store, username, password only.
+    let created = service
+        .complete_setup(SetupInput {
+            store_name: "Existing Traders".into(),
+            owner_name: String::new(),
+            phone: None,
+            address: None,
+            username: "owner1".into(),
+            password: "secret123".into(),
+        })
+        .expect("create account");
+    assert!(created.status.has_credentials);
+    assert!(created.session_token.is_some());
+    // Data stays, balance stays, login works, second account refused.
+    let parties = service
+        .list_parties(Some(bazar_domain::PartyKind::Farmer), "")
+        .expect("parties");
+    assert_eq!(parties.len(), 1);
+    assert_eq!(parties[0].id, farmer.id);
+    assert_eq!(parties[0].balance.to_string(), "1250.00");
+    assert!(service.login("owner1", "secret123", true).is_ok());
+    assert!(service.complete_setup(setup_input()).is_err());
+}

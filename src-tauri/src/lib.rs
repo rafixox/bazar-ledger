@@ -813,15 +813,11 @@ fn import_backup_file(
         .store
         .import_backup_file(&PathBuf::from(path), expected_file_sha256.as_deref())
         .map_err(map_error)?;
-    // The backup may carry a different store login; lock and log in
-    // again. A backup with no login opens instantly with a prompt.
+    // The backup may carry a different store login; always lock and
+    // sign in again. A backup with no login asks to create an
+    // account first; the restored data stays untouched.
     clear_token(&state.data_dir);
-    let has_credentials = state
-        .service
-        .auth_status()
-        .map(|status| status.has_credentials)
-        .unwrap_or(true);
-    set_unlocked(&state, !has_credentials);
+    set_unlocked(&state, false);
     Ok(result)
 }
 
@@ -874,12 +870,7 @@ fn restore_auto_backup(
         .import_backup_file(&source, expected_file_sha256.as_deref())
         .map_err(map_error)?;
     clear_token(&state.data_dir);
-    let has_credentials = state
-        .service
-        .auth_status()
-        .map(|status| status.has_credentials)
-        .unwrap_or(true);
-    set_unlocked(&state, !has_credentials);
+    set_unlocked(&state, false);
     Ok(result.safety_backup_path)
 }
 
@@ -1023,8 +1014,7 @@ async fn export_party_ledger_pdf(
 #[tauri::command]
 fn auth_status(state: State<'_, AppState>) -> Result<AuthStatus, String> {
     let mut status = state.service.auth_status().map_err(map_error)?;
-    status.unlocked = !status.has_credentials
-        || *state
+    status.unlocked = *state
             .unlocked
             .lock()
             .map_err(|_| "validation: session is locked".to_string())?;
@@ -1191,11 +1181,13 @@ pub fn run() {
                 .auth_status()
                 .map(|status| status.has_credentials)
                 .unwrap_or(true);
-            // No login ID/password yet: open instantly and prompt in
-            // the app. Existing credentials keep sign-in/token rules.
-            let mut unlocked = !has_credentials;
+            // Login first: no account yet still opens on the sign-in
+            // screen, with Create account beside it. Only a valid
+            // stay-signed-in token opens straight to the counter.
+            let mut unlocked = false;
             let mut session_expired = false;
-            if let Some(token) = load_token(&data_dir) {
+            if has_credentials {
+                if let Some(token) = load_token(&data_dir) {
                 match service.resume_session(&token) {
                     Ok(Some(_)) => unlocked = true,
                     Ok(None) => {
@@ -1203,6 +1195,7 @@ pub fn run() {
                         clear_token(&data_dir);
                     }
                     Err(_) => clear_token(&data_dir),
+                    }
                 }
             }
             app.manage(AppState {
