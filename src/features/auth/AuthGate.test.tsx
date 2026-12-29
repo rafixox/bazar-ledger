@@ -8,6 +8,7 @@ import { AuthGate } from "./AuthGate";
 const previewImportFile = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const importBackupFile = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const authStatus = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const completeSetup = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 
 vi.mock("../../shared/api/client", () => ({
   api: {
@@ -16,6 +17,7 @@ vi.mock("../../shared/api/client", () => ({
     previewImportFile: (...args: unknown[]) => previewImportFile(...args),
     importBackupFile: (...args: unknown[]) => importBackupFile(...args),
     authStatus: (...args: unknown[]) => authStatus(...args),
+    completeSetup: (...args: unknown[]) => completeSetup(...args),
   },
 }));
 
@@ -64,6 +66,7 @@ beforeEach(() => {
   previewImportFile.mockReset();
   importBackupFile.mockReset();
   authStatus.mockReset();
+  completeSetup.mockReset();
   base.onUnlocked.mockReset();
   base.onAuthStatusChange.mockReset();
 });
@@ -109,7 +112,47 @@ describe("login", () => {
     expect(base.onUnlocked).not.toHaveBeenCalled();
   });
 
-  it("restoring a backup with no login opens the app instantly", async () => {
+  it("fresh computer: sign in first, create account is quiet, no forgot", async () => {
+    const user = userEvent.setup();
+    const fresh = { ...loginStatus, setup_complete: false, has_credentials: false, store: null, username: null };
+    render(<AuthGate {...base} status={fresh} />);
+    expect(screen.getByRole("heading", { name: t.appName })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.loginButton })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.createLogin })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t.forgotPassword })).toBeNull();
+    await user.click(screen.getByRole("button", { name: t.loginButton }));
+    expect(await screen.findByText(t.noAccountSignIn)).toBeTruthy();
+    expect(base.onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it("create account: short form, validation, recovery once, then enters", async () => {
+    const user = userEvent.setup();
+    const fresh = { ...loginStatus, setup_complete: false, has_credentials: false, store: null, username: null };
+    const created = { ...loginStatus, username: "owner1", unlocked: true };
+    completeSetup.mockResolvedValue({ status: created, recovery_code: "ABCD1234EFGH5678" });
+    const { container } = render(<AuthGate {...base} status={fresh} />);
+    await user.click(screen.getByRole("button", { name: t.createLogin }));
+    expect(screen.getAllByText(t.createLoginHint).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: t.createLogin }));
+    expect(await screen.findByText(t.valStoreName)).toBeTruthy();
+    expect(completeSetup).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(new RegExp(t.storeName)), "Rahim Traders");
+    await user.type(screen.getByLabelText(new RegExp(t.username)), "owner1");
+    await user.type(container.querySelector('[data-field="password"] input') as HTMLInputElement, "secret123");
+    await user.type(container.querySelector('[data-field="confirm"] input') as HTMLInputElement, "secret123");
+    await user.click(screen.getByRole("button", { name: t.createLogin }));
+    expect(await screen.findByText("ABCD1234EFGH5678")).toBeTruthy();
+    expect(completeSetup).toHaveBeenCalledWith(expect.objectContaining({ store_name: "Rahim Traders", username: "owner1" }));
+    await user.click(screen.getByRole("button", { name: t.recoverySavedButton }));
+    expect(base.onUnlocked).toHaveBeenCalledWith(created);
+  });
+
+  it("existing account hides create account", () => {
+    render(<AuthGate {...base} status={loginStatus} />);
+    expect(screen.queryByRole("button", { name: t.createLogin })).toBeNull();
+  });
+
+  it("restoring a backup with no login stays on sign-in to create account", async () => {
     const user = userEvent.setup();
     previewImportFile.mockResolvedValue(preview(false));
     importBackupFile.mockResolvedValue({ safety_backup_path: "/tmp/safety.db", preview: preview(false) });
@@ -119,6 +162,9 @@ describe("login", () => {
     await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
     await user.click(await screen.findByRole("checkbox", { name: new RegExp(t.importUnderstand) }));
     await user.click(screen.getByRole("button", { name: t.replaceData }));
-    expect(base.onUnlocked).toHaveBeenCalledWith(noLogin);
+    expect(await screen.findByText(t.noAccountSignIn)).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.createLogin })).toBeTruthy();
+    expect(base.onUnlocked).not.toHaveBeenCalled();
+    expect(base.onAuthStatusChange).toHaveBeenCalledWith(noLogin);
   });
 });

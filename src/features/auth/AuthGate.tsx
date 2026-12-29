@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type AuthStatus, type BackupPreview } from "../../shared/api/client";
 import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { TextField } from "../../shared/validation/Field";
@@ -26,7 +26,10 @@ interface Props {
 
 export function AuthGate(props: Props) {
   const { t, status } = props;
-  const [mode, setMode] = useState<"login" | "recovery" | "code">("login");
+  const [hasCredentials, setHasCredentials] = useState(status.has_credentials);
+  useEffect(() => setHasCredentials(status.has_credentials), [status.has_credentials]);
+  const [mode, setMode] = useState<"login" | "create" | "recovery" | "code">("login");
+  const [storeName, setStoreName] = useState(status.store?.store_name ?? "");
   const [username, setUsername] = useState(status.username ?? "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -65,7 +68,36 @@ export function AuthGate(props: Props) {
     return errs;
   };
 
+  const doCreate = async () => {
+    const errs = passwordErrors(true);
+    const name = storeName.trim();
+    if (name.length < 2 || name.length > 80) errs.storeName = t.valStoreName;
+    if (!fail(errs)) return;
+    setBusy(true);
+    try {
+      const result = await api.completeSetup({
+        store_name: name,
+        owner_name: status.store?.owner_name ?? "",
+        phone: status.store?.phone ?? null,
+        address: status.store?.address ?? null,
+        username: username.trim(),
+        password,
+      });
+      setPendingStatus(result.status);
+      setSavedCode(result.recovery_code);
+      setMode("code");
+    } catch (error) {
+      setErrors({ form: errorText(error, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const doLogin = async () => {
+    if (!hasCredentials) {
+      setErrors({ form: t.noAccountSignIn });
+      return;
+    }
     const errs: Record<string, string> = {};
     if (!username.trim()) errs.username = t.valUsername;
     if (!password) errs.password = t.valPasswordShort;
@@ -138,6 +170,7 @@ export function AuthGate(props: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           if (mode === "login") void doLogin();
+          else if (mode === "create") void doCreate();
           else if (mode === "recovery") void doRecovery();
         }}
       >
@@ -146,6 +179,17 @@ export function AuthGate(props: Props) {
           <div>
             <h1>{status.store?.store_name || t.appName}</h1>
             <p>{t.standaloneNote}</p>
+          </div>
+        </div>
+        <div className="auth-prefs">
+          <div className="auth-pref-group" role="group" aria-label={t.language}>
+            <button type="button" className={props.locale === "en" ? "chip selected" : "chip"} aria-pressed={props.locale === "en"} onClick={() => props.onLocaleChange("en")}>English</button>
+            <button type="button" className={props.locale === "bn" ? "chip selected" : "chip"} aria-pressed={props.locale === "bn"} onClick={() => props.onLocaleChange("bn")}>বাংলা</button>
+          </div>
+          <div className="auth-pref-group" role="group" aria-label={t.theme}>
+            {(["light", "dark", "system"] as const).map((value) => (
+              <button key={value} type="button" className={props.theme === value ? "chip selected" : "chip"} aria-pressed={props.theme === value} onClick={() => props.onThemeChange(value)}>{t[value]}</button>
+            ))}
           </div>
         </div>
 
@@ -158,6 +202,18 @@ export function AuthGate(props: Props) {
             <TextField label={t.username} field="username" required autoFocus autoComplete="username" value={username} error={errors.username} onChange={setUsername} />
             {passwordField(t.password, password, setPassword, "password")}
             <Checkbox label={t.staySignedIn} checked={staySignedIn} onChange={setStaySignedIn} />
+          </>
+        )}
+
+        {mode === "create" && (
+          <>
+            <h2>{t.createLoginTitle}</h2>
+            <p className="hint">{t.createLoginHint}</p>
+            <TextField label={t.storeName} field="storeName" required autoFocus autoComplete="organization" value={storeName} error={errors.storeName} onChange={(v) => { setStoreName(v); setErrors((c) => ({ ...c, storeName: "" })); }} />
+            <TextField label={t.username} field="username" required autoComplete="username" value={username} error={errors.username} onChange={setUsername} />
+            {passwordField(t.password, password, setPassword, "password")}
+            <p className="hint">{t.passwordHint}</p>
+            {passwordField(t.confirmPassword, confirm, setConfirm, "confirm")}
           </>
         )}
 
@@ -185,8 +241,8 @@ export function AuthGate(props: Props) {
         )}
 
         <div className="auth-actions">
-          {mode === "recovery" && (
-            <button type="button" className="ghost" onClick={() => { setMode("login"); setErrors({}); }}>
+        {(mode === "recovery" || mode === "create") && (
+            <button type="button" className="ghost" onClick={() => { setMode("login"); setErrors({}); setPassword(""); setConfirm(""); }}>
               {t.back}
             </button>
           )}
@@ -203,12 +259,12 @@ export function AuthGate(props: Props) {
             </button>
           ) : (
             <button type="submit" className="primary auth-primary" disabled={busy}>
-              {mode === "login" ? t.loginButton : t.resetPassword}
+              {mode === "login" ? t.loginButton : mode === "create" ? t.createLogin : t.resetPassword}
             </button>
           )}
         </div>
 
-        {mode === "login" && (
+        {mode === "login" && hasCredentials && (
           <button
             type="button"
             className="ghost auth-forgot"
@@ -217,10 +273,16 @@ export function AuthGate(props: Props) {
             {t.forgotPassword}
           </button>
         )}
-        {(mode === "login" || mode === "recovery") && (
+        {mode === "login" && !hasCredentials && (
+          <p className="auth-create-line">
+            {t.noAccountYet}{" "}
+            <button type="button" className="ghost auth-create" onClick={() => { setMode("create"); setErrors({}); setPassword(""); }}>
+              {t.createLogin}
+            </button>
+          </p>
+        )}
+        {mode === "login" && (
           <div className="auth-restore">
-            <h3>{t.backupRestore}</h3>
-            <p className="hint">{t.restoreFromSignInHint}</p>
             <p className="hint">{t.exportNeedsSignIn}</p>
             {restoreMessage && <p className="hint" role="status">{restoreMessage}</p>}
             {!restorePreview && (
@@ -266,6 +328,7 @@ export function AuthGate(props: Props) {
                       const next = await api.authStatus();
                       setRestorePreview(null);
                       setRestoreUnderstood(false);
+                      setHasCredentials(next.has_credentials);
                       if (next.has_credentials) {
                         setUsername(next.username ?? "");
                         setPassword("");
@@ -273,7 +336,11 @@ export function AuthGate(props: Props) {
                         setRestoreMessage(`${t.signInAfterRestore} ${t.safetyCopy}: ${result.safety_backup_path}`);
                         props.onAuthStatusChange?.(next);
                       } else {
-                        props.onUnlocked(next);
+                        setUsername("");
+                        setPassword("");
+                        setMode("login");
+                        setRestoreMessage(t.noAccountSignIn);
+                        props.onAuthStatusChange?.(next);
                       }
                     })
                     .catch((error) => setErrors({ form: errorText(error, t) }))

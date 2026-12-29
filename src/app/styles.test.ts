@@ -268,7 +268,7 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
     for (const selector of [
       "button", "input", ".picker-input", ".picker-button", ".search-input",
       ".picker-add", ".master-tab", ".settings-tab", ".dialog-actions button",
-      ".drawer .nav", ".pagination button", ".checkbox-row", ".auth-steps li",
+      ".drawer .nav", ".pagination button", ".checkbox-row",
       ".calendar-day", ".time-option", ".password-toggle",
     ]) expect(system).toContain(selector);
     expect(system).toContain("min-height: var(--control-h);\n  height: var(--control-h);");

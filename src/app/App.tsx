@@ -35,7 +35,6 @@ import { MasterData } from "../features/master-data/MasterData";
 import { Payments } from "../features/payments/Payments";
 import { Reports } from "../features/reports/Reports";
 import { BackupRestore } from "../features/backup/BackupRestore";
-import { CreateCredentials } from "../shared/auth/CreateCredentials";
 import { ConfirmDialog } from "../shared/ui/ConfirmDialog";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
@@ -167,8 +166,6 @@ export function App() {
   const [settingsError, setSettingsError] = useState("");
   const [storePhoneTouched, setStorePhoneTouched] = useState(false);
   const [updateWaiting, setUpdateWaiting] = useState(false);
-  const [loginPromptDismissed, setLoginPromptDismissed] = useState(false);
-  const [credentialsJustCreated, setCredentialsJustCreated] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileReturn, setProfileReturn] = useState<View>("counter");
   const [paymentTarget, setPaymentTarget] = useState<{ id: string; kind: PartyKind; nonce: number } | null>(null);
@@ -345,13 +342,10 @@ export function App() {
     try {
       const status = await api.authStatus();
       setAuthStatus(status);
-      if (status.has_credentials) {
-        setUnlocked(false);
-      } else {
-        setUnlocked(true);
-        setLoginPromptDismissed(false);
-        await refresh();
-      }
+      // Login first after every restore: sign in with the backup
+      // login, or create an account if the backup had none. The
+      // restored data stays untouched either way.
+      setUnlocked(false);
     } catch {
       void lockNow();
     }
@@ -517,7 +511,7 @@ export function App() {
           onLocaleChange={setLocale}
           onThemeChange={setTheme}
           onDateChange={setDate}
-          onUnlocked={(status) => { setAuthStatus(status); setUnlocked(true); setLoginPromptDismissed(false); }}
+          onUnlocked={(status) => { setAuthStatus(status); setUnlocked(true); }}
           onAuthStatusChange={setAuthStatus}
         />
       </div>
@@ -675,27 +669,6 @@ export function App() {
               <button type="button" className="primary" onClick={() => setCopyFallback(null)}>{t.cancel}</button>
             </div>
           </div>
-        </div>
-      )}
-      {isDesktop() && authStatus && !authStatus.has_credentials && !loginPromptDismissed && (
-        <div className="login-prompt" role="status">
-          <div>
-            <strong>{t.createLoginTitle}</strong>
-            <p>{t.createLoginHint}</p>
-          </div>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              setSettingsTab("security");
-              setSettingsOpen(true);
-            }}
-          >
-            {t.createLogin}
-          </button>
-          <button type="button" className="ghost" onClick={() => setLoginPromptDismissed(true)}>
-            {t.createLoginLater}
-          </button>
         </div>
       )}
       <main>
@@ -1092,18 +1065,7 @@ export function App() {
               )}
               {settingsTab === "security" && isDesktop() && authStatus && (
                 <section className="settings-panel" id="settings-panel-security" role="tabpanel" aria-labelledby="settings-tab-security">
-              {!authStatus.has_credentials || credentialsJustCreated ? (
-                <CreateCredentials
-                  t={t}
-                  onCreated={(status) => {
-                    setAuthStatus(status);
-                    setCredentialsJustCreated(true);
-                    setLoginPromptDismissed(true);
-                  }}
-                  onDone={() => setCredentialsJustCreated(false)}
-                />
-              ) : (
-                <>
+              <>
               <SearchableSelect
                 label={t.autoLock}
                 value={String(authStatus.auto_lock_minutes)}
@@ -1154,8 +1116,7 @@ export function App() {
               })()}>{t.changePassword}</button>
               {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
                   <p className="hint">{t.recoveryNote}</p>
-                </>
-              )}
+              </>
                 </section>
               )}
               {settingsTab === "sync" && (

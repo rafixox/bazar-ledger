@@ -1785,8 +1785,8 @@ tbody tr:active, .rows > li:active, .picker-option:active {
   tbody tr:hover, .rows > li:hover { background: transparent; }
 }
 
-/* Setup wizard and login (2026-12-27): one card, token gaps/heights,
-   max 4px radius, no visible scrollbar. */
+/* Login first (owner 2026-12-29): one clean card, sign in or
+   create account, token gaps/heights, max 4px radius, no scrollbar. */
 .auth-shell {
   position: fixed; inset: 0; display: grid; place-items: center; justify-content: center; align-content: center;
   padding: var(--space-4, 16px); background: var(--bg);
@@ -1799,21 +1799,9 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 }
 .auth-card h2 { margin: 0; font-size: calc(18px * var(--font-scale, 1)); }
 .auth-brand { display: flex; align-items: center; gap: var(--space-3, 12px); }
+.auth-brand svg { flex: none; }
 .auth-brand h1 { margin: 0; font-size: calc(20px * var(--font-scale, 1)); overflow-wrap: anywhere; }
 .auth-brand p { margin: 2px 0 0; color: var(--muted); font-size: calc(13px * var(--font-scale, 1)); }
-.auth-steps {
-  display: flex; gap: var(--gap-tab, 4px); list-style: none;
-  margin: 0; padding: 0; flex-wrap: wrap;
-}
-.auth-steps li {
-  padding: 6px 10px; border: 1px solid var(--border);
-  border-radius: var(--radius); color: var(--muted); font-size: calc(13px * var(--font-scale, 1));
-}
-.auth-steps li.current {
-  background: var(--selected-bg); color: var(--text);
-  border-color: var(--accent); font-weight: 700;
-}
-.auth-steps li.done { color: var(--text); }
 .auth-actions {
   display: flex; gap: var(--gap-button, 8px); align-items: center;
   justify-content: flex-end; margin-top: var(--space-2, 8px);
@@ -1821,6 +1809,16 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 .auth-actions button { min-height: var(--control-h, 38px); }
 .auth-primary { flex: 1; width: auto; margin: 0; }
 .auth-forgot { justify-self: center; min-height: var(--control-h, 38px); }
+.auth-prefs { display: flex; flex-wrap: wrap; gap: var(--gap-button, 8px); justify-content: space-between; }
+.auth-pref-group { display: flex; gap: var(--gap-button, 8px); flex-wrap: wrap; }
+.auth-pref-group .chip {
+  min-height: var(--control-h, 38px); padding: 0 var(--pad-control-x, 12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.auth-pref-group .chip.selected { background: var(--selected-bg); color: var(--text); border-color: var(--accent); font-weight: 700; }
+.auth-create-line { margin: 0; text-align: center; color: var(--muted); }
+.auth-create { min-height: var(--control-h, 38px); font-weight: 700; }
 .password-toggle { min-height: 28px; padding: 2px 8px; font-size: calc(12.5px * var(--font-scale, 1)); }
 .recovery-code {
   font-family: ui-monospace, monospace; font-size: calc(22px * var(--font-scale, 1)); font-weight: 700;
@@ -1833,6 +1831,10 @@ tbody tr:active, .rows > li:active, .picker-option:active {
 .brand-store h1 { overflow-wrap: anywhere; }
 .brand-operator { color: var(--muted); font-size: calc(12px * var(--font-scale, 1)); overflow-wrap: anywhere; }
 .topbar-store { color: var(--muted); font-size: calc(13px * var(--font-scale, 1)); overflow-wrap: anywhere; }
+@media (max-height: 700px) {
+  .auth-card { gap: 6px; padding: var(--space-4, 16px); }
+  .auth-brand p { display: none; }
+}
 @media (max-width: 560px) {
   .auth-card { padding: var(--space-4, 16px); }
   .topbar-store { display: none; }
@@ -1930,7 +1932,7 @@ button, .primary, .ghost, .danger-solid, input, .picker-input,
 .pagination button, .page-button, .page-size-button,
 .checkbox-row, .password-toggle, .theme-custom-button,
 .theme-change-button, .update-now, .picker-empty-action,
-.empty-state .primary, .auth-steps li, .density-toggle,
+.empty-state .primary, .density-toggle,
 .compact-action, .quick-enroll {
   min-height: var(--control-h);
   height: var(--control-h);
@@ -1941,7 +1943,6 @@ button { display: inline-flex; align-items: center; justify-content: center; }
 input, .picker-input { padding-block: 0; }
 .search-input input { height: calc(var(--control-h) - 2px); min-height: 0; padding-block: 0; }
 textarea { min-height: calc(var(--control-h) * 2); padding-block: var(--space-2); line-height: var(--leading-body); }
-.auth-steps li { display: inline-flex; align-items: center; padding-inline: var(--pad-control-x); }
 
 /* Icon buttons square at the same height as text buttons beside them. */
 .icon-action, .icon-button, .icon-only {
@@ -2087,7 +2088,7 @@ button, .primary, .ghost, .danger-solid, input, .picker-input,
 .pagination button, .page-button, .page-size-button,
 .checkbox-row, .password-toggle, .theme-custom-button,
 .theme-change-button, .update-now, .picker-empty-action,
-.empty-state .primary, .auth-steps li, .density-toggle,
+.empty-state .primary, .density-toggle,
 .compact-action, .quick-enroll, .master-toolbar .primary {
   height: auto;
   min-height: var(--control-h);
@@ -3170,23 +3171,7 @@ tr.voided, li.voided { opacity: 1; }
 }
 .age-chip { border: 0; background: var(--surface-muted); }
 
-/* Owner 2026-12-28: Backup in the left drawer, restore on sign-in,
-   and no-login databases open instantly with a create-login prompt. */
-.login-prompt {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-toolbar);
-  flex-wrap: wrap;
-  margin: var(--gap-form) var(--pad-page) 0;
-  padding: var(--pad-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.login-prompt > div { flex: 1 1 280px; min-width: 0; }
-.login-prompt strong, .login-prompt p { margin: 0; }
-.login-prompt p { color: var(--muted); }
-.login-prompt .primary { width: auto; margin: 0; }
+/* Owner 2026-12-29: login first; restore stays quiet on sign-in. */
 .auth-restore {
   display: grid;
   gap: var(--gap-form);
@@ -3194,12 +3179,8 @@ tr.voided, li.voided { opacity: 1; }
   padding-top: var(--gap-section);
   border-top: 1px solid var(--border);
 }
-.auth-restore h3, .auth-restore p { margin: 0; }
+.auth-restore p { margin: 0; }
 .auth-restore > button { justify-self: start; }
-.create-credentials { display: grid; gap: var(--gap-form); }
-.create-credentials h3, .create-credentials p { margin: 0; }
-.create-credentials label { margin: 0; }
-.create-credentials .primary { width: auto; margin: 0; justify-self: start; }
 
 /* Destructive confirmation: safe focus, exact action, one height. */
 .confirm-backdrop { z-index: 90; }
