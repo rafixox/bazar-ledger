@@ -1,7 +1,15 @@
 # Current Project State
 
-Last updated: 2026-12-29 (v0.7.4: number localization)
+Last updated: 2026-12-29 (v0.7.5: login first)
 ## Latest (2026-12-29)
+
+v0.7.5 login first (owner reversed instant entry): clean sign-in
+always, quiet Create account when no account exists (store, username,
+password, confirm; recovery once), existing data/login untouched,
+restore stays quiet on sign-in. Report:
+phase-reports/2026-12-29-login-first.md. Cargo 86, Tauri 5, pnpm 158.
+Owner Mac fresh retest pending. v0.7.4 number localization below.
+
 
 v0.7.4 proper number localization in every module (Bangla digits +
 lakh grouping, English Latin lakh) and numeric-only validation in

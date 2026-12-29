@@ -1,5 +1,11 @@
 # Change Log
 
+## 2026-12-29 - v0.7.5 login first, create account
+
+- Startup always sign-in; Create account quiet when no account
+  exists; existing data and logins untouched; instant-entry prompt
+  and wizard removed. Report: phase-reports/2026-12-29-login-first.md.
+
 ## 2026-12-29 - v0.7.4 number localization and numeric validation
 
 - Every module: Bangla digits with lakh grouping in Bangla UI,
