@@ -1,4 +1,6 @@
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
+import { localizeDigits, messages, numberLocale } from "../i18n/messages";
+import { sanitizeNumericInput, type NumericKind } from "./validation";
 import { AlertIcon } from "../ui/icons";
 
 /** Error message directly under a field: icon plus plain words. */
@@ -34,6 +36,8 @@ interface TextFieldProps {
   field?: string;
   required?: boolean;
   inputMode?: "decimal" | "tel" | "text";
+  /** Shared numeric behavior: sanitize, localize display digits, message under field. */
+  numeric?: NumericKind;
   type?: "text" | "password";
   autoComplete?: string;
   autoFocus?: boolean | undefined;
@@ -57,22 +61,26 @@ export function TextField({
   field,
   required = false,
   inputMode,
+  numeric,
   type = "text",
   autoComplete,
   autoFocus,
   trailing,
   inputRef,
 }: TextFieldProps) {
+  const [numericError, setNumericError] = useState<string | undefined>();
+  const shownError = error ?? numericError;
+  const displayValue = numeric ? localizeDigits(value) : value;
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const errorId = `${baseId}-error`;
   const warningId = `${baseId}-warning`;
   const helpId = `${baseId}-help`;
   const describedBy =
-    [error ? errorId : null, warning ? warningId : null, help ? helpId : null]
+    [shownError ? errorId : null, warning ? warningId : null, help ? helpId : null]
       .filter(Boolean)
       .join(" ") || undefined;
   return (
-    <label data-field={field} className={error ? "field-invalid" : undefined}>
+    <label data-field={field} className={shownError ? "field-invalid" : undefined}>
       <span className="field-label-row">
         <span>
           {label}
@@ -82,19 +90,29 @@ export function TextField({
       </span>
       <input
         ref={inputRef}
-        value={value}
+        value={displayValue}
         type={type}
         autoComplete={autoComplete}
-        inputMode={inputMode}
+        inputMode={inputMode ?? (numeric === "phone" ? "tel" : numeric ? "decimal" : undefined)}
         autoFocus={autoFocus}
         aria-required={required || undefined}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={shownError ? true : undefined}
         aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          if (!numeric) {
+            onChange(event.target.value);
+            return;
+          }
+          const cleaned = sanitizeNumericInput(event.target.value, numeric);
+          setNumericError(
+            cleaned.error ? messages(numberLocale())[cleaned.error] : undefined,
+          );
+          onChange(cleaned.value);
+        }}
         onBlur={onBlur}
       />
-      <FieldError id={errorId} message={error} />
-      {!error && <FieldWarning id={warningId} message={warning} />}
+      <FieldError id={errorId} message={shownError} />
+      {!shownError && <FieldWarning id={warningId} message={warning} />}
       {help && (
         <small className="field-help" id={helpId}>
           {help}

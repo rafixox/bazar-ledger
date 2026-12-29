@@ -1,4 +1,9 @@
-import { parseDecimalInput, type MessageKey } from "../i18n/messages";
+import {
+  canonicalDecimalInput,
+  normalizeNumberDigits,
+  parseDecimalInput,
+  type MessageKey,
+} from "../i18n/messages";
 
 /**
  * Inline field validation, shared by every form.
@@ -14,14 +19,96 @@ import { parseDecimalInput, type MessageKey } from "../i18n/messages";
 export type FieldErrors = Record<string, MessageKey | undefined>;
 
 export function normalizeDigits(value: string): string {
-  return value.replace(/[০-৯]/g, (digit) =>
-    String(digit.charCodeAt(0) - 0x09e6),
-  );
+  return normalizeNumberDigits(value);
+}
+
+export type NumericKind = "money" | "quantity" | "phone";
+
+export interface SanitizedNumericInput {
+  /** Canonical value kept in form state and sent to Rust. */
+  value: string;
+  /** Plain message key when typed/pasted characters were removed. */
+  error?: MessageKey | undefined;
+}
+
+function decimalLimit(kind: Exclude<NumericKind, "phone">): number {
+  return kind === "money" ? 2 : 3;
+}
+
+function decimalLimitMessage(kind: Exclude<NumericKind, "phone">): MessageKey {
+  return kind === "money" ? "valMoneyDecimals" : "valQuantityDecimals";
+}
+
+/**
+ * Clean a typed or pasted numeric field without silently accepting
+ * junk. Latin and Bangla digits are kept, one dot or comma becomes
+ * the decimal point, grouping commas in a pasted amount are removed,
+ * and letters, symbols, minus signs, extra decimal points, and extra
+ * decimal places are removed with a message for under the field.
+ * The returned value is canonical Latin text; TextField localizes
+ * the digits it displays.
+ */
+export function sanitizeNumericInput(
+  raw: string,
+  kind: NumericKind,
+): SanitizedNumericInput {
+  if (kind === "phone") {
+    const normalized = normalizeDigits(raw);
+    let error: MessageKey | undefined;
+    let value = "";
+    for (const char of normalized) {
+      if (/[0-9\s()-]/.test(char)) value += char;
+      else if (char === "+" && value.trim() === "") value += char;
+      else error = "valPhoneDigitsOnly";
+    }
+    return { value, error };
+  }
+
+  const normalized = normalizeDigits(raw);
+  let error: MessageKey | undefined;
+  if (/[^\d.,\s]/.test(normalized)) error = "valNumberOnly";
+
+  // Repeated commas, or commas beside a dot, are grouping in a
+  // pasted amount. One comma alone is the decimal separator.
+  const commaCount = (normalized.match(/,/g) ?? []).length;
+  const hasDot = normalized.includes(".");
+  let text = normalized.replace(/[^\d.,]/g, "");
+  if (hasDot && commaCount > 0) text = text.replace(/,/g, "");
+  else if (commaCount > 1) text = text.replace(/,/g, "");
+  else if (commaCount === 1) text = text.replace(",", ".");
+
+  const parts = text.split(".");
+  if (parts.length > 2) {
+    error = "valDecimalOnce";
+    text = `${parts[0]}.${parts.slice(1).join("")}`;
+  }
+  const [whole = "", fraction] = text.split(".");
+  if (fraction !== undefined && fraction.length > decimalLimit(kind)) {
+    error = decimalLimitMessage(kind);
+    text = `${whole}.${fraction.slice(0, decimalLimit(kind))}`;
+  }
+  return { value: text, error };
 }
 
 /** Strict decimal text: digits with an optional fraction, Bangla digits ok. */
-export function isDecimalText(value: string): boolean {
-  return /^\d+(\.\d+)?$|^\.\d+$/.test(normalizeDigits(value.trim()));
+export function isDecimalText(value: string, maxDecimals?: number): boolean {
+  const canonical = canonicalDecimalInput(value);
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(canonical)) return false;
+  if (maxDecimals === undefined) return true;
+  return (canonical.split(".")[1]?.length ?? 0) <= maxDecimals;
+}
+
+function decimalSyntaxError(
+  value: string,
+  kind: Exclude<NumericKind, "phone">,
+): MessageKey | undefined {
+  const canonical = canonicalDecimalInput(value);
+  if ((canonical.match(/\./g) ?? []).length > 1) return "valDecimalOnce";
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(canonical)) return "valNumberOnly";
+  if ((canonical.split(".")[1]?.length ?? 0) > decimalLimit(kind)) {
+    return decimalLimitMessage(kind);
+  }
+  return undefined;
 }
 
 export function requiredSelect(
@@ -42,11 +129,13 @@ export function positiveDecimal(
   value: string,
   emptyMessage: MessageKey,
   positiveMessage: MessageKey,
+  kind: Exclude<NumericKind, "phone"> = "money",
 ): MessageKey | undefined {
   if (!value.trim()) return emptyMessage;
-  if (!isDecimalText(value) || !(parseDecimalInput(value) > 0)) {
-    return positiveMessage;
-  }
+  if (canonicalDecimalInput(value).startsWith("-")) return positiveMessage;
+  const syntax = decimalSyntaxError(value, kind);
+  if (syntax) return syntax;
+  if (!(parseDecimalInput(value) > 0)) return positiveMessage;
   return undefined;
 }
 
@@ -54,18 +143,26 @@ export function positiveDecimal(
 export function optionalNonNegativeDecimal(
   value: string,
   message: MessageKey,
+  kind: Exclude<NumericKind, "phone"> = "money",
 ): MessageKey | undefined {
   if (!value.trim()) return undefined;
-  if (!isDecimalText(value) || parseDecimalInput(value) < 0) return message;
+  if (canonicalDecimalInput(value).startsWith("-")) return message;
+  const syntax = decimalSyntaxError(value, kind);
+  if (syntax) return syntax;
+  if (parseDecimalInput(value) < 0) return message;
   return undefined;
 }
 
 export function optionalPositiveDecimal(
   value: string,
   message: MessageKey,
+  kind: Exclude<NumericKind, "phone"> = "money",
 ): MessageKey | undefined {
   if (!value.trim()) return undefined;
-  if (!isDecimalText(value) || !(parseDecimalInput(value) > 0)) return message;
+  if (canonicalDecimalInput(value).startsWith("-")) return message;
+  const syntax = decimalSyntaxError(value, kind);
+  if (syntax) return syntax;
+  if (!(parseDecimalInput(value) > 0)) return message;
   return undefined;
 }
 
@@ -73,6 +170,7 @@ export function optionalPositiveDecimal(
 export function optionalPhone(value: string): MessageKey | undefined {
   const trimmed = normalizeDigits(value.trim());
   if (!trimmed) return undefined;
+  if (/[^\d+\s()-]/.test(trimmed)) return "valPhoneDigitsOnly";
   const digits = trimmed.replace(/[\s()-]/g, "");
   return /^\+?\d{7,15}$/.test(digits) ? undefined : "valPhoneInvalid";
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  canonicalDecimalInput,
   errorText,
+  formatCount,
   formatMoney,
+  formatQuantity,
   messages,
   parseDecimalInput,
   setMoneyLocale,
@@ -23,6 +26,30 @@ describe("i18n", () => {
     setMoneyLocale("bn");
     expect(formatMoney("4000")).toContain("\u09ea,\u09e6\u09e6\u09e6.\u09e6\u09e6");
     setMoneyLocale("en");
+  });
+  it("formats lakh, crore, zero, quantity and counts in both languages", () => {
+    setMoneyLocale("en");
+    expect(formatMoney("38344")).toBe("৳38,344.00");
+    expect(formatMoney("12345678.5")).toBe("৳1,23,45,678.50");
+    expect(formatMoney("0")).toBe("৳0.00");
+    expect(formatMoney("1.999")).toBe("৳2.00");
+    expect(formatQuantity("8")).toBe("8");
+    expect(formatQuantity("1234567.500")).toBe("12,34,567.5");
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(100000)).toBe("1,00,000");
+    setMoneyLocale("bn");
+    expect(formatMoney("38344")).toBe("৳৩৮,৩৪৪.০০");
+    expect(formatQuantity("8")).toBe("৮");
+    expect(formatQuantity("64.79")).toBe("৬৪.৭৯");
+    expect(formatCount(132)).toBe("১৩২");
+    expect(formatCount(10000000)).toBe("১,০০,০০,০০০");
+    setMoneyLocale("en");
+  });
+  it("canonicalizes comma decimal and grouped paste", () => {
+    expect(canonicalDecimalInput("64,79")).toBe("64.79");
+    expect(canonicalDecimalInput("৬৪,৭৯")).toBe("64.79");
+    expect(canonicalDecimalInput("38,344.00")).toBe("38344.00");
+    expect(canonicalDecimalInput("1,00,000")).toBe("100000");
   });
   it("parses Bangla digits in decimal inputs", () => {
     expect(parseDecimalInput("\u09e7\u09e6\u09e6.\u09eb")).toBe(100.5);

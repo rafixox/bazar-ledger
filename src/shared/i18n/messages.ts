@@ -486,6 +486,11 @@ const en = {
   valEnterAmount: "Enter amount",
   valAmountPositive: "Amount must be more than 0",
   valOpeningAmount: "Old due must be 0 or more",
+  valNumberOnly: "Type numbers only. Letters and symbols are not allowed",
+  valDecimalOnce: "Use only one decimal point",
+  valMoneyDecimals: "Money can have up to 2 numbers after the decimal point",
+  valQuantityDecimals: "Quantity can have up to 3 numbers after the decimal point",
+  valPhoneDigitsOnly: "Phone can have numbers, +, spaces, brackets, and - only",
   valEnterName: "Enter a name",
   valEnterSymbol: "Enter a unit symbol, like kg",
   valPhoneInvalid: "Enter a valid phone number, or leave it blank",
@@ -945,7 +950,7 @@ const bn: Record<MessageKey, string> = {
   itemsUnits: "পণ্য ও একক",
   itemsUnitsHelp: "যা বিক্রি করেন আর যেভাবে মাপেন। নিষ্ক্রিয় পণ্য পুরনো বিক্রয়ে থাকে, কাউন্টারের তালিকা থেকে সরে যায়।",
   priceRulesHelp: "পণ্য ও এককের জন্য কাউন্টারে সাজানো মূল্য। পাইকারের মূল্য সাধারণ মূল্যের আগে আসে। কাউন্টারে নিজে লেখা মূল্যই শেষ কথা।",
-  openingBalanceHelp: "এই অ্যাপ ব্যবহারের আগের পাওনা টাকা। উদাহরণ: গত সপ্তাহে কৃষক ৫,০০০ টাকা পেতেন, লিখুন 5000।",
+  openingBalanceHelp: "এই অ্যাপ ব্যবহারের আগের পাওনা টাকা। উদাহরণ: গত সপ্তাহে কৃষক ৫,০০০ টাকা পেতেন, লিখুন ৫০০০।",
   mergeHelp: "একই ব্যক্তি দুইবার নথিভুক্ত হলেই ব্যবহার করুন। ইতিহাস রাখা পার্টিতে চলে যাবে।",
   paymentDirectionHelp: "কৃষক মানে টাকা পরিশোধ। পাইকার মানে টাকা প্রাপ্তি। যাকে বেছে নেবেন, দিক সেভাবেই ঠিক হবে।",
   openingBalanceSectionHelp: "এই অ্যাপের আগের পাওনা। এটি প্রতিদিনের পরিশোধ থেকে আলাদা।",
@@ -1073,6 +1078,11 @@ const bn: Record<MessageKey, string> = {
   valEnterAmount: "টাকার পরিমাণ লিখুন",
   valAmountPositive: "টাকার পরিমাণ ০ এর বেশি হতে হবে",
   valOpeningAmount: "প্রারম্ভিক ব্যালেন্স ০ বা তার বেশি হতে হবে",
+  valNumberOnly: "শুধু সংখ্যা লিখুন। অক্ষর ও চিহ্ন দেওয়া যাবে না",
+  valDecimalOnce: "একটি মাত্র দশমিক বিন্দু ব্যবহার করুন",
+  valMoneyDecimals: "টাকায় দশমিকের পরে সর্বোচ্চ ২টি সংখ্যা হতে পারে",
+  valQuantityDecimals: "পরিমাণে দশমিকের পরে সর্বোচ্চ ৩টি সংখ্যা হতে পারে",
+  valPhoneDigitsOnly: "ফোনে শুধু সংখ্যা, +, ফাঁকা জায়গা, ব্র্যাকেট ও - দেওয়া যাবে",
   valEnterName: "নাম লিখুন",
   valEnterSymbol: "এককের চিহ্ন লিখুন, যেমন kg",
   valPhoneInvalid: "সঠিক ফোন নম্বর লিখুন, অথবা খালি রাখুন",
@@ -1183,26 +1193,118 @@ export function setMoneyLocale(locale: Locale): void {
   moneyLocale = locale;
 }
 
-export function formatMoney(value: string | undefined): string {
-  if (value === undefined) return "-";
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return value;
-  const formatted = Math.abs(amount).toLocaleString(
-    moneyLocale === "bn" ? "bn-BD" : "en-IN",
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-  );
-  return amount < 0 ? `-৳${formatted}` : `৳${formatted}`;
+export function numberLocale(): Locale {
+  return moneyLocale;
 }
 
-export function formatCount(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString(moneyLocale === "bn" ? "bn-BD" : "en-IN");
+const BANGLA_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+export function localizeDigits(text: string | number): string {
+  const value = String(text);
+  if (moneyLocale !== "bn") return value;
+  return value.replace(/[0-9]/g, (digit) => BANGLA_DIGITS[Number(digit)] ?? digit);
+}
+
+export function normalizeNumberDigits(value: string): string {
+  return value.replace(/[০-৯]/g, (digit) =>
+    String(digit.charCodeAt(0) - 0x09e6),
+  );
+}
+
+/**
+ * Canonical decimal text for storage and Rust: Latin digits and one
+ * dot. A single comma is a decimal separator (64,79); commas beside
+ * a dot, or repeated commas, are lakh grouping from a pasted amount.
+ */
+export function canonicalDecimalInput(value: string): string {
+  let text = normalizeNumberDigits(value.trim()).replace(/[\s_]/g, "");
+  const commas = (text.match(/,/g) ?? []).length;
+  if (text.includes(".") && commas > 0) text = text.replace(/,/g, "");
+  else if (commas === 1) text = text.replace(",", ".");
+  else if (commas > 1) text = text.replace(/,/g, "");
+  return text;
+}
+
+function groupLakh(whole: string): string {
+  const sign = whole.startsWith("-") ? "-" : "";
+  const digits = sign ? whole.slice(1) : whole;
+  if (digits.length <= 3) return `${sign}${digits}`;
+  const tail = digits.slice(-3);
+  let head = digits.slice(0, -3);
+  const groups: string[] = [];
+  while (head.length > 2) {
+    groups.unshift(head.slice(-2));
+    head = head.slice(0, -2);
+  }
+  if (head) groups.unshift(head);
+  return `${sign}${groups.join(",")},${tail}`;
+}
+
+function decimalParts(value: string | number): { whole: string; fraction: string } | null {
+  const text = canonicalDecimalInput(String(value));
+  const match = /^(-?)(\d+)(?:\.(\d+))?$|^(-?)\.(\d+)$/.exec(text);
+  if (!match) return null;
+  const sign = match[1] ?? match[4] ?? "";
+  const whole = (match[2] ?? "0").replace(/^0+(?=\d)/, "");
+  const fraction = match[3] ?? match[5] ?? "";
+  const isZero = /^0+$/.test(whole) && /^0*$/.test(fraction);
+  return { whole: `${isZero ? "" : sign}${whole}`, fraction };
+}
+
+/** Money display only. Stored values stay canonical Latin decimal text. */
+export function formatMoney(value: string | number | undefined): string {
+  if (value === undefined) return "-";
+  const parts = decimalParts(value);
+  if (!parts) return String(value);
+  let whole = parts.whole;
+  let fraction = parts.fraction.padEnd(2, "0");
+  if (fraction.length > 2) {
+    const keep = fraction.slice(0, 2);
+    const roundUp = Number(fraction[2]) >= 5;
+    fraction = keep;
+    if (roundUp) {
+      const negative = whole.startsWith("-");
+      const digits = `${negative ? whole.slice(1) : whole}${keep}`.split("").map(Number);
+      let carry = 1;
+      for (let index = digits.length - 1; index >= 0 && carry; index -= 1) {
+        const next = (digits[index] ?? 0) + carry;
+        digits[index] = next % 10;
+        carry = next >= 10 ? 1 : 0;
+      }
+      if (carry) digits.unshift(carry);
+      const combined = digits.join("").padStart(3, "0");
+      whole = `${negative ? "-" : ""}${combined.slice(0, -2)}`;
+      fraction = combined.slice(-2);
+    }
+  }
+  const sign = whole.startsWith("-") ? "-" : "";
+  const grouped = groupLakh(sign ? whole.slice(1) : whole);
+  return localizeDigits(`${sign}৳${grouped}.${fraction}`);
+}
+
+/** Quantity display with lakh grouping; trailing fraction zeros trimmed. */
+export function formatQuantity(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "-";
+  const parts = decimalParts(value);
+  if (!parts) return localizeDigits(String(value));
+  const fraction = parts.fraction.replace(/0+$/, "");
+  return localizeDigits(
+    `${groupLakh(parts.whole)}${fraction ? `.${fraction}` : ""}`,
+  );
+}
+
+export function formatCount(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return localizeDigits("0");
+  const parts = decimalParts(value);
+  if (!parts) return localizeDigits(String(value));
+  const fraction = parts.fraction.replace(/0+$/, "");
+  return localizeDigits(
+    `${groupLakh(parts.whole)}${fraction ? `.${fraction}` : ""}`,
+  );
 }
 
 export function parseDecimalInput(value: string): number {
-  const normalized = value.replace(/[\u09e6-\u09ef]/g, (digit) =>
-    String(digit.charCodeAt(0) - 0x09e6),
-  );
-  return Number(normalized);
+  return Number(canonicalDecimalInput(value));
 }
 
 export function errorText(error: unknown, t: Record<MessageKey, string>): string {
@@ -1231,7 +1333,7 @@ export function errorText(error: unknown, t: Record<MessageKey, string>): string
   if (/photo file is damaged/i.test(detail)) return t.valPhotoDamaged;
   if (/photo file is larger/i.test(detail)) return t.valPhotoTooLarge;
   if (/photo file could not be read/i.test(detail)) return t.valPhotoUnreadable;
-  return `${headline}: ${detail}`;
+  return `${headline}: ${localizeDigits(detail)}`;
 }
 
 export function movementLabel(

@@ -9,6 +9,7 @@ import {
   positiveDecimal,
   requiredSelect,
   requiredText,
+  sanitizeNumericInput,
 } from "./validation";
 
 describe("field validators", () => {
@@ -32,11 +33,22 @@ describe("field validators", () => {
       "valQuantityPositive",
     );
     expect(positiveDecimal("abc", "valEnterQuantity", "valQuantityPositive")).toBe(
-      "valQuantityPositive",
+      "valNumberOnly",
     );
-    expect(positiveDecimal("1,000", "valEnterQuantity", "valQuantityPositive")).toBe(
-      "valQuantityPositive",
+    // One comma is a decimal separator: 1,000 means 1.000.
+    expect(
+      positiveDecimal("1,000", "valEnterQuantity", "valQuantityPositive", "quantity"),
+    ).toBeUndefined();
+    expect(positiveDecimal("64,79", "valEnterPrice", "valPricePositive")).toBeUndefined();
+    expect(positiveDecimal("1.2.3", "valEnterPrice", "valPricePositive")).toBe(
+      "valDecimalOnce",
     );
+    expect(positiveDecimal("10.999", "valEnterPrice", "valPricePositive")).toBe(
+      "valMoneyDecimals",
+    );
+    expect(
+      positiveDecimal("1.2345", "valEnterQuantity", "valQuantityPositive", "quantity"),
+    ).toBe("valQuantityDecimals");
     expect(
       positiveDecimal("12.5", "valEnterQuantity", "valQuantityPositive"),
     ).toBeUndefined();
@@ -59,7 +71,37 @@ describe("field validators", () => {
     expect(optionalPhone("01712345678")).toBeUndefined();
     expect(optionalPhone("+880 1712-345678")).toBeUndefined();
     expect(optionalPhone("123")).toBe("valPhoneInvalid");
-    expect(optionalPhone("call me")).toBe("valPhoneInvalid");
+    expect(optionalPhone("call me")).toBe("valPhoneDigitsOnly");
+    expect(optionalPhone("০১৭১২৩৪৫৬৭৮")).toBeUndefined();
+  });
+
+  it("sanitizer cleans typing and paste with a message", () => {
+    expect(sanitizeNumericInput("৬৪,৭৯", "money")).toEqual({ value: "64.79" });
+    expect(sanitizeNumericInput("12a3", "money")).toEqual({
+      value: "123",
+      error: "valNumberOnly",
+    });
+    expect(sanitizeNumericInput("-5", "money")).toEqual({
+      value: "5",
+      error: "valNumberOnly",
+    });
+    expect(sanitizeNumericInput("1.2.3", "money")).toEqual({
+      value: "1.23",
+      error: "valDecimalOnce",
+    });
+    expect(sanitizeNumericInput("10.999", "money")).toEqual({
+      value: "10.99",
+      error: "valMoneyDecimals",
+    });
+    expect(sanitizeNumericInput("1.2345", "quantity")).toEqual({
+      value: "1.234",
+      error: "valQuantityDecimals",
+    });
+    expect(sanitizeNumericInput("38,344.00", "money")).toEqual({ value: "38344.00" });
+    expect(sanitizeNumericInput("০১৭০০abc১০১", "phone")).toEqual({
+      value: "01700101",
+      error: "valPhoneDigitsOnly",
+    });
   });
 
   it("length and date range rules", () => {
