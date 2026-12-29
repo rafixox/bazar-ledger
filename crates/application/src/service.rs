@@ -31,7 +31,7 @@ impl LedgerService {
 
     pub fn create_party(&self, input: CreateParty) -> Result<PartyView, AppError> {
         let mut party = Party::new(input.kind, &input.name)?;
-        party.phone = clean_optional(input.phone.clone());
+        party.phone = bazar_domain::validate_phone(input.phone.as_deref())?;
         party.address = clean_optional(input.address.clone());
         let check = self.store.check_party_duplicates(
             input.kind,
@@ -96,6 +96,11 @@ impl LedgerService {
         {
             Some(amount) => {
                 let amount = Money::parse(amount)?;
+                if amount.is_negative() {
+                    return Err(AppError::Validation(
+                        "opening balance must be 0 or more".to_string(),
+                    ));
+                }
                 if amount == Money::zero() {
                     return Err(AppError::Validation(
                         "opening balance must not be zero; leave it blank if there is no opening balance"
@@ -149,7 +154,7 @@ impl LedgerService {
                     .to_string(),
             ));
         }
-        let phone = clean_optional(phone);
+        let phone = bazar_domain::validate_phone(phone.as_deref())?;
         let address = clean_optional(address);
         let check = self.store.check_party_duplicates(
             existing.kind,
@@ -420,7 +425,7 @@ impl LedgerService {
         let mut lines = Vec::with_capacity(input.lines.len());
         for line in &input.lines {
             let manual = match &line.unit_price {
-                Some(value) if !value.trim().is_empty() => Some(Money::parse(value)?),
+                Some(value) if !value.trim().is_empty() => Some(Money::positive(value)?),
                 _ => None,
             };
             let resolved = resolve_price(
@@ -551,6 +556,11 @@ impl LedgerService {
             )));
         }
         let amount = Money::parse(amount)?;
+        if amount.is_negative() {
+            return Err(AppError::Validation(
+                "opening balance must be 0 or more".to_string(),
+            ));
+        }
         if amount == Money::zero() {
             return Err(AppError::Validation(
                 "opening balance must not be zero".to_string(),

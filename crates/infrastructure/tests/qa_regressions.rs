@@ -286,8 +286,8 @@ fn inactive_party_item_unit_and_bad_price_rule_party_are_rejected() {
             lines: vec![SaleLineInput {
                 item_id: seed.item,
                 unit_id: seed.unit,
-                quantity: "1".to_string(),
-                unit_price: Some("10".to_string()),
+                quantity: "\u{09ee}".to_string(),
+                unit_price: Some("\u{09ec}\u{09ea},\u{09ed}\u{09ef}".to_string()),
             }],
         })
         .is_err());
@@ -386,8 +386,8 @@ fn csv_has_bom_note_and_formula_guard() {
             lines: vec![SaleLineInput {
                 item_id: item,
                 unit_id: unit,
-                quantity: "1".to_string(),
-                unit_price: Some("10".to_string()),
+                quantity: "\u{09ee}".to_string(),
+                unit_price: Some("\u{09ec}\u{09ea},\u{09ed}\u{09ef}".to_string()),
             }],
         })
         .expect("sale");
@@ -398,6 +398,12 @@ fn csv_has_bom_note_and_formula_guard() {
     assert!(csv.contains("\"'=2+2\""));
     assert!(csv.contains("\"'@note\""));
     assert!(csv.contains(",note"));
+    // CSV stays canonical: Latin digits, dot decimals, no grouping,
+    // even when the sale was typed with Bangla digits and a comma.
+    assert!(csv.contains("518.32"), "{csv}");
+    assert!(!csv
+        .chars()
+        .any(|ch| ('\u{09e6}'..='\u{09ef}').contains(&ch)));
 }
 
 #[test]

@@ -2,7 +2,8 @@
 
 use bazar_domain::{
     balance, opening_balance_entry, payment_entry, resolve_price, reverse_entry, sale_entries,
-    Money, PartyKind, Payment, PaymentDirection, PriceRule, PriceSource, Quantity, Sale, SaleLine,
+    validate_phone, Money, PartyKind, Payment, PaymentDirection, PriceRule, PriceSource, Quantity,
+    Sale, SaleLine,
 };
 use uuid::Uuid;
 
@@ -90,7 +91,7 @@ fn voiding_twice_is_rejected() {
 
 #[test]
 fn decimal_money_rounds_half_away_from_zero_without_floats() {
-    assert_eq!(Money::parse("10.005").expect("money").to_string(), "10.01");
+    assert!(Money::parse("10.005").is_err());
     let line_total = Quantity::parse("2.5")
         .expect("quantity")
         .total(Money::parse("33.33").expect("price"));
@@ -163,4 +164,44 @@ fn bangla_digits_and_huge_values_are_handled_safely() {
     assert!(Quantity::parse("99999999999999999999999999999").is_err());
     assert!(Money::positive("0.001").is_err());
     assert!(Quantity::parse("0.0004").is_err());
+}
+
+#[test]
+fn comma_decimal_grouping_and_junk_are_handled() {
+    assert_eq!(Money::parse("64,79").expect("comma").to_string(), "64.79");
+    assert_eq!(
+        Money::parse("\u{09ec}\u{09ea},\u{09ed}\u{09ef}")
+            .expect("bangla comma")
+            .to_string(),
+        "64.79"
+    );
+    assert_eq!(
+        Money::parse("38,344.00").expect("grouped").to_string(),
+        "38344.00"
+    );
+    assert_eq!(
+        Money::parse("1,00,000").expect("lakh grouped").to_string(),
+        "100000.00"
+    );
+    assert_eq!(
+        Quantity::parse("8,5").expect("qty comma").to_string(),
+        "8.5"
+    );
+    for bad in ["12a", "1.2.3", "1e3", "12/3", "", ".", "10."] {
+        assert!(Money::parse(bad).is_err(), "{bad}");
+    }
+    assert!(Quantity::parse("1.2345").is_err());
+    assert!(Money::positive("-5").is_err());
+}
+
+#[test]
+fn phone_validation_canonicalizes_bangla_digits() {
+    assert_eq!(
+        validate_phone(Some("\u{09e6}\u{09e7}\u{09ed}\u{09e6}\u{09e6}\u{09e6}\u{09e6}\u{09e6}\u{09e7}\u{09e6}\u{09e7}"))
+            .expect("phone"),
+        Some("01700000101".to_string())
+    );
+    assert!(validate_phone(Some("01700abc101")).is_err());
+    assert!(validate_phone(Some("123")).is_err());
+    assert_eq!(validate_phone(Some("  ")).expect("blank"), None);
 }

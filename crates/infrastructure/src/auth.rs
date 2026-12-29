@@ -58,19 +58,8 @@ fn validate_profile(profile: &StoreProfile) -> Result<StoreProfile, AppError> {
     if owner_name.chars().count() > 80 {
         return Err(AppError::Validation("owner name is too long".into()));
     }
-    let phone = clean_opt(profile.phone.clone());
-    if let Some(phone) = &phone {
-        let digits = phone.chars().filter(|c| c.is_ascii_digit()).count();
-        if !(6..=15).contains(&digits)
-            || phone
-                .chars()
-                .any(|c| !(c.is_ascii_digit() || matches!(c, '+' | '-' | ' ')))
-        {
-            return Err(AppError::Validation(
-                "enter a valid phone number, or leave it blank".into(),
-            ));
-        }
-    }
+    let phone = bazar_domain::validate_phone(profile.phone.as_deref())
+        .map_err(|error| AppError::Validation(error.to_string()))?;
     let address = clean_opt(profile.address.clone());
     if address.as_deref().map(|v| v.chars().count()).unwrap_or(0) > 160 {
         return Err(AppError::Validation("address is too long".into()));

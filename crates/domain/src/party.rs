@@ -127,3 +127,29 @@ pub fn names_are_similar(left: &str, right: &str) -> bool {
     let allowed = if longest >= 9 { 2 } else { 1 };
     longest >= 5 && edit_distance(&left, &right) <= allowed
 }
+
+/// Validate and canonicalize a phone for storage: Bangla digits
+/// become Latin; only digits, one leading +, spaces, brackets, and
+/// hyphens are allowed. Empty stays empty.
+pub fn validate_phone(phone: Option<&str>) -> Result<Option<String>, DomainError> {
+    let Some(phone) = phone.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let mut canonical = String::new();
+    let mut digits = 0usize;
+    for ch in phone.chars() {
+        if let Some(digit) = ascii_digit(ch) {
+            canonical.push(digit);
+            digits += 1;
+        } else if (ch == '+' && canonical.trim().is_empty()) || matches!(ch, ' ' | '-' | '(' | ')')
+        {
+            canonical.push(ch);
+        } else {
+            return Err(DomainError::InvalidPhone);
+        }
+    }
+    if !(7..=15).contains(&digits) {
+        return Err(DomainError::InvalidPhone);
+    }
+    Ok(Some(canonical))
+}

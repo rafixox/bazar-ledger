@@ -499,15 +499,7 @@ fn money_decimal(value: Decimal, bn: bool) -> String {
     let negative = value.is_sign_negative() && !value.is_zero();
     let text = format!("{:.2}", value.abs());
     let (whole, fraction) = text.split_once('.').unwrap_or((&text, "00"));
-    let digits: Vec<char> = whole.chars().collect();
-    let mut grouped = String::new();
-    for (index, digit) in digits.iter().enumerate() {
-        let remaining = digits.len() - index;
-        if index > 0 && (remaining == 3 || (remaining > 3 && remaining % 2 == 1)) {
-            grouped.push(',');
-        }
-        grouped.push(*digit);
-    }
+    let grouped = group_lakh(whole);
     let sign = if negative { "-" } else { "" };
     localize_digits(&format!("{sign}৳{grouped}.{fraction}"), bn)
 }
@@ -520,8 +512,38 @@ fn signed_money(value: Money, bn: bool) -> String {
     }
 }
 
+fn group_lakh(whole: &str) -> String {
+    let digits: Vec<char> = whole.chars().collect();
+    let mut grouped = String::new();
+    for (index, digit) in digits.iter().enumerate() {
+        let remaining = digits.len() - index;
+        if index > 0 && (remaining == 3 || (remaining > 3 && remaining % 2 == 1)) {
+            grouped.push(',');
+        }
+        grouped.push(*digit);
+    }
+    grouped
+}
+
+/// Quantity/count with lakh grouping and localized digits.
 fn plain_number(text: &str, bn: bool) -> String {
-    localize_digits(text, bn)
+    let (sign, unsigned) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text),
+    };
+    let (whole, fraction) = match unsigned.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (unsigned, None),
+    };
+    if whole.is_empty() || !whole.chars().all(|ch| ch.is_ascii_digit()) {
+        return localize_digits(text, bn);
+    }
+    let grouped = group_lakh(whole);
+    let value = match fraction {
+        Some(fraction) if !fraction.is_empty() => format!("{sign}{grouped}.{fraction}"),
+        _ => format!("{sign}{grouped}"),
+    };
+    localize_digits(&value, bn)
 }
 
 fn format_date(iso: &str, options: &PdfOptions) -> String {
@@ -744,7 +766,7 @@ impl Builder {
                 details.push(profile.owner_name.clone());
             }
             if let Some(phone) = &profile.phone {
-                details.push(phone.clone());
+                details.push(localize_digits(phone, self.options.bn()));
             }
             if let Some(address) = &profile.address {
                 details.push(address.clone());
@@ -1117,7 +1139,8 @@ impl Builder {
                 align: Align::Left,
                 text: format!(
                     "{}  |  Bazar Ledger {}",
-                    self.store_name, self.options.app_version
+                    self.store_name,
+                    localize_digits(&self.options.app_version, self.options.bn())
                 ),
             });
             page.push(Op::Text {
@@ -1797,7 +1820,7 @@ pub fn party_ledger_pdf(
     let name_lines = wrap(&party.name, 340.0, Weight::Semibold, 12.5);
     let mut details = vec![format!("{}  |  {}", party.code, kind)];
     if let Some(phone) = &party.phone {
-        details.push(format!("{}: {}", labels.phone, phone));
+        details.push(format!("{}: {}", labels.phone, localize_digits(phone, bn)));
     }
     if let Some(address) = &party.address {
         details.push(format!("{}: {}", labels.address, address));
@@ -2007,6 +2030,14 @@ mod tests {
         let value = Money::parse("12345678.5").expect("money");
         assert_eq!(money(value, false), "৳1,23,45,678.50");
         assert_eq!(money(value, true), "৳১,২৩,৪৫,৬৭৮.৫০");
+    }
+
+    #[test]
+    fn quantity_and_counts_use_lakh_grouping_and_bangla_digits() {
+        assert_eq!(plain_number("38344", true), "৩৮,৩৪৪");
+        assert_eq!(plain_number("1234567.5", false), "12,34,567.5");
+        assert_eq!(plain_number("8", true), "৮");
+        assert_eq!(localize_digits("01700000101", true), "০১৭০০০০০১০১");
     }
 
     #[test]

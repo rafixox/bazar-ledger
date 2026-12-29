@@ -22,6 +22,40 @@ pub fn normalize_digits(input: &str) -> String {
         .collect()
 }
 
+/// Canonical decimal text: Latin digits, one dot. One comma is a
+/// decimal separator; commas beside a dot or repeated commas are
+/// lakh grouping from a pasted amount. Letters, symbols, exponent
+/// notation, and extra decimal points are rejected.
+fn canonical_decimal(input: &str, max_fraction_digits: usize) -> Result<String, DomainError> {
+    let mut text: String = normalize_digits(input.trim())
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && *ch != '_')
+        .collect();
+    let commas = text.matches(',').count();
+    if text.contains('.') && commas > 0 {
+        text = text.replace(',', "");
+    } else if commas == 1 {
+        text = text.replacen(',', ".", 1);
+    } else if commas > 1 {
+        text = text.replace(',', "");
+    }
+    let unsigned = text.strip_prefix('-').unwrap_or(&text);
+    let valid = !unsigned.is_empty()
+        && unsigned.chars().all(|ch| ch.is_ascii_digit() || ch == '.')
+        && unsigned.matches('.').count() <= 1
+        && unsigned.chars().any(|ch| ch.is_ascii_digit())
+        && !unsigned.ends_with('.');
+    if !valid {
+        return Err(DomainError::InvalidDecimal(input.to_string()));
+    }
+    if let Some((_, fraction)) = unsigned.split_once('.') {
+        if fraction.len() > max_fraction_digits {
+            return Err(DomainError::InvalidDecimal(input.to_string()));
+        }
+    }
+    Ok(text)
+}
+
 impl Money {
     pub fn new(value: Decimal) -> Self {
         Self(value.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))
@@ -30,7 +64,7 @@ impl Money {
         Self(Decimal::ZERO)
     }
     pub fn parse(input: &str) -> Result<Self, DomainError> {
-        let normalized = normalize_digits(input.trim());
+        let normalized = canonical_decimal(input, 2)?;
         let value = Decimal::from_str(&normalized)
             .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
         if value.abs() > Decimal::from_str(MAX_MONEY).unwrap_or(Decimal::MAX) {
@@ -50,6 +84,9 @@ impl Money {
     }
     pub fn is_positive(self) -> bool {
         self.0 > Decimal::ZERO
+    }
+    pub fn is_negative(self) -> bool {
+        self.0 < Decimal::ZERO
     }
 }
 
@@ -93,7 +130,7 @@ impl Quantity {
         Ok(Self(rounded))
     }
     pub fn parse(input: &str) -> Result<Self, DomainError> {
-        let normalized = normalize_digits(input.trim());
+        let normalized = canonical_decimal(input, 2)?;
         let value = Decimal::from_str(&normalized)
             .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
         Self::new(value)

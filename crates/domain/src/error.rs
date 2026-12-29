@@ -20,4 +20,6 @@ pub enum DomainError {
     InvalidDecimal(String),
     #[error("value is too large")]
     ValueTooLarge,
+    #[error("enter a valid phone number, or leave it blank")]
+    InvalidPhone,
 }
