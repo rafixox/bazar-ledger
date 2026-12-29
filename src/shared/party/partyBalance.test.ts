@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { messages } from "../i18n/messages";
+import { messages, setMoneyLocale } from "../i18n/messages";
 import { partyBalanceLabel, partyOption } from "./partyBalance";
 import type { Party } from "../api/client";
 
@@ -39,5 +39,16 @@ describe("party due and advance labels", () => {
     expect(option.label).toBe("Rahim Uddin");
     expect(option.detail).toContain("Payable due");
     expect(option.subtitle).toContain("01700000101");
+  });
+});
+
+describe("Bangla picker numbers", () => {
+  it("localizes balance and phone, keeps code canonical", () => {
+    setMoneyLocale("bn");
+    const option = partyOption(messages("bn"), party);
+    expect(option.code).toBe("F-0001");
+    expect(option.detail).toContain("৳১,২৫০.০০");
+    expect(option.subtitle).toContain("০১৭০০০০০১০১");
+    setMoneyLocale("en");
   });
 });

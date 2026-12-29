@@ -6,11 +6,12 @@ import {
   type RemoteBackup,
   type SyncConfig,
 } from "../../shared/api/client";
-import { errorText, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatCount, numberLocale, type MessageKey } from "../../shared/i18n/messages";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { TextField } from "../../shared/validation/Field";
 import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
+import { formatDisplayDate, storedDateFormat } from "../../shared/date/dateFormat";
 
 /**
  * Cloud backup sync settings (Phase A: Google Drive). The owner
@@ -274,9 +275,9 @@ export function SyncSettings({
             <div className="preview-card">
               <h3>{t.syncPreviewTitle}</h3>
               <p className="hint">
-                {preview.counts.parties} · {preview.counts.sales} ·{" "}
-                {preview.summary.first_business_date ?? ""} –{" "}
-                {preview.summary.last_business_date ?? ""}
+                {formatCount(preview.counts.parties)} · {formatCount(preview.counts.sales)} ·{" "}
+                {preview.summary.first_business_date ? formatDisplayDate(preview.summary.first_business_date, numberLocale(), storedDateFormat()) : ""} –{" "}
+                {preview.summary.last_business_date ? formatDisplayDate(preview.summary.last_business_date, numberLocale(), storedDateFormat()) : ""}
               </p>
               <div className="action-row">
                 <button

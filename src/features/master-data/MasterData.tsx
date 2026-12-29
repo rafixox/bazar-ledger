@@ -8,7 +8,7 @@ import {
   type PriceRule,
   type Unit,
 } from "../../shared/api/client";
-import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, localizeDigits, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
@@ -372,7 +372,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     partyId={party.id}
                     name={party.name}
                     code={party.code}
-                    meta={`${party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}${party.phone ? ` · ${party.phone}` : ""}`}
+                    meta={`${party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}${party.phone ? ` · ${localizeDigits(party.phone)}` : ""}`}
                     hasPhoto={party.has_photo}
                     avatarSize={30}
                     title={t.viewProfile}
@@ -904,7 +904,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 <TextField
                   label={t.unitPrice}
                   required
-                  inputMode="decimal"
+                  inputMode="decimal" numeric="money"
                   field="price"
                   error={ruleValidation.visible(ruleErrors, t, "price")}
                   value={price}
@@ -985,7 +985,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                       (
                         Number(mergePool.find((party) => party.id === mergePrimary)?.balance ?? 0) +
                         Number(mergePool.find((party) => party.id === mergeDuplicate)?.balance ?? 0)
-                      ).toFixed(2),
+                      ),
                     )}
                   </p>
                 )}

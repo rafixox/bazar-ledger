@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { isDesktop } from "../api/client";
-import type { MessageKey } from "../i18n/messages";
+import { formatCount, localizeDigits, type MessageKey } from "../i18n/messages";
 import { Checkbox } from "../ui/Checkbox";
 import {
   AUTO_CHECK_KEY,
@@ -96,16 +96,16 @@ export function UpdateSettings({ t, currentVersion, visible, onAvailableChange }
       <span className="field-label">{t.appUpdates}</span>
       <p className="update-status" role="status">
         {phase === "checking" && t.checkingForUpdates}
-        {phase === "upToDate" && `${t.upToDate} (v${currentVersion})`}
-        {phase === "idle" && `${t.currentVersion}: v${currentVersion}`}
+        {phase === "upToDate" && `${t.upToDate} (v${localizeDigits(currentVersion)})`}
+        {phase === "idle" && `${t.currentVersion}: v${localizeDigits(currentVersion)}`}
         {phase === "error" && t.updateCheckFailed}
         {phase === "downloading" &&
-          `${t.downloadingUpdate}${percent !== null ? ` ${percent}%` : ""}`}
+          `${t.downloadingUpdate}${percent !== null ? ` ${formatCount(percent)}%` : ""}`}
         {phase === "installing" && t.installingUpdate}
         {phase === "ready" && t.updateReady}
         {phase === "available" &&
           update &&
-          `${t.updateAvailable}: v${update.version} (${t.currentVersion}: v${update.currentVersion})`}
+          `${t.updateAvailable}: v${localizeDigits(update.version)} (${t.currentVersion}: v${localizeDigits(update.currentVersion)})`}
       </p>
       {phase === "available" && update?.body && (
         <p className="update-notes">{update.body}</p>

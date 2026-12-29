@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { BackupPreview } from "../api/client";
-import { formatMoney, type Locale, type MessageKey } from "../i18n/messages";
+import { formatCount, formatMoney, localizeDigits, type Locale, type MessageKey } from "../i18n/messages";
 import { Checkbox } from "../ui/Checkbox";
 import {
   formatDisplayDate,
@@ -56,8 +56,8 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
       </div>
       <dl className="backup-meta">
         <div><dt>{t.created}</dt><dd>{created}</dd></div>
-        <div><dt>{t.appVersion}</dt><dd>{preview.app_version ?? "-"}</dd></div>
-        <div><dt>{t.schema}</dt><dd>{preview.schema_version}</dd></div>
+        <div><dt>{t.appVersion}</dt><dd>{preview.app_version ? localizeDigits(preview.app_version) : "-"}</dd></div>
+        <div><dt>{t.schema}</dt><dd>{formatCount(preview.schema_version)}</dd></div>
         <div><dt>{t.dataRange}</dt><dd>{range}</dd></div>
         {preview.store_name && <div><dt>{t.storeInBackup}</dt><dd>{preview.store_name}</dd></div>}
       </dl>
@@ -66,11 +66,11 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
         <h4>{t.recordsInBackup}</h4>
         <dl className="backup-counts">
           {counts.map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            <div key={label}><dt>{label}</dt><dd>{formatCount(value)}</dd></div>
           ))}
         </dl>
         {preview.duplicate_party_groups > 0 && (
-          <p className="hint">{t.duplicateGroupsInBackup}: {preview.duplicate_party_groups}</p>
+          <p className="hint">{t.duplicateGroupsInBackup}: {formatCount(preview.duplicate_party_groups)}</p>
         )}
       </section>
       <section aria-label={t.moneySummary}>

@@ -325,7 +325,7 @@ export function Payments({
               <TextField
                 label={t.amount}
                 required
-                inputMode="decimal"
+                inputMode="decimal" numeric="money"
                 field="amount"
                 error={paymentValidation.visible(paymentErrors, t, "amount")}
                 warning={amountWarning}
@@ -347,10 +347,10 @@ export function Payments({
             {remaining !== null && (
               <p className="payments-remaining" role="status">
                 {remaining > 0
-                  ? `${t.dueLeftAfter}: ${formatMoney(remaining.toFixed(2))}`
+                  ? `${t.dueLeftAfter}: ${formatMoney(remaining)}`
                   : remaining === 0
                     ? t.fullySettledAfter
-                    : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining).toFixed(2))}`}
+                    : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining))}`}
               </p>
             )}
 
@@ -434,7 +434,7 @@ export function Payments({
             <TextField
               label={t.amount}
               required
-              inputMode="decimal"
+              inputMode="decimal" numeric="money"
               field="amount"
               error={openingValidation.visible(openingErrors, t, "amount")}
               value={openingAmount}
@@ -472,10 +472,10 @@ export function Payments({
                 {remaining !== null && (
                   <p className="payments-remaining" role="status">
                     {remaining > 0
-                      ? `${t.dueLeftAfter}: ${formatMoney(remaining.toFixed(2))}`
+                      ? `${t.dueLeftAfter}: ${formatMoney(remaining)}`
                       : remaining === 0
                         ? t.fullySettledAfter
-                        : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining).toFixed(2))}`}
+                        : `${t.advanceAfter}: ${formatMoney(Math.abs(remaining))}`}
                   </p>
                 )}
               </>

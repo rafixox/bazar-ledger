@@ -1,4 +1,4 @@
-import type { MessageKey } from "../i18n/messages";
+import { formatCount, type MessageKey } from "../i18n/messages";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 interface Props {
@@ -43,7 +43,7 @@ export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Pro
   const to = Math.min(total, (current + 1) * pageSize);
   const range = (
     <span className="pagination-range" aria-live="polite">
-      {from}–{to} {t.of} {total}
+      {formatCount(from)}–{formatCount(to)} {t.of} {formatCount(total)}
     </span>
   );
   if (total <= 10) {
@@ -76,12 +76,12 @@ export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Pro
             key={value}
             type="button"
             className={value === current ? "page-button current" : "ghost page-button"}
-            aria-label={`${t.page} ${value + 1}`}
-            title={`${t.page} ${value + 1}`}
+            aria-label={`${t.page} ${formatCount(value + 1)}`}
+            title={`${t.page} ${formatCount(value + 1)}`}
             aria-current={value === current ? "page" : undefined}
             onClick={() => onPage(value)}
           >
-            {value + 1}
+            {formatCount(value + 1)}
           </button>
         ),
       )}
@@ -105,7 +105,7 @@ export function Pagination({ t, total, page, pageSize, onPage, onPageSize }: Pro
             aria-pressed={size === pageSize}
             onClick={() => onPageSize(size)}
           >
-            {size}
+            {formatCount(size)}
           </button>
         ))}
       </span>

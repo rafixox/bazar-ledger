@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { XIcon } from "../ui/icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FieldError } from "../validation/Field";
-import type { MessageKey } from "../i18n/messages";
+import { formatCount, formatMoney, type MessageKey } from "../i18n/messages";
 import {
   PRESET_COLORS,
   generatePalette,
@@ -84,7 +84,7 @@ function Slider({
       >
         <span className="theme-slider-thumb" style={{ left: `${ratio * 100}%` }} />
       </div>
-      <span className="theme-slider-value">{Math.round(value)}</span>
+      <span className="theme-slider-value">{formatCount(Math.round(value))}</span>
     </div>
   );
 }
@@ -162,7 +162,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
         </button>
         <div className="theme-preview-row">
           <span>Rahim Uddin</span>
-          <strong>৳6,600.00</strong>
+          <strong>{formatMoney("6600")}</strong>
           <small className="stamp">{t.posted}</small>
         </div>
         <div className="theme-preview-balances">

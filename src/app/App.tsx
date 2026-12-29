@@ -13,7 +13,9 @@ import {
 } from "../shared/api/client";
 import {
   errorText,
+  formatCount,
   formatMoney,
+  localizeDigits,
   messages,
   setMoneyLocale,
   todayIso,
@@ -39,6 +41,7 @@ import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SyncSettings } from "../features/sync/SyncSettings";
 import { TextField } from "../shared/validation/Field";
+import { optionalPhone } from "../shared/validation/validation";
 import { DatePicker } from "../shared/ui/DatePicker";
 import { useModalFocus } from "../shared/ui/useModalFocus";
 import {
@@ -162,6 +165,7 @@ export function App() {
   const [storeDraft, setStoreDraft] = useState({ store_name: "", owner_name: "", phone: "", address: "" });
   const [passwordDraft, setPasswordDraft] = useState({ current: "", next: "", confirm: "" });
   const [settingsError, setSettingsError] = useState("");
+  const [storePhoneTouched, setStorePhoneTouched] = useState(false);
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const [loginPromptDismissed, setLoginPromptDismissed] = useState(false);
   const [credentialsJustCreated, setCredentialsJustCreated] = useState(false);
@@ -576,7 +580,7 @@ export function App() {
               aria-label={t.settings}
               onClick={() => setSettingsOpen(true)}
             >
-              <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>1</span>}
+              <SettingsIcon size={15} /> {t.settings}{updateWaiting && <span className="update-badge" title={t.updateWaiting} aria-label={t.updateWaiting}>{formatCount(1)}</span>}
             </button>
             {isDesktop() && authStatus?.has_credentials && (
               <button type="button" className="ghost drawer-settings-button" title={t.lockNow} aria-label={t.lockNow} onClick={() => void lockNow()}>
@@ -588,7 +592,7 @@ export function App() {
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
                 aria-hidden="true"
               />
-              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{diagnostics?.app_version ?? "0.2.3"}
+              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{localizeDigits(diagnostics?.app_version ?? "0.2.3")}
             </p>
           </div>
         ) : (
@@ -606,7 +610,7 @@ export function App() {
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
               role="img"
-              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${diagnostics?.app_version ?? "0.2.3"}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${localizeDigits(diagnostics?.app_version ?? "0.2.3")}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
           </div>
@@ -752,7 +756,7 @@ export function App() {
                 aria-valuemin={MIN_RATIO}
                 aria-valuemax={MAX_RATIO}
                 aria-valuenow={layout.ratio}
-                aria-valuetext={`${layout.ratio}% ${t.counter}`}
+                aria-valuetext={`${formatCount(layout.ratio)}% ${t.counter}`}
                 tabIndex={0}
                 title={t.resizePanels}
                 onDoubleClick={() => setRatio(DEFAULT_RATIO)}
@@ -1009,7 +1013,7 @@ export function App() {
               options={DATE_FORMAT_OPTIONS.map((option) => ({
                 value: option.value,
                 label: formatDisplayDate(date, locale, option.value),
-                subtitle: option.pattern,
+                subtitle: localizeDigits(option.pattern),
               }))}
               onChange={(value) => setDateFormat(value as DateFormatPreference)}
             />
@@ -1021,8 +1025,8 @@ export function App() {
               value={timeFormat}
               searchable={false}
               options={[
-                { value: "12h", label: t.time12, subtitle: "9:41 AM" },
-                { value: "24h", label: t.time24, subtitle: "21:41" },
+                { value: "12h", label: t.time12, subtitle: localizeDigits("9:41 AM") },
+                { value: "24h", label: t.time24, subtitle: localizeDigits("21:41") },
               ]}
               onChange={(value) => setTimeFormat(value as TimeFormatPreference)}
             />
@@ -1060,14 +1064,19 @@ export function App() {
                     <StoreIcon size={20} />
                     <div>
                       <strong>{storeDraft.store_name.trim() || t.storeName}</strong>
-                      <span>{[storeDraft.owner_name.trim(), storeDraft.phone.trim()].filter(Boolean).join(" · ") || t.storePreview}</span>
+                      <span>{[storeDraft.owner_name.trim(), localizeDigits(storeDraft.phone.trim())].filter(Boolean).join(" · ") || t.storePreview}</span>
                     </div>
                   </div>
               <TextField label={t.storeName} field="storeName" required value={storeDraft.store_name} onChange={(v) => setStoreDraft({ ...storeDraft, store_name: v })} />
               <TextField label={t.ownerName} field="ownerName" value={storeDraft.owner_name} onChange={(v) => setStoreDraft({ ...storeDraft, owner_name: v })} />
-              <TextField label={t.storePhone} field="storePhone" inputMode="tel" value={storeDraft.phone} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
+              <TextField label={t.storePhone} field="storePhone" inputMode="tel" numeric="phone" value={storeDraft.phone} error={storePhoneTouched ? (() => { const key = optionalPhone(storeDraft.phone); return key ? t[key] : undefined; })() : undefined} onBlur={() => setStorePhoneTouched(true)} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
               <TextField label={t.storeAddress} field="storeAddress" value={storeDraft.address} onChange={(v) => setStoreDraft({ ...storeDraft, address: v })} />
               <button type="button" className="primary" onClick={() => void (async () => {
+                if (optionalPhone(storeDraft.phone)) {
+                  setStorePhoneTouched(true);
+                  requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-field="storePhone"] input')?.focus());
+                  return;
+                }
                 try {
                   setAuthStatus(await api.updateStoreProfile({
                     store_name: storeDraft.store_name.trim(),
@@ -1101,9 +1110,9 @@ export function App() {
                 searchable={false}
                 options={[
                   { value: "0", label: t.autoLockOff },
-                  { value: "5", label: `5 ${t.autoLockMinutes}` },
-                  { value: "15", label: `15 ${t.autoLockMinutes}` },
-                  { value: "30", label: `30 ${t.autoLockMinutes}` },
+                  { value: "5", label: `${formatCount(5)} ${t.autoLockMinutes}` },
+                  { value: "15", label: `${formatCount(15)} ${t.autoLockMinutes}` },
+                  { value: "30", label: `${formatCount(30)} ${t.autoLockMinutes}` },
                 ]}
                 onChange={(value) => void api.setAutoLockMinutes(Number(value)).then(setAuthStatus).catch((error) => setSettingsError(errorText(error, t)))}
               />

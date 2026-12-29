@@ -1,13 +1,14 @@
 import type { Party, PartyKind } from "../api/client";
-import { formatMoney, type MessageKey } from "../i18n/messages";
+import { formatMoney, localizeDigits, type MessageKey } from "../i18n/messages";
 import type { SelectOption } from "../ui/SearchableSelect";
 
 export type BalanceTone = "due" | "advance" | "settled";
 
 export function balanceTone(balance: string): BalanceTone {
-  const amount = Number(balance);
-  if (!Number.isFinite(amount) || amount === 0) return "settled";
-  return amount > 0 ? "due" : "advance";
+  const negative = balance.trim().startsWith("-");
+  const nonzero = /[1-9]/.test(balance);
+  if (!nonzero) return "settled";
+  return negative ? "advance" : "due";
 }
 
 export function partyBalanceLabel(
@@ -15,7 +16,6 @@ export function partyBalanceLabel(
   kind: PartyKind,
   balance: string,
 ): string {
-  const amount = Number(balance);
   const tone = balanceTone(balance);
   const label =
     tone === "settled"
@@ -27,7 +27,7 @@ export function partyBalanceLabel(
         : tone === "due"
           ? t.wholesalerOutstandingDue
           : t.wholesalerAdvanceReceived;
-  return `${label}: ${formatMoney(String(Math.abs(Number.isFinite(amount) ? amount : 0)))}`;
+  return `${label}: ${formatMoney(balance.startsWith("-") ? balance.slice(1) : balance)}`;
 }
 
 export function partyOption(
@@ -38,7 +38,7 @@ export function partyOption(
   const detail = partyBalanceLabel(t, party.kind, party.balance);
   const subtitleParts = [
     includeKind ? (party.kind === "farmer" ? t.farmer : t.wholesaler) : null,
-    party.phone,
+    party.phone ? localizeDigits(party.phone) : null,
     party.address,
   ].filter(Boolean);
   return {

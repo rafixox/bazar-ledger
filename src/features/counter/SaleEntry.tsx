@@ -9,7 +9,9 @@ import {
 } from "../../shared/api/client";
 import {
   errorText,
+  formatCount,
   formatMoney,
+  formatQuantity,
   parseDecimalInput,
   type Locale,
   type MessageKey,
@@ -133,6 +135,7 @@ export function SaleEntry({
       line.quantity,
       "valEnterQuantity",
       "valQuantityPositive",
+      "quantity",
     );
     errors[`unitPrice-${line.id}`] = positiveDecimal(
       line.unitPrice,
@@ -431,7 +434,7 @@ export function SaleEntry({
         {lines.map((line, index) => (
           <fieldset key={line.id} className="line">
             <legend>
-              {t.item} {index + 1}
+              {t.item} {formatCount(index + 1)}
             </legend>
             <SearchableSelect
               label={t.item}
@@ -482,6 +485,7 @@ export function SaleEntry({
             <TextField
               label={t.quantity}
               required
+              numeric="quantity"
               field={`quantity-${line.id}`}
               error={fieldError(`quantity-${line.id}`)}
               inputMode="decimal"
@@ -492,6 +496,7 @@ export function SaleEntry({
             <TextField
               label={t.unitPrice}
               required
+              numeric="money"
               field={`unitPrice-${line.id}`}
               error={fieldError(`unitPrice-${line.id}`)}
               inputMode="decimal"
@@ -546,7 +551,7 @@ export function SaleEntry({
         <div className="sale-footer">
           <div className="total-row">
             <span>{t.total}</span>
-            <strong>{formatMoney(total.toFixed(2))}</strong>
+            <strong>{formatMoney(total)}</strong>
           </div>
           {editing && !confirmDiscard && (
             <button type="button" className="ghost" onClick={cancelEdit}>
@@ -713,7 +718,7 @@ export function SaleEntry({
             t={t}
             title={t.removeLineTitle}
             body={fill(t.removeLineBody, {
-              line: `${itemName} ${line.quantity} ${unitName}`.trim(),
+              line: `${itemName} ${formatQuantity(line.quantity)} ${unitName}`.trim(),
             })}
             confirmLabel={t.removeLineTitle}
             onCancel={() => setConfirmRemoveLine(null)}

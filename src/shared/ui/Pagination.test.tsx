@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { messages } from "../i18n/messages";
+import { messages, setMoneyLocale } from "../i18n/messages";
 import { Pagination, clampPage, pageCount } from "./Pagination";
 
 afterEach(() => cleanup());
@@ -52,6 +52,14 @@ describe("Pagination", () => {
     expect(screen.getByRole("button", { name: "25" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "50" }));
     expect(onPageSize).toHaveBeenCalledWith(50);
+  });
+
+  it("shows Bangla digits for range, pages and page size", () => {
+    setMoneyLocale("bn");
+    render(<Pagination t={messages("bn")} total={132} page={0} pageSize={25} onPage={vi.fn()} onPageSize={vi.fn()} />);
+    expect(screen.getByText("১–২৫ এর মধ্যে ১৩২")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "৫০" })).toBeTruthy();
+    setMoneyLocale("en");
   });
 
   it("clamps pages after items are removed", () => {

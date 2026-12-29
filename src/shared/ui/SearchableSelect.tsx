@@ -72,10 +72,17 @@ export function hasExactOption(options: SelectOption[], query: string): boolean 
 }
 
 export function filterOptions(options: SelectOption[], query: string): SelectOption[] {
-  const needle = query.trim().toLowerCase();
+  const normalize = (value: string) =>
+    value
+      .replace(/[০-৯]/g, (digit) => String(BENGALI_DIGITS.indexOf(digit)))
+      .replace(/,/g, "")
+      .toLowerCase();
+  const needle = normalize(query.trim());
   if (!needle) return options;
   return options.filter((option) =>
-    `${option.code ?? ""} ${option.label} ${option.detail ?? ""} ${option.subtitle ?? ""}`.toLowerCase().includes(needle),
+    normalize(
+      `${option.code ?? ""} ${option.label} ${option.detail ?? ""} ${option.subtitle ?? ""}`,
+    ).includes(needle),
   );
 }
 

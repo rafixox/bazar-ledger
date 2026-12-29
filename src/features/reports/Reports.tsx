@@ -15,6 +15,8 @@ import {
   errorText,
   formatCount,
   formatMoney,
+  formatQuantity,
+  localizeDigits,
   movementLabel,
   todayIso,
   type Locale,
@@ -251,7 +253,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                           name={entry.party_name}
                           code={entry.party_code}
                           hasPhoto={entry.has_photo}
-                          meta={`${entry.party_kind === "farmer" ? t.farmer : t.wholesaler}${entry.active ? "" : ` · ${t.inactive}`}${entry.phone ? ` · ${entry.phone}` : ""} · ${t.oldestDue}: ${formatDisplayDate(entry.oldest_due_date, locale, dateFormat)}${entry.last_payment_date ? ` · ${entry.party_kind === "farmer" ? t.lastPayment : t.lastReceipt}: ${formatDisplayDate(entry.last_payment_date, locale, dateFormat)}` : ""}${entry.last_activity_date ? ` · ${t.lastActivity}: ${formatDisplayDate(entry.last_activity_date, locale, dateFormat)}` : ""}`}
+                          meta={`${entry.party_kind === "farmer" ? t.farmer : t.wholesaler}${entry.active ? "" : ` · ${t.inactive}`}${entry.phone ? ` · ${localizeDigits(entry.phone)}` : ""} · ${t.oldestDue}: ${formatDisplayDate(entry.oldest_due_date, locale, dateFormat)}${entry.last_payment_date ? ` · ${entry.party_kind === "farmer" ? t.lastPayment : t.lastReceipt}: ${formatDisplayDate(entry.last_payment_date, locale, dateFormat)}` : ""}${entry.last_activity_date ? ` · ${t.lastActivity}: ${formatDisplayDate(entry.last_activity_date, locale, dateFormat)}` : ""}`}
                           title={`${entry.party_name} ${entry.party_code} · ${t.viewProfile}`}
                           onClick={() => onOpenProfile(entry.party_id)}
                         />
@@ -294,7 +296,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                 <ul className="rows compact-rows due-list">
                   {dayClose.top_items.map((row) => (
                     <li key={`${row.item_name}-${row.unit_name}`}>
-                      <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {formatCount(row.sale_count)} {t.sales}</small></span>
+                      <span>{row.item_name} <small>{formatQuantity(row.quantity)} {row.unit_name} · {formatCount(row.sale_count)} {t.sales}</small></span>
                       <strong>{formatMoney(row.total)}</strong>
                     </li>
                   ))}
@@ -338,7 +340,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
         <ul className="rows compact-rows">
           {activity.slice(activityPage * pageSize, (activityPage + 1) * pageSize).map((row) => (
             <li key={`${row.item_name}-${row.unit_name}`}>
-              <span>{row.item_name} <small>{row.quantity} {row.unit_name} · {row.sale_count}</small></span>
+              <span>{row.item_name} <small>{formatQuantity(row.quantity)} {row.unit_name} · {formatCount(row.sale_count)}</small></span>
               <strong>{formatMoney(row.total)}</strong>
             </li>
           ))}
@@ -459,9 +461,9 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           <dl className="stats">
             <div><dt>{t.database}</dt><dd>{diagnostics.database_healthy ? t.healthy : t.unavailable}</dd></div>
             <div><dt>{t.databaseLocation}</dt><dd className="path-cell">{diagnostics.database_path ?? "-"}</dd></div>
-            <div><dt>{t.schema}</dt><dd>{diagnostics.schema_version}</dd></div>
+            <div><dt>{t.schema}</dt><dd>{formatCount(diagnostics.schema_version)}</dd></div>
             <div><dt>{t.lastBackup}</dt><dd>{diagnostics.last_backup_at ? formatDisplayDateTime(diagnostics.last_backup_at, locale, dateFormat, timeFormat) : "-"}</dd></div>
-            <div><dt>Version</dt><dd>{diagnostics.app_version}</dd></div>
+            <div><dt>Version</dt><dd>{localizeDigits(diagnostics.app_version)}</dd></div>
           </dl>
           {diagnostics.database_path && (
             <button

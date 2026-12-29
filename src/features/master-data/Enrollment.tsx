@@ -7,7 +7,7 @@ import {
   type Party,
   type PartyKind,
 } from "../../shared/api/client";
-import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, localizeDigits, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatDisplayDate, type DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel } from "../../shared/party/partyBalance";
 import { PhotoField } from "../../shared/party/PhotoField";
@@ -151,7 +151,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
           <small>
             {party.kind === "farmer" ? t.farmer : t.wholesaler}
             {party.active ? "" : ` · ${t.inactive}`}
-            {party.phone ? ` · ${party.phone}` : ""}
+            {party.phone ? ` · ${localizeDigits(party.phone)}` : ""}
             {party.address ? ` · ${party.address}` : ""}
           </small>
           <br />
@@ -245,7 +245,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
       />
       <TextField
         label={t.phone}
-        inputMode="tel"
+        inputMode="tel" numeric="phone"
         autoFocus={autoFocus && Boolean(initialName)}
         field="phone"
         error={fieldError("phone")}
@@ -263,7 +263,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
       />
       <TextField
         label={t.openingBalanceOptional}
-        inputMode="decimal"
+        inputMode="decimal" numeric="money"
         field="opening"
         error={fieldError("opening")}
         help={t.openingBalanceHelp}

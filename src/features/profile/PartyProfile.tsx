@@ -9,6 +9,8 @@ import {
 import {
   errorText,
   formatMoney,
+  formatQuantity,
+  localizeDigits,
   methodLabel,
   movementLabel,
   todayIso,
@@ -282,7 +284,7 @@ export function PartyProfile({
               {farmer ? t.farmerProfile : t.wholesalerProfile} ·{" "}
               {party.merged_into_id ? t.merged : party.active ? t.active : t.inactive} · {t.enrolledOn}:{" "}
               {formatDisplayDateTime(profile.enrolled_at, locale, dateFormat, timeFormat)}
-              {party.phone ? ` · ${party.phone}` : ""}
+              {party.phone ? ` · ${localizeDigits(party.phone)}` : ""}
               {party.address ? ` · ${party.address}` : ""}
             </small>
           </div>
@@ -412,7 +414,7 @@ export function PartyProfile({
               }
             }}
           >
-            <TextField label={t.amount} required inputMode="decimal" field="amount" error={moneyValidation.visible(moneyErrors, t, "amount")} warning={amountWarning} value={amount} onBlur={() => moneyValidation.touch("amount")} onChange={setAmount} />
+            <TextField label={t.amount} required inputMode="decimal" numeric="money" field="amount" error={moneyValidation.visible(moneyErrors, t, "amount")} warning={amountWarning} value={amount} onBlur={() => moneyValidation.touch("amount")} onChange={setAmount} />
             {panel === "payment" && (
               <SearchableSelect
                 label={t.method}
@@ -553,11 +555,11 @@ export function PartyProfile({
             </div>
             <div>
               <dt>{t.salesCount}</dt>
-              <dd>{totals.sale_count}</dd>
+              <dd>{formatCount(totals.sale_count)}</dd>
             </div>
             <div>
               <dt>{farmer ? t.paymentsCount : t.receiptsCount}</dt>
-              <dd>{totals.payment_count}</dd>
+              <dd>{formatCount(totals.payment_count)}</dd>
             </div>
             <div>
               <dt>{t.lastActivity}</dt>
@@ -619,7 +621,7 @@ export function PartyProfile({
                 <tr key={sale.id} className={sale.status === "voided" ? "voided" : ""}>
                   <td className="cell-date">{formatBusinessDateTime(sale.business_date, sale.created_at, locale, dateFormat, timeFormat)}</td>
                   <td><PartyIdentity partyId={farmer ? sale.wholesaler_id : sale.farmer_id} name={farmer ? sale.wholesaler_name : sale.farmer_name} code={farmer ? sale.wholesaler_code : sale.farmer_code} hasPhoto={farmer ? sale.wholesaler_has_photo : sale.farmer_has_photo} avatarSize={28} title={t.viewProfile} onClick={() => onOpenProfile(farmer ? sale.wholesaler_id : sale.farmer_id)} /></td>
-                  <td>{sale.lines.map((line) => `${line.item_name} ${line.quantity} ${line.unit_name}`).join(", ")}{sale.note ? ` · ${sale.note}` : ""}</td>
+                  <td>{sale.lines.map((line) => `${line.item_name} ${formatQuantity(line.quantity)} ${line.unit_name}`).join(", ")}{sale.note ? ` · ${sale.note}` : ""}</td>
                   <td><small className={sale.status === "voided" ? "stamp voided" : "stamp"}>{sale.status === "voided" ? t.voided : t.posted}</small></td>
                   <td className="num"><strong>{formatMoney(sale.total)}</strong></td>
                 </tr>
@@ -669,7 +671,7 @@ export function PartyProfile({
                   <td>{movementLabel(t, entry.movement_type)}
                     {entry.detail?.counterparty ? <small className="party-meta"> · {entry.detail.counterparty}</small> : null}
                     {entry.detail?.lines.map((line) => (
-                      <small key={`${line.item_name}-${line.unit_name}`} className="party-meta">{line.item_name} {line.quantity} {line.unit_name} × {formatMoney(line.unit_price)}</small>
+                      <small key={`${line.item_name}-${line.unit_name}`} className="party-meta">{line.item_name} {formatQuantity(line.quantity)} {line.unit_name} × {formatMoney(line.unit_price)}</small>
                     ))}
                     {entry.detail?.method ? <small className="party-meta"> · {methodLabel(t, entry.detail.method)}{entry.detail.reference ? ` · ${entry.detail.reference}` : ""}</small> : null}
                   </td>
@@ -695,7 +697,7 @@ export function PartyProfile({
               {filteredItems.map((row) => (
                 <tr key={`${row.item_name}-${row.unit_name}`}>
                   <td>{row.item_name}</td><td>{row.unit_name}</td>
-                  <td className="num">{row.quantity}</td><td className="num">{row.sale_count}</td>
+                  <td className="num">{formatQuantity(row.quantity)}</td><td className="num">{formatCount(row.sale_count)}</td>
                   <td className="num"><strong>{formatMoney(row.total)}</strong></td>
                 </tr>
               ))}
@@ -729,7 +731,7 @@ export function PartyProfile({
           <SectionHeader icon={<BookIcon size={18} />} title={t.details} />
           <dl className="stats">
             <div><dt>{t.name}</dt><dd>{party.name} {party.code}</dd></div>
-            <div><dt>{t.phone}</dt><dd>{party.phone ?? "-"}</dd></div>
+            <div><dt>{t.phone}</dt><dd>{party.phone ? localizeDigits(party.phone) : "-"}</dd></div>
             <div><dt>{t.villageAddress}</dt><dd>{party.address ?? "-"}</dd></div>
             <div><dt>{t.enrolledOn}</dt><dd>{formatDisplayDateTime(profile.enrolled_at, locale, dateFormat, timeFormat)}</dd></div>
             <div><dt>{t.status}</dt><dd>{party.merged_into_id ? t.merged : party.active ? t.active : t.inactive}</dd></div>
@@ -812,7 +814,7 @@ export function PartyProfile({
               }}
             />
             <TextField label={t.name} required autoFocus field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={(value) => { setEditName(value); setConfirmDiscardEdit(false); }} />
-            <TextField label={t.phone} inputMode="tel" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={(value) => { setEditPhone(value); setConfirmDiscardEdit(false); }} />
+            <TextField label={t.phone} inputMode="tel" numeric="phone" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={(value) => { setEditPhone(value); setConfirmDiscardEdit(false); }} />
             <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={(value) => { setEditAddress(value); setConfirmDiscardEdit(false); }} />
             </div>
             <div className="dialog-actions profile-edit-actions">

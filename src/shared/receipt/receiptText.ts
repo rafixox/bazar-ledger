@@ -9,6 +9,8 @@ import {
 import {
   formatCount,
   formatMoney,
+  formatQuantity,
+  localizeDigits,
   methodLabel,
   type Locale,
   type MessageKey,
@@ -28,7 +30,7 @@ function storeLines({ t, store }: ReceiptContext): string[] {
   return [
     store.store_name,
     store.owner_name || null,
-    store.phone || null,
+    store.phone ? localizeDigits(store.phone) : null,
     store.address || null,
   ].filter((line): line is string => Boolean(line));
 }
@@ -47,7 +49,7 @@ export function saleReceiptText(sale: Sale, context: ReceiptContext): string {
     `${t.wholesaler}: ${partyLine(sale.wholesaler_name, sale.wholesaler_code)}`,
     ...sale.lines.map(
       (line) =>
-        `${line.item_name}: ${line.quantity} ${line.unit_name} x ${formatMoney(line.unit_price)} = ${formatMoney(line.line_total)}`,
+        `${line.item_name}: ${formatQuantity(line.quantity)} ${line.unit_name} x ${formatMoney(line.unit_price)} = ${formatMoney(line.line_total)}`,
     ),
     `${t.total}: ${formatMoney(sale.total)}`,
     `${sale.status === "voided" ? t.voided : t.posted}`,
@@ -113,7 +115,7 @@ export function daySummaryText(close: DayClose, context: ReceiptContext): string
   if (close.top_items.length > 0) {
     lines.push(
       `${t.topItems}: ${close.top_items
-        .map((item) => `${item.item_name} ${item.quantity} ${item.unit_name} ${formatMoney(item.total)}`)
+        .map((item) => `${item.item_name} ${formatQuantity(item.quantity)} ${item.unit_name} ${formatMoney(item.total)}`)
         .join("; ")}`,
     );
   }

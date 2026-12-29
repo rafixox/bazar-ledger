@@ -118,7 +118,7 @@ export function ReasonDialog({
             <TextField
               label={amountLabel}
               required
-              inputMode="decimal"
+              inputMode="decimal" numeric="money"
               field="amount"
               error={validation.visible(errors, t, "amount")}
               inputRef={firstInputRef}

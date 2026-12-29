@@ -21,6 +21,11 @@ describe("SearchableSelect", () => {
     expect(filterOptions(options, "rahim").map((option) => option.value)).toEqual(["1", "3"]);
     expect(filterOptions(options, "2,000").map((option) => option.value)).toEqual(["2"]);
     expect(filterOptions(options, "")).toHaveLength(3);
+    // Bangla-digit search matches Latin phone/code/amount text and back.
+    const parties = [{ value: "9", label: "Rahim", code: "F-0001", subtitle: "০১৭০০০০০১০১" }];
+    expect(filterOptions(parties, "01700")).toHaveLength(1);
+    expect(filterOptions(parties, "F-০০০১")).toHaveLength(1);
+    expect(filterOptions(options, "২০০০")).toHaveLength(1);
   });
 
   it("selects with keyboard after typing to search", async () => {

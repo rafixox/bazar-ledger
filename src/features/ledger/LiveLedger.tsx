@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, isDesktop, type Item, type Sale, type StoreProfile } from "../../shared/api/client";
-import { errorText, formatMoney, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, formatQuantity, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type DateFormatPreference, type TimeFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
@@ -181,7 +181,7 @@ export function LiveLedger({
                       <span className="ledger-line" key={line.id}>
                         <span className="ledger-line-item">{line.item_name}</span>
                         <span className="ledger-line-math">
-                          {line.quantity} {line.unit_name === "Kilogram" ? "kg" : line.unit_name}
+                          {formatQuantity(line.quantity)} {line.unit_name === "Kilogram" ? "kg" : line.unit_name}
                           {" × "}
                           {formatMoney(line.unit_price)}
                           {" = "}
