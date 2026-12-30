@@ -376,3 +376,14 @@ For each substantial task, add or link a detail section:
   Evidence: phase-reports/2026-12-30-primary-secondary-photo-chooser.md,
   docs/screenshots/payments-bangla-primary-secondary.png,
   photo-chooser-en.png, photo-chooser-bn.png. Cargo 87, pnpm 163.
+
+- [x] TASK-469 `DONE` - v0.7.8 text field height balance: shared
+  `--field-h` 42px (36px compact, text-size scaled) for every
+  text/numeric input, dropdown/date/time trigger, and search field;
+  primary stays 44px, secondary 38px, login field/action 46/48px,
+  dense ledger search/filter/pagination keep 34px table token.
+  Evidence: phase-reports/2026-12-30-text-field-height.md,
+  docs/screenshots/payments-bangla-field-balance.png,
+  counter-field-balance.png, login-field-balance.png,
+  dialog-field-balance.png, payments-small-extra-field-balance.png.
+  Cargo 87, pnpm 165.

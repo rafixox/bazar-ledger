@@ -33,6 +33,18 @@ report, screenshots, and app behavior, then decides merge or changes.
 Do not merge, tag, or release before that decision. Other backlog items
 remain NOT_STARTED.
 
+## v0.7.8 owner retest
+
+Update or install v0.7.8. Check Payments Bangla amount/search/picker
+fields balance Save payment and secondary controls; counter
+farmer/wholesaler/item/unit/quantity/price/note fields and Add
+buttons; login fields beside Sign in/Create account and Show;
+dialog/enrollment fields beside Cancel/Save; Master search beside
+Add and tabs; profile filters/date/search beside presets; Reports
+date/search; Settings fields beside tabs/save; small window Extra
+large for clipping. Dense ledger header search/filter intentionally
+stays tighter than form fields.
+
 ## v0.7.7 owner retest
 
 Update or install v0.7.7. Check Save sale, Save payment, dialog Save

@@ -250,7 +250,7 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
 
   it("defines one height token and one spacing scale", () => {
     expect(system).toContain("--control-h: 38px");
-    expect(system).toContain(".density-compact { --control-h: 32px; --primary-action-h: 37px; }");
+    expect(system).toContain(".density-compact { --control-h: 32px; --field-h: 36px; --primary-action-h: 37px; }");
     for (const token of [
       "--gap-label: 6px",
       "--gap-field: var(--space-3)",
@@ -284,7 +284,7 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
       for (const px of (value ?? "").matchAll(/([\d.]+)px/g)) {
         // Only the token definitions themselves and the 6px label/cell
         // step may carry a literal; everything else uses var(--...).
-        expect(Number(px[1]) <= 6 || [10, 32, 37, 38, 44].includes(Number(px[1])), `${prop}: ${value}`).toBe(true);
+        expect(Number(px[1]) <= 6 || [10, 32, 36, 37, 38, 42, 44].includes(Number(px[1])), `${prop}: ${value}`).toBe(true);
       }
     }
   });
@@ -314,7 +314,9 @@ describe("responsive and text-size proof (owner rule 2026-12-27)", () => {
   it("scales type and control height with the text-size setting", () => {
     expect(responsive).toContain("--font-scale: 1;");
     expect(responsive).toContain("--control-h: calc(38px * var(--font-scale));");
+    expect(responsive).toContain("--field-h: calc(42px * var(--font-scale));");
     expect(responsive).toContain("--control-h: calc(32px * var(--font-scale));");
+    expect(responsive).toContain("--field-h: calc(36px * var(--font-scale));");
     // No unscaled hardcoded font-size survives anywhere in the sheet.
     expect(styles).not.toMatch(/font-size: [\d.]+px;/);
     expect(styles).toContain("font-size: calc(15px * var(--font-scale, 1));");
@@ -404,5 +406,37 @@ describe("major primary height and secondary background (owner 2026-12-30)", () 
     expect(styles).toContain(".segmented { background: var(--secondary-bg);");
     // Icon-only row actions and text links stay quiet.
     expect(styles).toContain("button.ghost.icon-action, button.ghost.icon-only, button.ghost.icon-button,");
+  });
+});
+
+
+describe("text field height balance (owner 2026-12-30)", () => {
+  it("fields sit between secondary and primary heights at every density", () => {
+    expect(styles).toContain("--field-h: 42px");
+    expect(styles).toContain("--field-h: 36px");
+    expect(styles).toContain("--field-h: calc(42px * var(--font-scale))");
+    expect(styles).toContain("--field-h: calc(36px * var(--font-scale))");
+    expect(styles).toContain('input:not([type="checkbox"]):not([type="range"]),');
+    expect(styles).toContain(".picker-input, .picker-button, .search-input {");
+    expect(styles).toContain("min-height: var(--field-h);");
+    expect(styles).toContain(".shell .search-input, .compact-head .search-input {");
+    expect(styles).toContain(".shell .picker-button {");
+    expect(styles).toContain(".payments-amount-row input {");
+    // Paired Add and inset squares match the field; secondary stays put.
+    expect(styles).toContain(".picker-add {\n  min-height: var(--field-h);");
+    expect(styles).toContain("width: calc(var(--field-h) - var(--space-2));");
+    expect(styles).toContain(".picker-clear:not(.static) { right: calc(var(--field-h) - 2px); }");
+    expect(styles).toContain("--control-h: 38px");
+    expect(styles).toContain("--primary-action-h: 44px");
+  });
+
+  it("dense ledger search, filter, and pagination keep the table token", () => {
+    expect(styles).toContain(".ledger .compact-head .search-input,\n.ledger .ledger-item-filter .picker-input {");
+    expect(styles).toContain("min-height: var(--table-control-h);\n  height: var(--table-control-h);");
+    expect(styles).toContain(".pagination button,");
+    expect(styles).toContain("height: var(--table-control-h);");
+    // Login fields stay taller than the shared field token.
+    expect(styles).toContain("--auth-field-h: calc(var(--field-h, 42px) + 4px)");
+    expect(styles).toContain(".auth-card input[type] { min-height: var(--auth-field-h); }");
   });
 });

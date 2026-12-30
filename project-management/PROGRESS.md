@@ -1,6 +1,13 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.7.7 primary/secondary/photo chooser)
+Last updated: 2026-12-30 (v0.7.8 text field height balance)
+
+## 2026-12-30 v0.7.8
+
+Text fields 42px (36px compact) between secondary 38px and primary
+44px at the shared field root; login 46/48px; dense ledger controls
+keep 34px. Rendered audit across modules, Bangla/English, light/dark,
+violet/custom, compact, and small Extra large. Cargo 87, pnpm 165.
 
 ## 2026-12-30 v0.7.7
 

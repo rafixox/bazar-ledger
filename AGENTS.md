@@ -141,16 +141,21 @@ Report:
 - Exact next task ID.
 
 Never claim a build, test, deployment, sync, or migration succeeded unless it was actually verified.
-- One height and spacing system (owner rule, 2026-12-27): every
-  button, input, dropdown, date/time picker, search box, tab, chip,
-  Add button, dialog action, close button, pagination button, drawer
-  item, login and setup control is `--control-h` tall (38px, 32px
-  compact density); width may differ, height never does. Owner
-  2026-12-30: major filled primary actions only are a little taller,
-  `--primary-action-h` (44px, 37px compact, scaled by text size);
-  secondary, quiet, utility, icon, chip, tab, and field controls keep
-  `--control-h`, login actions keep their taller auth height, and
-  action rows center buttons instead of stretching secondary buttons.
+- One height and spacing system (owner rule, 2026-12-27): secondary
+  buttons, tabs, chips, dialog actions, close buttons, pagination,
+  and drawer items use `--control-h` (38px, 32px compact density).
+  Owner 2026-12-30: major filled primary actions are a little taller,
+  `--primary-action-h` (44px, 37px compact, scaled by text size), and
+  text fields are a little taller also for UI balance: `--field-h`
+  (42px, 36px compact, scaled by text size) for every text/numeric
+  input, searchable dropdown trigger, date/time picker trigger, and
+  search field in every module. The picker Add button beside its
+  dropdown and the inset chevron/clear squares match the field;
+  secondary buttons beside fields stay 38px and center or
+  bottom-align. Login fields stay 46px beside 48px auth actions.
+  Dense ledger header search/filter and pagination keep the 34px
+  table token. Action rows center buttons instead of stretching
+  secondary buttons.
   Secondary and filter controls carry a muted accent-tinted background
   (`--secondary-bg`); selected uses a stronger tint
   (`--selected-strong-bg`) with an accent border, in light, dark, and
@@ -168,7 +173,7 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   must not break or spill out of components on a small screen or at
   a big font size. Settings, Appearance has a Text size choice
   (Small/Default/Large/Extra large) setting `--font-scale` on the
-  root; every font-size and `--control-h` scale with it, controls
+  root; every font-size, `--control-h`, `--field-h`, and `--primary-action-h` scale with it, controls
   use min-height and grow with wrapped text (same row stretches to
   one height), and layout breakpoints respond to text size as well
   as window width (large text stacks the counter and rails the
@@ -194,7 +199,7 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   token `--table-control-h` (34px, 30px compact) shared by the
   ledger header, row actions, and pagination. One-item ledger rows
   are about 54px (48px compact); long names, multi-line sales, and
-  notes grow only with content. Form controls keep `--control-h`.
+  notes grow only with content. Form fields use `--field-h`; dense ledger controls keep the table token.
   Sales, payments, profile histories, and reports sort by business
   date first, then entry time; imported insertion order never
   decides chronology. Party ledger running balances compute in

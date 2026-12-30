@@ -1,7 +1,16 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.7.7: primary height, secondary fill, photo chooser)
+Last updated: 2026-12-30 (v0.7.8: text field height balance)
 ## Latest (2026-12-30)
+
+v0.7.8 text fields a little taller for UI balance: shared
+`--field-h` 42px (36px compact, text-size scaled) across every
+text/numeric input, dropdown/date/time trigger, and search field;
+primary stays 44px, secondary 38px, login 46/48px, dense ledger
+search/filter/pagination keep 34px. Report:
+phase-reports/2026-12-30-text-field-height.md. Cargo 87, pnpm 165.
+Owner Mac retest pending.
+
 
 v0.7.7 major primary buttons 44px (secondary stays 38px, compact
 37/32, login 48), secondary/filter controls filled with stronger

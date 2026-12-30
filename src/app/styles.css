@@ -1817,8 +1817,8 @@ tbody tr:active, .rows > li:active, .picker-option:active {
   display: grid; gap: var(--gap-form, 8px); padding: var(--space-4, 16px) 0;
 }
 .auth-card h2 { margin: 0 0 var(--space-2, 8px); font-size: calc(28px * var(--font-scale, 1)); line-height: 1.15; }
-.auth-card { --auth-field-h: calc(var(--control-h, 38px) + 8px); --auth-action-h: calc(var(--control-h, 38px) + 10px); }
-.auth-card input { min-height: var(--auth-field-h); }
+.auth-card { --auth-field-h: calc(var(--field-h, 42px) + 4px); --auth-action-h: calc(var(--control-h, 38px) + 10px); }
+.auth-card input[type] { min-height: var(--auth-field-h); }
 .auth-actions { display: flex; gap: var(--gap-button, 8px); align-items: center; justify-content: flex-end; margin-top: var(--space-2, 8px); }
 .auth-actions button { min-height: var(--auth-action-h); }
 .auth-primary { flex: 1; width: auto; margin: 0; }
@@ -1920,8 +1920,10 @@ tbody tr:active, .rows > li:active, .picker-option:active {
    control is --control-h tall (38px, 32px compact density). Width may
    differ, height never does. Owner 2026-12-30: major filled primary
    actions are a little taller, --primary-action-h (44px, 37px compact);
-   secondary, quiet, utility, icon, chip, tab, and field controls keep
-   --control-h, and login actions keep their taller auth height.
+   secondary, quiet, utility, icon, chip, and tab controls keep
+   --control-h; text fields use --field-h (42px, 36px compact) for
+   balance between secondary and primary heights, and login actions
+   keep their taller auth height.
    Only exemptions, by design: the inset
    chevron/clear square inside a picker field (--icon-btn-inset), the
    checkbox square itself, and inline text links (.party-link,
@@ -1932,6 +1934,7 @@ tbody tr:active, .rows > li:active, .picker-option:active {
    no margin, so gaps never double. Guarded by src/app/styles.test.ts. */
 :root {
   --control-h: 38px;
+  --field-h: 42px;
   --primary-action-h: 44px;
   --icon-btn: var(--control-h);
   --icon-btn-compact: var(--control-h);
@@ -1954,7 +1957,7 @@ tbody tr:active, .rows > li:active, .picker-option:active {
   --pad-cell-x: var(--space-2);
   --pad-row-y: 6px;
 }
-.density-compact { --control-h: 32px; --primary-action-h: 37px; }
+.density-compact { --control-h: 32px; --field-h: 36px; --primary-action-h: 37px; }
 
 /* Every control: same height, text vertically centered, no clipping
    of Bangla ascenders/descenders at the fixed height. */
@@ -2110,10 +2113,12 @@ th, td { padding: var(--pad-cell-y) var(--pad-cell-x); }
 :root {
   --font-scale: 1;
   --control-h: calc(38px * var(--font-scale));
+  --field-h: calc(42px * var(--font-scale));
   --primary-action-h: calc(44px * var(--font-scale));
 }
 .density-compact {
   --control-h: calc(32px * var(--font-scale));
+  --field-h: calc(36px * var(--font-scale));
   --primary-action-h: calc(37px * var(--font-scale));
 }
 
@@ -3233,8 +3238,8 @@ tr.voided, li.voided { opacity: 1; }
    Every filled primary action (Save sale/payment/receipt, dialog Save
    changes, Record payment/receipt, Export/Restore, Update now, and the
    filled destructive confirm) uses --primary-action-h from this shared
-   root. Secondary, quiet, utility, icon, chip, tab, segmented, picker,
-   and field controls keep --control-h. Preview and compact in-card
+   root. Secondary, quiet, utility, icon, chip, tab, and segmented
+   controls keep --control-h; fields use --field-h. Preview and compact in-card
    choices are not major actions and stay on --control-h. Login Sign in
    and Create account keep the taller auth action height. Rows center
    their buttons on one baseline instead of stretching secondary
@@ -3372,4 +3377,83 @@ button.ghost.utility:hover:not(:disabled) {
 .master-panel button.primary, .report-tab button.primary {
   min-height: var(--primary-action-h);
   height: auto;
+}
+
+
+/* Owner 2026-12-30: text fields a little taller for UI balance.
+   --field-h sits between secondary --control-h (38px) and major
+   --primary-action-h (44px): 42px normal, 36px compact, scaled by
+   text size. Shared root only, so every text/numeric input,
+   searchable dropdown trigger, date/time picker trigger, and search
+   field in every module matches. Secondary buttons stay 38px and
+   center or bottom-align beside fields. Two paired exceptions match
+   the field they sit in: the picker Add button beside its dropdown,
+   and the inset chevron/clear squares inside a field. Dense ledger
+   header search/filter and pagination keep the 34px table token so
+   dense rows do not grow. Login fields keep their taller auth
+   height (46px normal) beside the 48px auth actions. */
+input:not([type="checkbox"]):not([type="range"]),
+.picker-input, .picker-button, .search-input {
+  min-height: var(--field-h);
+  height: auto;
+  box-sizing: border-box;
+}
+.shell .search-input, .compact-head .search-input {
+  min-height: var(--field-h);
+  height: auto;
+  padding-block: 0;
+}
+.search-input > input[type="text"] {
+  min-height: calc(var(--field-h) - var(--space-1));
+  height: auto;
+}
+.shell .picker-button {
+  min-height: var(--field-h);
+  height: auto;
+}
+.picker-add {
+  min-height: var(--field-h);
+  height: auto;
+  align-self: stretch;
+}
+.picker-chevron, .picker-clear {
+  width: calc(var(--field-h) - var(--space-2));
+  height: calc(var(--field-h) - var(--space-2));
+  min-width: calc(var(--field-h) - var(--space-2));
+  min-height: calc(var(--field-h) - var(--space-2));
+}
+.picker-input {
+  padding-right: calc((var(--field-h) - var(--space-2)) * 2 + var(--space-3));
+}
+.picker-clear:not(.static) { right: calc(var(--field-h) - 2px); }
+.payments-amount-row input {
+  min-height: var(--field-h);
+  height: auto;
+}
+textarea { min-height: calc(var(--field-h) * 2); }
+.auth-card input[type] { min-height: var(--auth-field-h); }
+.ledger .compact-head .search-input,
+.ledger .ledger-item-filter .picker-input {
+  min-height: var(--table-control-h);
+  height: var(--table-control-h);
+}
+.ledger .compact-head .search-input {
+  padding-block: 0;
+}
+.ledger .compact-head .search-input > input[type="text"] {
+  min-height: 0;
+  height: calc(var(--table-control-h) - 2px);
+}
+.ledger .ledger-item-filter .picker-input {
+  padding-right: calc((var(--table-control-h) - var(--space-2)) * 2 + var(--space-3));
+}
+.ledger .ledger-item-filter .picker-clear:not(.static) {
+  right: calc(var(--table-control-h) - 2px);
+}
+.ledger .ledger-item-filter .picker-chevron,
+.ledger .ledger-item-filter .picker-clear {
+  width: calc(var(--table-control-h) - var(--space-2));
+  height: calc(var(--table-control-h) - var(--space-2));
+  min-width: calc(var(--table-control-h) - var(--space-2));
+  min-height: calc(var(--table-control-h) - var(--space-2));
 }

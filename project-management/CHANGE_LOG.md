@@ -1,5 +1,15 @@
 # Change Log
 
+## 2026-12-30 - v0.7.8 text field height balance
+
+- Text fields a little taller for UI balance: shared `--field-h`
+  42px (36px compact, text-size scaled) for every text/numeric
+  input, searchable dropdown, date/time picker, and search field.
+  Primary stays 44px, secondary 38px, login field/action 46/48px.
+  Picker Add matches its field; dense ledger search/filter and
+  pagination keep the 34px table token. Report:
+  phase-reports/2026-12-30-text-field-height.md.
+
 ## 2026-12-30 - v0.7.7 primary height, secondary fill, photo chooser
 
 - Major filled primary actions 44px (compact 37px); secondary stays

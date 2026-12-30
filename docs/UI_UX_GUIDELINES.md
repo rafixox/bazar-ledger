@@ -169,8 +169,9 @@ table system, not a ledger-only patch:
   red stamp and struck amount only, never a full-row strike.
 - Dense table token `--table-control-h` (34px, 30px compact density,
   scaled by text size) shared by the ledger header controls, quiet
-  square row actions, and pagination. Form controls keep the 38px
-  `--control-h`. One-item ledger rows measure 54px (48px compact);
+  square row actions, pagination, and the dense ledger header
+  search/filter. Form fields use `--field-h` (42px, 36px compact).
+  One-item ledger rows measure 54px (48px compact);
   multi-line sales and long names grow only with content.
 - Chronology is business date first, then entry time, in the live
   ledger, payments, profile histories, and reports. Imported
@@ -182,17 +183,29 @@ table system, not a ledger-only patch:
   `ledger-dense-small-xlarge.png`, `ledger-dense-bangla-dark.png`,
   `tables-dense-lists.png`.
 
-## Major actions and secondary background (owner, 2026-12-30)
+## Major actions, field balance, and secondary background (owner, 2026-12-30)
 
 - Major filled primary actions only (Save sale/payment/receipt, Sign in,
   Create account, dialog Save changes, Record payment/receipt, Export and
   Restore backup, Update now, filled destructive confirms) are a little
   taller: `--primary-action-h` 44px, 37px compact density, scaled by text
   size. Login actions keep their taller auth height.
-- Secondary, quiet, utility, icon, chip, tab, segmented, and field
-  controls keep `--control-h` (38px, 32px compact). Action rows center
-  buttons on one baseline; secondary buttons never stretch to the
-  primary height.
+- Text fields are a little taller also, for balance between the
+  secondary and primary heights: `--field-h` 42px, 36px compact,
+  scaled by text size. The shared root covers every text/numeric
+  input, searchable dropdown trigger, date/time picker trigger, and
+  search field in counter, payments, master data, enrollment,
+  profiles, reports, backup, settings, dialogs, and login forms.
+  Textareas start at twice the field height.
+- Secondary, quiet, utility, icon, chip, tab, and segmented controls
+  keep `--control-h` (38px, 32px compact). Action rows center buttons
+  on one baseline; secondary buttons never stretch to the primary
+  height. Paired exceptions: the picker Add button beside its
+  dropdown matches the 42px field, and inset chevron/clear squares
+  sit inside the field. Full-due and Show/Hide stay secondary height.
+- Login fields stay 46px beside 48px Sign in/Create account actions.
+  Dense ledger header search/filter and pagination keep the 34px
+  table token (30px compact) so dense rows do not grow.
 - Secondary and filter controls carry a background: unselected uses the
   muted accent-tinted `--secondary-bg`, hover `--secondary-hover-bg`,
   selected `--selected-strong-bg` with an accent border. This covers
