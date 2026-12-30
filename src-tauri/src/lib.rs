@@ -1,10 +1,12 @@
 use bazar_application::{
-    AppError, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp,
-    DuplicateCheck, ItemActivity, ItemView, LedgerEntryView, LedgerService, Page, PartyPhoto,
-    PartyProfile, PartyView, PaymentView, PriceRuleView, RecordPayment, RecordSale, SaleView,
-    SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
+    AppError, ArotSettings, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics,
+    DueFollowUp, DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout,
+    KhajnaPayoutInput, LedgerEntryView, LedgerService, OperatorEntry, OperatorEntryInput, Page,
+    PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfitReport, RecordPayment,
+    RecordSale, SalePreview, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
+    UnitView,
 };
-use bazar_domain::PartyKind;
+use bazar_domain::{ChargeBasis, PartyKind};
 use bazar_infrastructure::backup::{default_backup_filename, BackupPreview, ImportResult};
 use bazar_infrastructure::pdf::{
     daily_pdf_filename, daily_summary_pdf, party_ledger_pdf, party_pdf_filename, PdfOptions,
@@ -262,7 +264,7 @@ fn set_receipt_photo_file(
     path: String,
 ) -> Result<(), String> {
     require_unlocked(&state)?;
-    if kind != "receipt_sale" && kind != "receipt_payment" {
+    if !matches!(kind.as_str(), "receipt_sale" | "receipt_payment" | "operator_entry" | "khajna_payout") {
         return Err("validation: unknown photo type".to_string());
     }
     let bytes = read_photo_file(&path)?;
@@ -306,7 +308,7 @@ fn start_wireless_photo(
     locale: Option<String>,
 ) -> Result<wireless::WirelessStart, String> {
     require_unlocked(&state)?;
-    if kind != "party" && kind != "receipt_sale" && kind != "receipt_payment" {
+    if !matches!(kind.as_str(), "party" | "receipt_sale" | "receipt_payment" | "operator_entry" | "khajna_payout") {
         return Err("validation: unknown photo type".to_string());
     }
     terminate_wireless(&state);
@@ -587,6 +589,190 @@ fn suggested_price(
         .service
         .suggested_price(item_id, unit_id, wholesaler_id)
         .map_err(map_error)
+}
+
+
+#[tauri::command]
+fn set_party_commission(
+    state: State<'_, AppState>,
+    id: Uuid,
+    basis: Option<ChargeBasis>,
+    rate: Option<String>,
+) -> Result<PartyView, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .set_party_commission(id, basis, rate)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn set_item_commission(
+    state: State<'_, AppState>,
+    id: Uuid,
+    basis: Option<ChargeBasis>,
+    rate: Option<String>,
+) -> Result<ItemView, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .set_item_commission(id, basis, rate)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn set_unit_kg(
+    state: State<'_, AppState>,
+    id: Uuid,
+    kg_per_unit: Option<String>,
+) -> Result<UnitView, String> {
+    require_unlocked(&state)?;
+    state.service.set_unit_kg(id, kg_per_unit).map_err(map_error)
+}
+
+#[tauri::command]
+fn arot_settings(state: State<'_, AppState>) -> Result<ArotSettings, String> {
+    require_unlocked(&state)?;
+    state.service.arot_settings().map_err(map_error)
+}
+
+#[tauri::command]
+fn update_arot_settings(
+    state: State<'_, AppState>,
+    settings: ArotSettings,
+) -> Result<ArotSettings, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .update_arot_settings(settings)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn list_item_unit_kg(state: State<'_, AppState>) -> Result<Vec<ItemUnitKg>, String> {
+    require_unlocked(&state)?;
+    state.service.list_item_unit_kg().map_err(map_error)
+}
+
+#[tauri::command]
+fn set_item_unit_kg(
+    state: State<'_, AppState>,
+    item_id: Uuid,
+    unit_id: Uuid,
+    kg_per_unit: String,
+) -> Result<ItemUnitKg, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .set_item_unit_kg(item_id, unit_id, &kg_per_unit)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn delete_item_unit_kg(
+    state: State<'_, AppState>,
+    item_id: Uuid,
+    unit_id: Uuid,
+) -> Result<(), String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .delete_item_unit_kg(item_id, unit_id)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn preview_sale(state: State<'_, AppState>, input: RecordSale) -> Result<SalePreview, String> {
+    require_unlocked(&state)?;
+    state.service.preview_sale(input).map_err(map_error)
+}
+
+#[tauri::command]
+fn create_operator_entry(
+    state: State<'_, AppState>,
+    input: OperatorEntryInput,
+) -> Result<OperatorEntry, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .create_operator_entry(input)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn update_operator_entry(
+    state: State<'_, AppState>,
+    id: Uuid,
+    input: OperatorEntryInput,
+    reason: String,
+) -> Result<OperatorEntry, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .update_operator_entry(id, input, &reason)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn void_operator_entry(
+    state: State<'_, AppState>,
+    id: Uuid,
+    reason: String,
+) -> Result<OperatorEntry, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .void_operator_entry(id, &reason)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn create_khajna_payout(
+    state: State<'_, AppState>,
+    input: KhajnaPayoutInput,
+) -> Result<KhajnaPayout, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .create_khajna_payout(input)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn update_khajna_payout(
+    state: State<'_, AppState>,
+    id: Uuid,
+    input: KhajnaPayoutInput,
+    reason: String,
+) -> Result<KhajnaPayout, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .update_khajna_payout(id, input, &reason)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn void_khajna_payout(
+    state: State<'_, AppState>,
+    id: Uuid,
+    reason: String,
+) -> Result<KhajnaPayout, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .void_khajna_payout(id, &reason)
+        .map_err(map_error)
+}
+
+#[tauri::command]
+fn profit_report(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> Result<ProfitReport, String> {
+    require_unlocked(&state)?;
+    state.service.profit_report(&from, &to).map_err(map_error)
 }
 
 #[tauri::command]
@@ -1278,6 +1464,22 @@ pub fn run() {
             set_price_rule,
             delete_price_rule,
             suggested_price,
+            set_party_commission,
+            set_item_commission,
+            set_unit_kg,
+            arot_settings,
+            update_arot_settings,
+            list_item_unit_kg,
+            set_item_unit_kg,
+            delete_item_unit_kg,
+            preview_sale,
+            create_operator_entry,
+            update_operator_entry,
+            void_operator_entry,
+            create_khajna_payout,
+            update_khajna_payout,
+            void_khajna_payout,
+            profit_report,
             record_sale,
             list_sales,
             void_sale,

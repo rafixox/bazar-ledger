@@ -1,10 +1,11 @@
 use crate::{
-    AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DuplicateCheck,
-    ItemActivity, ItemView, LedgerEntryView, LoginResult, Page, PartyPhoto, PartyProfile,
-    PartyView, PaymentView, PriceRuleView, SaleView, SetupInput, SetupResult, StoreProfile,
-    UnitView,
+    AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
+    DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout, KhajnaPayoutInput,
+    LedgerEntryView, LoginResult, OperatorEntry, OperatorEntryInput, Page, PartyPhoto,
+    PartyProfile, PartyView, PaymentView, PriceRuleView, ProfitReport, SaleView, SetupInput,
+    SetupResult, StoreProfile, UnitView,
 };
-use bazar_domain::{Money, Party, PartyKind, Payment, PriceRule, Sale};
+use bazar_domain::{ChargeBasis, Money, Party, PartyKind, Payment, PriceRule, Sale, Weight};
 use uuid::Uuid;
 
 pub trait Store: Send + Sync {
@@ -35,6 +36,12 @@ pub trait Store: Send + Sync {
         address: Option<String>,
         active: bool,
     ) -> Result<PartyView, AppError>;
+    fn set_party_commission(
+        &self,
+        id: Uuid,
+        basis: Option<ChargeBasis>,
+        rate: Option<String>,
+    ) -> Result<PartyView, AppError>;
     fn list_parties(
         &self,
         kind: Option<PartyKind>,
@@ -57,6 +64,12 @@ pub trait Store: Send + Sync {
     fn remove_receipt_photo(&self, kind: &str, id: Uuid) -> Result<(), AppError>;
     fn create_item(&self, name: &str) -> Result<ItemView, AppError>;
     fn update_item(&self, id: Uuid, name: &str, active: bool) -> Result<ItemView, AppError>;
+    fn set_item_commission(
+        &self,
+        id: Uuid,
+        basis: Option<ChargeBasis>,
+        rate: Option<String>,
+    ) -> Result<ItemView, AppError>;
     fn list_items(&self, search: &str) -> Result<Vec<ItemView>, AppError>;
     fn create_unit(&self, name: &str, symbol: &str) -> Result<UnitView, AppError>;
     fn update_unit(
@@ -67,6 +80,46 @@ pub trait Store: Send + Sync {
         active: bool,
     ) -> Result<UnitView, AppError>;
     fn list_units(&self) -> Result<Vec<UnitView>, AppError>;
+    fn set_unit_kg(&self, id: Uuid, kg_per_unit: Option<Weight>) -> Result<UnitView, AppError>;
+    fn arot_settings(&self) -> Result<ArotSettings, AppError>;
+    fn update_arot_settings(&self, settings: ArotSettings) -> Result<ArotSettings, AppError>;
+    fn list_item_unit_kg(&self) -> Result<Vec<ItemUnitKg>, AppError>;
+    fn set_item_unit_kg(
+        &self,
+        item_id: Uuid,
+        unit_id: Uuid,
+        kg_per_unit: Weight,
+    ) -> Result<ItemUnitKg, AppError>;
+    fn delete_item_unit_kg(&self, item_id: Uuid, unit_id: Uuid) -> Result<(), AppError>;
+    fn create_operator_entry(
+        &self,
+        input: OperatorEntryInput,
+        amount: Money,
+    ) -> Result<OperatorEntry, AppError>;
+    fn update_operator_entry(
+        &self,
+        id: Uuid,
+        input: OperatorEntryInput,
+        amount: Money,
+        reason: &str,
+    ) -> Result<OperatorEntry, AppError>;
+    fn void_operator_entry(&self, id: Uuid, reason: &str) -> Result<OperatorEntry, AppError>;
+    fn list_operator_entries(&self, from: &str, to: &str) -> Result<Vec<OperatorEntry>, AppError>;
+    fn create_khajna_payout(
+        &self,
+        input: KhajnaPayoutInput,
+        amount: Money,
+    ) -> Result<KhajnaPayout, AppError>;
+    fn update_khajna_payout(
+        &self,
+        id: Uuid,
+        input: KhajnaPayoutInput,
+        amount: Money,
+        reason: &str,
+    ) -> Result<KhajnaPayout, AppError>;
+    fn void_khajna_payout(&self, id: Uuid, reason: &str) -> Result<KhajnaPayout, AppError>;
+    fn list_khajna_payouts(&self, from: &str, to: &str) -> Result<Vec<KhajnaPayout>, AppError>;
+    fn profit_report(&self, from: &str, to: &str) -> Result<ProfitReport, AppError>;
     fn set_price_rule(
         &self,
         item_id: Uuid,

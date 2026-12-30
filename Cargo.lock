@@ -137,6 +137,7 @@ version = "0.6.0"
 dependencies = [
  "bazar-domain",
  "chrono",
+ "rust_decimal",
  "serde",
  "thiserror",
  "uuid",

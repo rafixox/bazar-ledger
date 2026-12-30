@@ -65,6 +65,8 @@ fn two_devices_offline_week_merge_totals_and_conflict() {
                     quantity: "10".to_string(),
                     unit_price: Some(price.to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             })
             .expect("sale")
     };

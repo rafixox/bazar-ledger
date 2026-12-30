@@ -111,6 +111,8 @@ fn main() {
                         unit_price: Some("1850".to_string()),
                     },
                 ],
+                commission_override_amount: None,
+                commission_override_reason: None,
             })
             .expect("sale");
         if day % 3 == 0 {
@@ -150,6 +152,8 @@ fn main() {
                 quantity: "20".to_string(),
                 unit_price: Some("650".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("cancelled sale");
     service
@@ -167,6 +171,8 @@ fn main() {
                 quantity: "20".to_string(),
                 unit_price: Some("620".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("replacement sale");
 

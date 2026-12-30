@@ -76,6 +76,8 @@ fn sale(
                 quantity: quantity.to_string(),
                 unit_price: price.map(str::to_string),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("sale")
 }
@@ -138,6 +140,8 @@ fn blank_reasons_are_rejected_for_void_edit_and_merge() {
                     quantity: "1".to_string(),
                     unit_price: Some("60".to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             },
             "",
         )
@@ -185,6 +189,8 @@ fn sale_note_and_payment_reference_survive_and_are_visible() {
                     quantity: "2".to_string(),
                     unit_price: Some("50".to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             },
             "quantity fix",
         )
@@ -289,6 +295,8 @@ fn inactive_party_item_unit_and_bad_price_rule_party_are_rejected() {
                 quantity: "\u{09ee}".to_string(),
                 unit_price: Some("\u{09ec}\u{09ea},\u{09ed}\u{09ef}".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .is_err());
     assert!(seed
@@ -354,6 +362,8 @@ fn item_activity_counts_distinct_sales_not_lines() {
                     unit_price: Some("10".to_string()),
                 },
             ],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("sale");
     let activity = seed
@@ -389,6 +399,8 @@ fn csv_has_bom_note_and_formula_guard() {
                 quantity: "\u{09ee}".to_string(),
                 unit_price: Some("\u{09ec}\u{09ea},\u{09ed}\u{09ef}".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("sale");
     let csv = service
@@ -530,6 +542,8 @@ fn end_to_end_balances_reconcile_across_edit_void_and_profiles() {
                     quantity: "10".to_string(),
                     unit_price: Some("450".to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             },
             "price was wrong",
         )
@@ -651,6 +665,8 @@ fn paged_queries_report_totals_and_honor_offset_and_search() {
                 quantity: "5".to_string(),
                 unit_price: Some("20".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("onion sale");
     let potato_only = seed
@@ -705,6 +721,8 @@ fn imported_out_of_order_records_sort_by_business_date_not_insertion() {
                     quantity: "1".to_string(),
                     unit_price: Some("10".to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             })
             .expect("sale");
         seed.service

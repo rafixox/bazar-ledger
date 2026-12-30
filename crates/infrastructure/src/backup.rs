@@ -89,6 +89,34 @@ fn strip_sessions(path: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Cloud copies never carry photos or login credentials: party and
+/// receipt/operator/payout photos, app users (password and recovery
+/// hashes), and sessions are removed from the cloud snapshot only.
+/// A local backup file keeps photos and login, as documented.
+fn strip_cloud_private(path: &Path) -> Result<(), AppError> {
+    let conn = Connection::open(path).map_err(storage)?;
+    for table in [
+        "party_photos",
+        "receipt_photos",
+        "auth_sessions",
+        "app_users",
+    ] {
+        let exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                rusqlite::params![table],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if exists > 0 {
+            conn.execute(&format!("DELETE FROM {table}"), [])
+                .map_err(storage)?;
+        }
+    }
+    conn.execute_batch("VACUUM;").map_err(storage)?;
+    Ok(())
+}
+
 pub fn verify_backup(path: &Path) -> Result<i64, AppError> {
     let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(storage)?;
@@ -350,6 +378,12 @@ pub struct BackupCounts {
     pub wholesaler_receipts: i64,
     #[serde(default)]
     pub party_photos: i64,
+    #[serde(default)]
+    pub receipt_photos: i64,
+    #[serde(default)]
+    pub operator_entries: i64,
+    #[serde(default)]
+    pub khajna_payouts: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -460,6 +494,36 @@ fn counts(conn: &Connection) -> Result<BackupCounts, AppError> {
         .and_then(|exists| {
             if exists > 0 {
                 count("party_photos")
+            } else {
+                Ok(0)
+            }
+        })?,
+        receipt_photos: count_where(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='receipt_photos'",
+        )
+        .and_then(|exists| {
+            if exists > 0 {
+                count("receipt_photos")
+            } else {
+                Ok(0)
+            }
+        })?,
+        operator_entries: count_where(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='operator_entries'",
+        )
+        .and_then(|exists| {
+            if exists > 0 {
+                count("operator_entries")
+            } else {
+                Ok(0)
+            }
+        })?,
+        khajna_payouts: count_where(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='khajna_payouts'",
+        )
+        .and_then(|exists| {
+            if exists > 0 {
+                count("khajna_payouts")
             } else {
                 Ok(0)
             }
@@ -688,6 +752,18 @@ fn extract_backup_database(path: &Path) -> Result<(PathBuf, Option<BackupManifes
 
 impl SqliteStore {
     pub fn export_backup_file(&self, destination: &Path) -> Result<BackupManifest, AppError> {
+        self.export_backup_file_inner(destination, false)
+    }
+
+    pub fn export_cloud_backup_file(&self, destination: &Path) -> Result<BackupManifest, AppError> {
+        self.export_backup_file_inner(destination, true)
+    }
+
+    fn export_backup_file_inner(
+        &self,
+        destination: &Path,
+        cloud: bool,
+    ) -> Result<BackupManifest, AppError> {
         if let Some(live) = &self.path {
             if same_path(destination, live) {
                 return Err(AppError::Validation(
@@ -723,6 +799,9 @@ impl SqliteStore {
         let result = (|| -> Result<BackupManifest, AppError> {
             self.with_conn(|conn| vacuum_into(conn, &snapshot))?;
             strip_sessions(&snapshot)?;
+            if cloud {
+                strip_cloud_private(&snapshot)?;
+            }
             let schema_version = verify_backup(&snapshot)?;
             let database_bytes = std::fs::read(&snapshot).map_err(storage)?;
             let manifest = {

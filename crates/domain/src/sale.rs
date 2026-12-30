@@ -1,4 +1,4 @@
-use crate::{DomainError, Money, PartyKind, Quantity};
+use crate::{ChargeBasis, DomainError, Money, PartyKind, Quantity, Weight};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -27,6 +27,21 @@ pub struct SaleLine {
     pub quantity: Quantity,
     pub unit_price: Money,
     pub line_total: Money,
+    #[serde(default)]
+    pub kg_per_unit: Option<Weight>,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_amount: Money,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default = "default_commission_source")]
+    pub commission_source: String,
+}
+fn default_commission_source() -> String {
+    "none".to_string()
 }
 impl SaleLine {
     pub fn new(
@@ -52,6 +67,12 @@ impl SaleLine {
             quantity,
             unit_price,
             line_total: quantity.total(unit_price),
+            kg_per_unit: None,
+            total_kg: Weight::zero(),
+            commission_amount: Money::zero(),
+            commission_basis: None,
+            commission_rate: None,
+            commission_source: "none".to_string(),
         })
     }
 }
@@ -63,6 +84,28 @@ pub struct Sale {
     pub wholesaler_id: Uuid,
     pub lines: Vec<SaleLine>,
     pub total: Money,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_total: Money,
+    #[serde(default)]
+    pub farmer_net_total: Money,
+    #[serde(default)]
+    pub khajna_total: Money,
+    #[serde(default)]
+    pub wholesaler_total: Money,
+    #[serde(default)]
+    pub commission_override_amount: Option<Money>,
+    #[serde(default)]
+    pub commission_override_reason: Option<String>,
+    #[serde(default)]
+    pub khajna_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub khajna_rate: Option<String>,
+    #[serde(default)]
+    pub khajna_recipient_name: Option<String>,
+    #[serde(default)]
+    pub khajna_recipient_kind: Option<String>,
     pub status: RecordStatus,
     pub revision: i64,
 }
@@ -81,12 +124,29 @@ impl Sale {
         if !total.is_positive() {
             return Err(DomainError::NonPositiveAmount);
         }
+        let total_kg = lines
+            .iter()
+            .fold(Weight::zero(), |acc, line| acc + line.total_kg);
+        let commission_total = lines
+            .iter()
+            .fold(Money::zero(), |acc, line| acc + line.commission_amount);
         Ok(Self {
             id: Uuid::new_v4(),
             farmer_id,
             wholesaler_id,
             lines,
             total,
+            total_kg,
+            commission_total,
+            farmer_net_total: total - commission_total,
+            khajna_total: Money::zero(),
+            wholesaler_total: total,
+            commission_override_amount: None,
+            commission_override_reason: None,
+            khajna_basis: None,
+            khajna_rate: None,
+            khajna_recipient_name: None,
+            khajna_recipient_kind: None,
             status: RecordStatus::Posted,
             revision: 1,
         })
