@@ -14,11 +14,10 @@
 
 ## Immediate (2026-12-30)
 
-TASK-470 arot profit and TASK-471 price change graph PR #2 are
-IN_REVIEW on feature/arot-profit.
-Do not merge or release without Sebastian's review. He decides
-rates/payer, khajna recipient/liability, retained share, dhalta
-recording. v0.7.8 main is published latest; Mac retest pending.
+TASK-470 arot profit and TASK-471 price change graph merged in
+PR #2 and released in v0.8.0. Sebastian sets commission per kg
+and bazar khajna rates/recipient in Settings -> Arot; defaults
+are off/0. Mac retest pending.
 
 ## Product shape (do not regress)
 

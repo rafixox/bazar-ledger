@@ -16,7 +16,7 @@ online account. When you want a copy, press **Backup to file** and keep the
 computer or another one, **Import backup file** brings the data back so
 you can carry on editing and back up again.
 
-Current version: 0.7.8.
+Current version: 0.8.0.
 
 <p align="center">
   <a href="https://github.com/rafixox/bazar-ledger/actions/workflows/ci.yml"><img src="https://github.com/rafixox/bazar-ledger/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -114,6 +114,15 @@ minutes) live in the drawer and Settings. Details are in
 - Shows each party's profile and ledger with a running balance: what is
   payable or outstanding first, then selling or buying history, payments,
   and items. Empty sections say so and point to the next step.
+- Tracks arot profit separately from party money: optional farmer
+  commission per kg (live kg conversion for maund, palla, bag, and
+  other units), optional bazar khajna from wholesalers held for the
+  samity or ijaradar and never counted as profit, expenses, other
+  income, samity payouts, and a net profit report. Rates default to
+  off until the operator sets their own market rates.
+- Shows day-by-day item price changes in Reports, normalized per kg
+  where conversion is known, with daily average, lowest, highest,
+  sales, and kg sold.
 - Closes the day and follows up dues. Day close checks the selected sale
   date, money received and paid, oldest dues first with due age and last
   payment or receipt, advance shown separately from due, top items,
