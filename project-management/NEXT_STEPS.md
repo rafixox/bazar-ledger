@@ -15,8 +15,7 @@
 ## Immediate (2026-12-30)
 
 TASK-472 commission calculation choice (Per product or Full sale)
-is implemented for v0.8.1: publish, verify updater/installers, then
-Sebastian Mac retest. He sets commission mode/rates and bazar khajna
+released in v0.8.1. Sebastian Mac retest pending. He sets commission mode/rates and bazar khajna
 rates/recipient in Settings -> Arot; defaults off/0, mode per product.
 
 ## Product shape (do not regress)

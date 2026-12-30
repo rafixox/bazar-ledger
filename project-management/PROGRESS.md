@@ -1,8 +1,8 @@
 # Project Progress
 
-Last updated: 2026-12-30 (commission modes IN_REVIEW, v0.8.1 next)
+Last updated: 2026-12-30 (v0.8.1 commission modes)
 
-## 2026-12-30 commission per product or full sale (IN_REVIEW)
+## 2026-12-30 commission per product or full sale (v0.8.1)
 
 Owner: commission is on every product or on the full sale, add both
 options. Settings, Arot Commission calculation: Per product (item,

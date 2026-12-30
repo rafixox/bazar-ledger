@@ -408,7 +408,7 @@ For each substantial task, add or link a detail section:
   price-graph-selector.png, price-graph-tooltip.png.
   Cargo 98, pnpm 175. Owner Mac retest pending.
 
-- [ ] TASK-472 `IN_REVIEW` - Commission calculation choice: Settings,
+- [x] TASK-472 `DONE` - Commission calculation choice: Settings,
   Arot Per product (item, then farmer, then default, line preview,
   ledger, receipt, PDF) or Full sale (one commission on total kg or
   gross, farmer then default, item rates ignored and said plainly).
@@ -417,4 +417,4 @@ For each substantial task, add or link a detail section:
   unless changed with reason and audit; cancel reverses. Mixed-mode
   profit/profile/item totals reconcile. Evidence:
   phase-reports/2026-12-30-commission-modes.md,
-  docs/screenshots/commission-*.png. Cargo 102, pnpm 177.
+  docs/screenshots/commission-*.png. Cargo 102, pnpm 177. Released in v0.8.1; owner Mac retest pending.

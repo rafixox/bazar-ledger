@@ -1,9 +1,9 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.8.0 arot profit + price graph release)
+Last updated: 2026-12-30 (v0.8.1 commission modes release)
 ## Latest (2026-12-30)
 
-Commission calculation choice (TASK-472, IN_REVIEW for v0.8.1):
+v0.8.1 commission calculation choice (TASK-472, DONE):
 Settings, Arot Per product (item rate, then farmer, then default, line
 by line) or Full sale (one commission on total kg/gross, farmer then
 default, item rates not used and said plainly). New sales only on
