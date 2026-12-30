@@ -16,7 +16,7 @@ online account. When you want a copy, press **Backup to file** and keep the
 computer or another one, **Import backup file** brings the data back so
 you can carry on editing and back up again.
 
-Current version: 0.7.7.
+Current version: 0.7.8.
 
 <p align="center">
   <a href="https://github.com/rafixox/bazar-ledger/actions/workflows/ci.yml"><img src="https://github.com/rafixox/bazar-ledger/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
