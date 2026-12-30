@@ -1,7 +1,22 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.8.4 manual commission reason removed)
+Last updated: 2026-12-30 (v0.8.5 PDF compactness CI fix)
 ## Latest (2026-12-30)
+
+PDF compactness CI fix (TASK-476, DONE): CI 52750416149 on v0.8.4
+failed pdf_reports (80 rows 3 pages, 152 rows 6 pages) although the
+release published. Root cause was the 96pt party date column
+wrapping Bangla date plus time at 12 o'clock, doubling every row;
+reproduced at local hour 12, not commission detail (tests use
+opening balances). Date column now 118pt with a guard test for
+every locale/date format/hour; expectations not relaxed.
+Commission/khajna PDF detail compacted: sale row items once,
+commission/khajna rows one equation each, no cross-party charge,
+short rate/unit labels, daily zero arot rows omitted. Sample
+farmer ledger with commission 7 pages to 3, daily stays 1 page.
+Cargo 103, frontend 183, fmt/clippy/lint/typecheck/build green.
+Report: phase-reports/2026-12-30-pdf-compact-ci.md. Released in
+v0.8.5; owner Mac retest pending.
 
 Manual commission reason removed (TASK-475, DONE): owner feedback
 2026-12-30. Adjust commission dialog is amount only; no reason field
@@ -11,9 +26,8 @@ adjustments with a saved reason keep displaying it beside the amount
 when editing; new adjustments carry no reason. Bangla/English help
 updated. Screenshot:
 docs/screenshots/commission-adjust-amount-only.png. Frontend 183,
-arot_profit 10, clippy/fmt/lint/typecheck green. Local pdf_reports
-page-count tests fail on clean main in this sandbox too (pre-existing,
-CI green); CI is the release authority. Released in v0.8.4.
+arot_profit 10, clippy/fmt/lint/typecheck green. CI pdf_reports page-count tests in fact failed on that commit
+(run 52750416149); root cause and fix in TASK-476 / v0.8.5. Released in v0.8.4.
 
 v0.8.3 restore preview dialog (TASK-474, DONE): owner Mac screenshot
 showed backup file details expanded inline below Sign in, pushing the

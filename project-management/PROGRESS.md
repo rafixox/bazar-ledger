@@ -414,3 +414,13 @@ phase-reports/2026-12-28-senior-pm-improvements.md
 - 2026-12-28 v0.7.2: profile edit dialog, wireless QR disconnect/rescan, segmented outline removal, Backup drawer, sign-in restore, instant entry/create-login prompt. See phase-reports/2026-12-28-edit-dialog-backup-drawer.md.
 
 - 2026-12-28 v0.7.3: destructive confirmation audit, exact confirm dialogs, Undo for set price/stopped party/sale line.
+
+## 2026-12-30 PDF compactness CI fix v0.8.5
+
+TASK-476 DONE. CI 52750416149 failed pdf_reports on v0.8.4 because
+the 96pt party date column wrapped Bangla date plus time at 12
+o'clock, doubling row height (80 rows 3 pages, 152 rows 6 pages;
+reproduced at local hour 12). Date column 118pt plus guard test;
+commission/khajna PDF detail compacted to one equation row each,
+sample farmer ledger 7 pages to 3. Cargo 103, frontend 183.
+Detail: phase-reports/2026-12-30-pdf-compact-ci.md

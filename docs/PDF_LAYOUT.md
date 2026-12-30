@@ -110,3 +110,18 @@ Regenerate the sample set with fictional data:
 ```sh
 cargo run -p bazar-infrastructure --example pdf_samples -- pdf-samples
 ```
+
+- Party ledger date column is 118pt so date plus time stays on one
+  line in every locale and date format, including Bangla at 12
+  o'clock ("৩১ ডিসে ২০২৬ ১২:৩১ অপরাহ্ণ"). At 96pt it wrapped around
+  midday and doubled every row height (CI failure 2026-12-30, 80 rows
+  3 pages instead of 2). Guarded by
+  `party_date_time_cell_fits_one_line_at_twelve`.
+- Arot detail stays compact: the sale row shows item lines once
+  (per-line commission on the farmer statement only), the commission
+  row shows one gross minus commission equals net equation, and the
+  khajna row shows one gross plus khajna equals total equation with
+  the recipient. Neither row repeats the items or the other party's
+  charge. Kg parentheticals print only for non-kg units, rates print
+  short as (2.5/kg), and daily arot total rows print only when money
+  moved, never as a column of zero lines.

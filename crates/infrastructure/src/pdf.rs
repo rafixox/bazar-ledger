@@ -20,6 +20,11 @@ const PAGE_H: f32 = 841.89;
 const MARGIN: f32 = 32.0;
 const CONTENT_W: f32 = PAGE_W - MARGIN * 2.0;
 const CONTENT_BOTTOM: f32 = 800.0;
+/// Party ledger date column. Sized so the widest date plus time cell
+/// (Bangla long format at 12 o'clock, "৩১ ডিসে ২০২৬ ১২:৩১ অপরাহ্ণ",
+/// about 105pt at 8.5pt) stays on one line; at 96pt it wrapped and
+/// doubled every row height around midday (CI 2026-12-30).
+const PARTY_DATE_COL_W: f32 = 118.0;
 const VIOLET: (u8, u8, u8) = (62, 42, 120);
 const INK: (u8, u8, u8) = (29, 25, 41);
 const MUTED: (u8, u8, u8) = (88, 78, 116);
@@ -1489,25 +1494,24 @@ pub fn daily_summary_pdf(
                     .lines
                     .iter()
                     .map(|line| {
-                        let kg = if line.total_kg.is_positive() {
-                            format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
-                        } else {
-                            String::new()
-                        };
+                        let kg =
+                            if line.total_kg.is_positive() && unit_label(&line.unit_name) != "kg" {
+                                format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
+                            } else {
+                                String::new()
+                            };
                         let commission = if sale.commission_mode == CommissionMode::PerProduct
                             && line.commission_amount.is_positive()
                         {
                             format!(
-                                " - {} {}{} - {} {}",
+                                " - {} {}{}",
                                 labels.commission,
                                 money(line.commission_amount, bn),
                                 commission_rate_label(
                                     line.commission_basis,
                                     line.commission_rate.as_deref(),
                                     bn,
-                                ),
-                                labels.farmer_net,
-                                money(line.line_total - line.commission_amount, bn)
+                                )
                             )
                         } else {
                             String::new()
@@ -1516,7 +1520,7 @@ pub fn daily_summary_pdf(
                             "{} {} {} × {} = {}{}{}",
                             line.item_name,
                             plain_number(&line.quantity.to_string(), bn),
-                            line.unit_name,
+                            unit_label(&line.unit_name),
                             money(line.unit_price, bn),
                             money(line.line_total, bn),
                             kg,
@@ -1568,9 +1572,9 @@ pub fn daily_summary_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.farmer, 104.0),
-                Column::left(labels.wholesaler, 104.0),
-                Column::left(labels.items, 185.28),
+                Column::left(labels.farmer, 96.0),
+                Column::left(labels.wholesaler, 96.0),
+                Column::left(labels.items, 201.28),
                 Column::right(labels.total, 80.0),
                 Column::left(labels.status, 58.0),
             ],
@@ -1630,7 +1634,7 @@ pub fn daily_summary_pdf(
                     Cell::new(format!(
                         "{} {}",
                         plain_number(&row.quantity, bn),
-                        row.unit_name
+                        unit_label(&row.unit_name)
                     )),
                     Cell::new(plain_number(&row.sale_count.to_string(), bn)),
                     Cell::strong(money(row.total, bn)),
@@ -1674,66 +1678,52 @@ pub fn daily_summary_pdf(
         })
         .map(|payment| payment.amount.decimal())
         .sum();
-    doc.totals_block(
-        labels.check,
-        vec![
-            (
-                labels.saved_sales_total.to_string(),
-                money_decimal(saved_sales_total, bn),
-                false,
-            ),
-            (
-                labels.cancelled_sales.to_string(),
-                money_decimal(cancelled_total, bn),
-                false,
-            ),
-            (
-                labels.received_total.to_string(),
-                money_decimal(received_total, bn),
-                false,
-            ),
-            (
-                labels.paid_total.to_string(),
-                money_decimal(paid_total, bn),
-                false,
-            ),
-            (
-                labels.total_kg.to_string(),
-                plain_number(&dashboard.total_kg.to_string(), bn),
-                false,
-            ),
-            (
-                labels.commission.to_string(),
-                money(dashboard.commission_total, bn),
-                false,
-            ),
-            (
-                labels.khajna.to_string(),
-                money(dashboard.khajna_total, bn),
-                false,
-            ),
-            (
-                labels.expenses.to_string(),
-                money(dashboard.expenses_total, bn),
-                false,
-            ),
-            (
-                labels.other_income.to_string(),
-                money(dashboard.other_income_total, bn),
-                false,
-            ),
-            (
-                labels.net_profit.to_string(),
-                money(dashboard.net_profit, bn),
-                false,
-            ),
-            (
-                labels.total_sales.to_string(),
-                money(dashboard.turnover, bn),
-                true,
-            ),
-        ],
-    );
+    // Arot rows print only when money moved: a column of ৳0.00
+    // lines is wasted page space on a compact ledger document.
+    let mut check_rows: Vec<(String, String, bool)> = vec![
+        (
+            labels.saved_sales_total.to_string(),
+            money_decimal(saved_sales_total, bn),
+            false,
+        ),
+        (
+            labels.cancelled_sales.to_string(),
+            money_decimal(cancelled_total, bn),
+            false,
+        ),
+        (
+            labels.received_total.to_string(),
+            money_decimal(received_total, bn),
+            false,
+        ),
+        (
+            labels.paid_total.to_string(),
+            money_decimal(paid_total, bn),
+            false,
+        ),
+        (
+            labels.total_kg.to_string(),
+            plain_number(&dashboard.total_kg.to_string(), bn),
+            false,
+        ),
+    ];
+    for (label, value) in [
+        (labels.commission, dashboard.commission_total),
+        (labels.khajna, dashboard.khajna_total),
+        (labels.expenses, dashboard.expenses_total),
+        (labels.other_income, dashboard.other_income_total),
+        (labels.net_profit, dashboard.net_profit),
+    ] {
+        if !value.decimal().is_zero() {
+            check_rows.push((label.to_string(), money(value, bn), false));
+        }
+    }
+    check_rows.push((
+        labels.total_sales.to_string(),
+        money(dashboard.turnover, bn),
+        true,
+    ));
+    doc.totals_block(labels.check, check_rows);
     doc.finish()
 }
 
@@ -1751,9 +1741,9 @@ fn commission_rate_label(basis: Option<ChargeBasis>, rate: Option<&str>, bn: boo
         }
         (Some(ChargeBasis::PerKg), Some(rate)) => {
             format!(
-                " ({} {}/kg)",
+                " ({}/{})",
                 plain_number(rate, bn),
-                if bn { "টাকা" } else { "taka" }
+                if bn { "কেজি" } else { "kg" }
             )
         }
         _ => String::new(),
@@ -1810,93 +1800,122 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
     let Some(detail) = &entry.detail else {
         return base;
     };
+    // Compact ruled statement (owner, 2026-12-30): the sale row shows
+    // the items once; the commission and khajna rows that follow it
+    // show one equation line each instead of repeating every item,
+    // total, and the other party's charge. Farmer rows never carry
+    // khajna detail and wholesaler rows never carry commission.
+    let kind = entry
+        .movement_type
+        .strip_suffix("_reversal")
+        .unwrap_or(&entry.movement_type);
     let mut parts = vec![base];
-    if let Some(counterparty) = &detail.counterparty {
-        parts[0] = format!("{} - {}", parts[0], counterparty);
-    }
-    if let Some(method) = &detail.method {
-        parts[0] = format!("{} - {}", parts[0], method_label(method, labels));
-    }
-    if let Some(reference) = &detail.reference {
-        if !reference.trim().is_empty() {
-            parts[0] = format!("{} - {} {}", parts[0], labels.reference, reference);
+    match kind {
+        "farmer_commission" => {
+            if let Some(mode) = detail.commission_mode {
+                parts[0] = format!("{} ({})", parts[0], commission_mode_label(mode, labels));
+            }
+            if let (Some(gross), Some(commission), Some(net)) = (
+                detail.gross_total,
+                detail.commission_total,
+                detail.farmer_net_total,
+            ) {
+                if commission.is_positive() {
+                    let rate = if detail.commission_mode == Some(CommissionMode::FullSale) {
+                        commission_rate_label(
+                            detail.commission_basis,
+                            detail.commission_rate.as_deref(),
+                            bn,
+                        )
+                    } else {
+                        String::new()
+                    };
+                    parts.push(format!(
+                        "{} {} - {}{} {} = {} {}",
+                        labels.total,
+                        money(gross, bn),
+                        labels.commission,
+                        rate,
+                        money(commission, bn),
+                        if bn {
+                            "নিট পাওনা"
+                        } else {
+                            "Net"
+                        },
+                        money(net, bn)
+                    ));
+                }
+            }
         }
-    }
-    for line in &detail.lines {
-        let kg = if line.total_kg.is_positive() {
-            format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
-        } else {
-            String::new()
-        };
-        let commission = if detail.commission_mode == Some(CommissionMode::PerProduct)
-            && line.commission_amount.is_positive()
-        {
-            format!(
-                " - {} {}{}",
-                labels.commission,
-                money(line.commission_amount, bn),
-                commission_rate_label(line.commission_basis, line.commission_rate.as_deref(), bn,)
-            )
-        } else {
-            String::new()
-        };
-        parts.push(format!(
-            "{} {} {} × {}{}{}",
-            line.item_name,
-            plain_number(&line.quantity, bn),
-            line.unit_name,
-            money(line.unit_price, bn),
-            kg,
-            commission
-        ));
-    }
-    if let (Some(gross), Some(commission), Some(net)) = (
-        detail.gross_total,
-        detail.commission_total,
-        detail.farmer_net_total,
-    ) {
-        if commission.is_positive() {
-            let mode = detail
-                .commission_mode
-                .map(|mode| format!(" ({})", commission_mode_label(mode, labels)))
-                .unwrap_or_default();
-            let rate = if detail.commission_mode == Some(CommissionMode::FullSale) {
-                commission_rate_label(
-                    detail.commission_basis,
-                    detail.commission_rate.as_deref(),
-                    bn,
-                )
-            } else {
-                String::new()
-            };
-            parts.push(format!(
-                "{} {} - {}{}{} {} = {} {}",
-                labels.total,
-                money(gross, bn),
-                labels.commission,
-                mode,
-                rate,
-                money(commission, bn),
-                labels.farmer_net,
-                money(net, bn)
-            ));
+        "wholesaler_khajna" => {
+            if let Some(recipient) = &detail.khajna_recipient_name {
+                if !recipient.trim().is_empty() {
+                    parts[0] = format!("{} ({})", parts[0], recipient);
+                }
+            }
+            if let (Some(gross), Some(khajna), Some(total)) = (
+                detail.gross_total,
+                detail.khajna_total,
+                detail.wholesaler_total,
+            ) {
+                if khajna.is_positive() {
+                    parts.push(format!(
+                        "{} {} + {} {} = {} {}",
+                        labels.total,
+                        money(gross, bn),
+                        labels.khajna,
+                        money(khajna, bn),
+                        labels.total,
+                        money(total, bn)
+                    ));
+                }
+            }
         }
-    }
-    if let (Some(khajna), Some(total)) = (detail.khajna_total, detail.wholesaler_total) {
-        if khajna.is_positive() {
-            let recipient = detail
-                .khajna_recipient_name
-                .as_deref()
-                .map(|name| format!(" ({name})"))
-                .unwrap_or_default();
-            parts.push(format!(
-                "{}{} {} - {} {}",
-                labels.khajna,
-                recipient,
-                money(khajna, bn),
-                labels.wholesaler_total,
-                money(total, bn)
-            ));
+        _ => {
+            if let Some(counterparty) = &detail.counterparty {
+                parts[0] = format!("{} - {}", parts[0], counterparty);
+            }
+            if let Some(method) = &detail.method {
+                parts[0] = format!("{} - {}", parts[0], method_label(method, labels));
+            }
+            if let Some(reference) = &detail.reference {
+                if !reference.trim().is_empty() {
+                    parts[0] = format!("{} - {} {}", parts[0], labels.reference, reference);
+                }
+            }
+            for line in &detail.lines {
+                let kg = if line.total_kg.is_positive() && unit_label(&line.unit_name) != "kg" {
+                    format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
+                } else {
+                    String::new()
+                };
+                let commission = if kind == "farmer_payable_increase"
+                    && detail.commission_mode == Some(CommissionMode::PerProduct)
+                    && line.commission_amount.is_positive()
+                {
+                    format!(
+                        " - {} {}{}",
+                        labels.commission,
+                        money(line.commission_amount, bn),
+                        commission_rate_label(
+                            line.commission_basis,
+                            line.commission_rate.as_deref(),
+                            bn,
+                        )
+                    )
+                } else {
+                    String::new()
+                };
+                parts.push(format!(
+                    "{} {} {} × {}{}{}",
+                    line.item_name,
+                    plain_number(&line.quantity, bn),
+                    unit_label(&line.unit_name),
+                    money(line.unit_price, bn),
+                    kg,
+                    commission
+                ));
+            }
         }
     }
     if let Some(note) = &detail.note {
@@ -1919,6 +1938,15 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
         parts.push(marks.join(" - "));
     }
     parts.join("\n")
+}
+
+/// Short unit label for dense PDF lines: the stored snapshot name
+/// "Kilogram" eats a third of the movement column on every row.
+fn unit_label(name: &str) -> &str {
+    match name {
+        "Kilogram" => "kg",
+        other => other,
+    }
 }
 
 pub fn party_ledger_pdf(
@@ -2080,10 +2108,10 @@ pub fn party_ledger_pdf(
             .collect();
         doc.table(
             &[
-                Column::left(labels.date, 96.0),
-                Column::left(labels.movement, 269.28),
-                Column::right(labels.amount, 82.0),
-                Column::right(labels.balance, 84.0),
+                Column::left(labels.date, PARTY_DATE_COL_W),
+                Column::left(labels.movement, 263.28),
+                Column::right(labels.amount, 74.0),
+                Column::right(labels.balance, 76.0),
             ],
             rows,
         );
@@ -2204,6 +2232,41 @@ mod tests {
     fn clusters_do_not_split_conjuncts() {
         assert_eq!(clusters("ক্ষ্মা"), vec!["ক্ষ্মা".to_string()]);
         assert_eq!(clusters("কৃষি"), vec!["কৃ".to_string(), "ষি".to_string()]);
+    }
+
+    #[test]
+    fn party_date_time_cell_fits_one_line_at_twelve() {
+        // Regression (CI 2026-12-30): at 12 o'clock the Bangla time
+        // suffix made every date cell wrap, doubling row height and
+        // ballooning an 80-row ledger from 2 pages to 3. The cell
+        // must fit one line in every locale and date format.
+        for locale in [PdfLocale::English, PdfLocale::Bangla] {
+            for date_format in [
+                "d-mmm-yy",
+                "d-mmm-yyyy",
+                "yyyy-mm-dd",
+                "dd/mm/yyyy",
+                "dd-mm-yyyy",
+            ] {
+                let options = PdfOptions {
+                    locale,
+                    date_format: date_format.to_string(),
+                    ..PdfOptions::english()
+                };
+                for hour in [0, 11, 12, 23] {
+                    let cell = format!(
+                        "{} {}",
+                        format_date("2026-12-31", &options),
+                        format_time(hour, 31, &options)
+                    );
+                    assert_eq!(
+                        wrap(&cell, PARTY_DATE_COL_W - 8.0, Weight::Regular, 8.5).len(),
+                        1,
+                        "date cell wraps: {cell:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

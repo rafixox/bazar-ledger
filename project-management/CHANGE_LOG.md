@@ -1,5 +1,14 @@
 # Change Log
 
+## 2026-12-30 - v0.8.5 PDF compactness CI fix
+
+- Party ledger PDFs no longer balloon around midday: the date
+  column now fits Bangla date plus time on one line at 12 o'clock
+  in every date format. Commission and khajna detail prints once:
+  sale row items, commission row one equation, khajna row one
+  equation with recipient; daily zero arot rows are omitted.
+  Sample farmer ledger with commission: 7 pages to 3.
+
 ## 2026-12-30 - v0.8.3 restore preview dialog
 
 - Backup file details no longer expand inline on the login page.

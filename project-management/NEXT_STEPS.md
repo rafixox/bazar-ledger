@@ -14,6 +14,9 @@
 
 ## Immediate (2026-12-30)
 
+TASK-476 PDF compactness CI fix, released in v0.8.5. Sebastian Mac
+retest: update in-app, export a farmer ledger PDF and daily summary
+with commission/khajna rates set, check compact rows and page count.
 TASK-475 manual commission reason removed, released in v0.8.4.
 Sebastian Mac retest: update in-app, New sale, Adjust commission,
 confirm amount only with no reason field, save adjustment. Also

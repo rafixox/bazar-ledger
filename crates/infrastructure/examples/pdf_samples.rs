@@ -1,8 +1,9 @@
 #![allow(clippy::expect_used)]
 use bazar_application::{
-    CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput, StoreProfile,
+    ArotSettings, CreateParty, LedgerService, RecordPayment, RecordSale, SaleLineInput,
+    StoreProfile,
 };
-use bazar_domain::{PartyKind, PaymentDirection};
+use bazar_domain::{ChargeBasis, CommissionMode, PartyKind, PaymentDirection};
 use bazar_infrastructure::pdf::{daily_summary_pdf, party_ledger_pdf, PdfOptions};
 use bazar_infrastructure::SqliteStore;
 use std::path::PathBuf;
@@ -87,6 +88,28 @@ fn main() {
         .find(|u| u.symbol == "crate")
         .expect("crate")
         .clone();
+
+    // Fictional arot rates so samples show commission and khajna lines.
+    service
+        .set_unit_kg(bag.id, Some("50".to_string()))
+        .expect("bag kg");
+    service
+        .set_unit_kg(crate_unit.id, Some("25".to_string()))
+        .expect("crate kg");
+    service
+        .update_arot_settings(ArotSettings {
+            commission_mode: CommissionMode::PerProduct,
+            commission_enabled: true,
+            commission_basis: ChargeBasis::PerKg,
+            commission_rate: "2.5".to_string(),
+            khajna_enabled: true,
+            khajna_basis: ChargeBasis::PerKg,
+            khajna_rate: "0.5".to_string(),
+            khajna_recipient_name: "ডামি বাজার সমিতি".to_string(),
+            khajna_recipient_kind: "samity".to_string(),
+            revision: 1,
+        })
+        .expect("arot settings");
 
     for day in 2..=26 {
         let date = format!("2026-12-{day:02}");

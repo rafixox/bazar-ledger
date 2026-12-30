@@ -447,3 +447,16 @@ For each substantial task, add or link a detail section:
   reasons still display. Evidence:
   docs/screenshots/commission-adjust-amount-only.png. Frontend 183,
   arot_profit 10. Released in v0.8.4; owner Mac retest pending.
+
+- [x] TASK-476 `DONE` - PDF page-count CI failure fix: CI run
+  52750416149 on v0.8.4 failed pdf_reports (80 rows 3 pages, 152
+  rows 6 pages) while release published. Root cause was not
+  commission: the 96pt party date column wrapped Bangla date plus
+  time at 12 o'clock, doubling every row. Date column widened to
+  118pt with a deterministic guard test for every locale/date
+  format/hour. Commission/khajna PDF detail also compacted: sale
+  row items once, commission/khajna rows one equation each, no
+  cross-party charge detail, short rate/unit labels, no redundant
+  kg parenthetical, daily zero arot rows omitted. Sample farmer
+  ledger with commission: 7 pages to 3. Evidence:
+  phase-reports/2026-12-30-pdf-compact-ci.md. Released in v0.8.5.
