@@ -3484,3 +3484,36 @@ textarea { min-height: calc(var(--field-h) * 2); }
 .input-dialog-head small { color: var(--muted); }
 .input-dialog-body { display: grid; gap: var(--space-3); }
 .input-dialog .dialog-actions { margin-top: var(--space-4); }
+
+/* Price change graph (owner 2026-12-30): custom SVG in the design
+   system, app color line, light gridlines, min/max band, max 4px
+   radius, no visible scrollbars, stacks at small width/large text. */
+.price-history { display: grid; gap: var(--space-3); }
+.price-toolbar { display: flex; flex-wrap: wrap; gap: var(--gap-toolbar); align-items: end; }
+.price-toolbar .field { flex: 1 1 16rem; max-width: 26rem; }
+.price-custom-range { flex: 1 1 100%; }
+.price-basis-note { margin: 0; }
+.price-layout { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: start; }
+.price-chart-wrap { position: relative; flex: 1 1 30rem; min-width: 0; }
+.price-chart { display: block; width: 100%; height: auto; }
+.price-gridline { stroke: var(--border); stroke-width: 1; opacity: 0.55; }
+.price-axis-label { fill: var(--muted); font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
+.price-band { fill: var(--accent); opacity: 0.14; stroke: none; }
+.price-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.price-point { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; cursor: pointer; outline: none; }
+.price-point:focus-visible { stroke: var(--focus); stroke-width: 3.5; }
+.price-tooltip {
+  position: absolute; transform: translate(-50%, calc(-100% - 12px));
+  display: grid; gap: 2px; padding: var(--space-2) var(--space-3);
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: calc(13px * var(--font-scale, 1));
+  line-height: 1.4; white-space: nowrap; pointer-events: none; z-index: 5;
+}
+.price-summary { flex: 1 1 17rem; min-width: min(17rem, 100%); max-width: 22rem; }
+.price-change { display: inline-flex; align-items: center; gap: 4px; }
+.price-change-up { color: var(--success); }
+.price-change-down { color: var(--danger); }
+.price-table-wrap { overflow-x: auto; }
+.price-table th.num, .price-table td.num { text-align: right; }
+.price-dialog { width: min(56rem, 96vw); }

@@ -842,6 +842,7 @@ export function App() {
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
+            items={items}
             refreshKey={refreshKey}
             store={authStatus?.store}
             onOpenProfile={openProfile}

@@ -97,6 +97,17 @@ export interface ProfitReport {
   }>;
   operator_entries: OperatorEntry[]; khajna_payouts: KhajnaPayout[];
 }
+export interface PriceHistoryPoint {
+  date: string; average_price: string; lowest_price: string;
+  highest_price: string; sale_count: number; total_kg: string;
+  quantity: string; total: string;
+}
+export interface PriceHistory {
+  item_id: string; item_name: string; from: string; to: string;
+  basis: "per_kg" | "per_unit"; unit_id: string | null;
+  unit_name: string | null; points: PriceHistoryPoint[];
+  excluded_line_count: number; current_conversion_line_count: number;
+}
 export interface PriceRule {
   id: string; item_id: string; unit_id: string;
   wholesaler_id: string | null; price: string;
@@ -475,6 +486,8 @@ export const api = {
   dueFollowUp: (asOf: string) => call<DueFollowUp>("due_follow_up", { asOf }),
   dayClose: (businessDate: string) => call<DayClose>("day_close", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
+  priceHistory: (itemId: string, from: string, to: string) =>
+    call<PriceHistory>("price_history", { itemId, from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),
   backupToFile: () => call<BackupFileResult | null>("backup_to_file", { locale: dialogLocale() }),
   previewImportFile: () => call<BackupPreview | null>("preview_import_file", { locale: dialogLocale() }),

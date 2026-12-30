@@ -26,6 +26,7 @@ import {
   AlertIcon,
   BookIcon,
   BoxIcon,
+  ChartIcon,
   LeafIcon,
   PencilIcon,
   PlusIcon,
@@ -37,6 +38,7 @@ import {
   XIcon,
 } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
+import { PriceHistoryPanel } from "../reports/PriceHistoryPanel";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
@@ -71,6 +73,7 @@ type Dialog = "enroll" | "item" | "unit" | "kg" | "rule" | "merge" | null;
 export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholesalers, items, units, priceRules, refreshKey, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [tab, setTab] = useState<Tab>(partyKind);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [priceItemDialog, setPriceItemDialog] = useState<Item | null>(null);
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
@@ -224,6 +227,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
 
   const { busy, run: runBusy } = useBusy();
   const dialogPanelRef = useModalFocus<HTMLDivElement>(() => { if (!busy) closeDialog(); }, dialog !== null);
+  const priceDialogRef = useModalFocus<HTMLDivElement>(() => setPriceItemDialog(null), priceItemDialog !== null);
   async function run(action: () => Promise<unknown>, message: string) {
     await runBusy(async () => {
       try {
@@ -503,6 +507,15 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     <span className="master-row-meta">{item.active ? t.active : t.inactive}{item.commission_basis ? ` · ${t.commission} ${formatQuantity(item.commission_rate ?? "0")}${item.commission_basis === "percent" ? "%" : ` ${t.kg}`}` : ""}</span>
                   </span>
                 </span>
+                <button
+                  type="button"
+                  className="ghost icon-only"
+                  aria-label={`${t.priceChanges}: ${item.name}`}
+                  title={t.priceChanges}
+                  onClick={() => setPriceItemDialog(item)}
+                >
+                  <ChartIcon size={14} />
+                </button>
                 <button
                   type="button"
                   className="ghost icon-only"
@@ -1190,6 +1203,45 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           }}
         />
       )}
+      {priceItemDialog && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setPriceItemDialog(null)}
+        >
+          <div
+            ref={priceDialogRef}
+            tabIndex={-1}
+            className="modal-panel price-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${t.priceChanges}: ${priceItemDialog.name}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-head">
+              <h2>{t.priceChanges}: {priceItemDialog.name}</h2>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                onClick={() => setPriceItemDialog(null)}
+              >
+                <XIcon />
+              </button>
+            </div>
+            <PriceHistoryPanel
+              t={t}
+              locale={locale ?? "en"}
+              dateFormat={dateFormat}
+              items={items}
+              fixedItem={{ id: priceItemDialog.id, name: priceItemDialog.name }}
+              refreshKey={refreshKey}
+              notify={notify}
+            />
+          </div>
+        </div>
+      )}
+
     </section>
   );
 }

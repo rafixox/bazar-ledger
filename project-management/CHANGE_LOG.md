@@ -1,5 +1,18 @@
 # Change Log
 
+## 2026-12-30 - price change graph (review branch, not released)
+
+- Reports -> Price changes and a chart dialog on each Master data
+  item: searchable item selector, Today / Last 7 days / Last 30
+  days / Custom, daily weighted average price line with
+  lowest-highest band, hover/keyboard tooltip and data table
+  (average, lowest, highest, sales, kg), summary with latest
+  price and taka/percent change vs previous day and range start.
+  Per-kg normalization from saved kg snapshots, then today's
+  pack/unit kg; non-convertible lines excluded and counted,
+  never mixed; no kg anywhere falls back to the dominant unit,
+  labelled. Cancelled sales excluded, edited sales current.
+
 ## 2026-12-30 - arot profit (review branch, not released)
 
 - Branch feature/arot-profit: kg conversion, farmer commission

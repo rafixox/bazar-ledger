@@ -5,6 +5,7 @@ import {
   type Dashboard,
   type DayClose,
   type Diagnostics,
+  type Item,
   type ItemActivity,
   type LedgerEntry,
   type Party,
@@ -40,6 +41,7 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
 import { ProfitPanel } from "../arot/ProfitPanel";
+import { PriceHistoryPanel } from "./PriceHistoryPanel";
 import { Tabs, tabId, tabPanelId } from "../../shared/ui/Tabs";
 export { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
 
@@ -52,6 +54,7 @@ interface Props {
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
+  items: Item[];
   refreshKey: number;
   onOpenProfile: (partyId: string) => void;
   onRecordMoney?: ((partyId: string, kind: PartyKind) => void) | undefined;
@@ -61,7 +64,7 @@ interface Props {
 }
 
 
-export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, notify }: Props) {
+export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, items, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -74,7 +77,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const [activityPage, setActivityPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [tab, setTab] = useState<"closing" | "profit" | "daily" | "party" | "diagnostics">("closing");
+  const [tab, setTab] = useState<"closing" | "profit" | "prices" | "daily" | "party" | "diagnostics">("closing");
   const [dayClose, setDayClose] = useState<DayClose | null>(null);
   const [dayCloseError, setDayCloseError] = useState(false);
   const [dueKind, setDueKind] = useState<"all" | PartyKind>("all");
@@ -142,6 +145,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   const tabs = [
     { id: "closing" as const, label: t.dayClose, icon: <WalletIcon size={16} /> },
     { id: "profit" as const, label: t.profit, icon: <ChartIcon size={16} /> },
+    { id: "prices" as const, label: t.priceChanges, icon: <ChartIcon size={16} /> },
     { id: "daily" as const, label: t.dailyReport, icon: <ChartIcon size={16} /> },
     { id: "party" as const, label: t.partyLedger, icon: <BookIcon size={16} /> },
     { id: "diagnostics" as const, label: t.diagnostics, icon: <ShieldIcon size={16} /> },
@@ -321,6 +325,12 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
       {tab === "profit" && (
       <div className="report-tab" role="tabpanel" id={tabPanelId("profit")} aria-labelledby={tabId("profit")}>
         <ProfitPanel t={t} locale={locale} dateFormat={dateFormat} refreshKey={refreshKey} onChanged={onChanged} notify={notify} />
+      </div>
+      )}
+
+      {tab === "prices" && (
+      <div className="report-tab" role="tabpanel" id={tabPanelId("prices")} aria-labelledby={tabId("prices")}>
+        <PriceHistoryPanel t={t} locale={locale} dateFormat={dateFormat} items={items} refreshKey={refreshKey} notify={notify} />
       </div>
       )}
 
