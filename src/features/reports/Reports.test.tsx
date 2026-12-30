@@ -120,7 +120,7 @@ describe("Backup preview redesign", () => {
     const onConfirm = vi.fn();
     render(
       <BackupPreviewCard
-        t={t} locale="en" title={t.importPreview} busy={false}
+        t={t} locale="en" title={t.restoreBackup} busy={false}
         understood={false} onUnderstood={vi.fn()} onConfirm={onConfirm} onCancel={vi.fn()}
         preview={{
           path: "/tmp/bazar-ledger-dummy-1-month.bazarledger", format: "bazar-ledger-backup",
@@ -131,6 +131,7 @@ describe("Backup preview redesign", () => {
         }}
       />,
     );
+    expect(screen.getByRole("dialog", { name: t.restoreBackup })).toBeTruthy();
     expect(screen.getByText("bazar-ledger-dummy-1-month.bazarledger")).toBeTruthy();
     expect(screen.getByText(t.farmers)).toBeTruthy();
     expect(screen.getByText("20")).toBeTruthy();
@@ -142,7 +143,7 @@ describe("Backup preview redesign", () => {
     expect(screen.getByText(t.replaceWarningTitle)).toBeTruthy();
     expect(screen.getByText("Rahim Traders")).toBeTruthy();
     expect(screen.getByText(t.loginChangesWarning)).toBeTruthy();
-    const replace = screen.getByRole("button", { name: t.replaceData }) as HTMLButtonElement;
+    const replace = screen.getByRole("button", { name: t.restoreThisBackup }) as HTMLButtonElement;
     // Replace stays enabled; pressing it explains the confirmation.
     expect(replace.disabled).toBe(false);
     fireEvent.click(replace);

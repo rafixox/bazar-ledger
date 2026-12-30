@@ -102,15 +102,36 @@ describe("login", () => {
     render(<AuthGate {...base} status={loginStatus} />);
     await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
     expect(await screen.findByText("backup.bazarledger")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: t.restoreBackup })).toBeTruthy();
+    // Login page behind does not move: Sign in and Create account stay.
+    expect(screen.getByRole("button", { name: t.loginButton })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.createLogin })).toBeTruthy();
     expect(screen.queryByText(t.currentData)).toBeNull();
-    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    await user.click(screen.getByRole("button", { name: t.restoreThisBackup }));
     expect(importBackupFile).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: new RegExp(t.importUnderstand) }));
-    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    await user.click(screen.getByRole("button", { name: t.restoreThisBackup }));
     expect(await screen.findByText(new RegExp(t.signInAfterRestore))).toBeTruthy();
     expect(importBackupFile).toHaveBeenCalledWith("/tmp/backup.bazarledger", "abc");
     expect(base.onAuthStatusChange).toHaveBeenCalled();
     expect(base.onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it("restore dialog Cancel and Escape return to clean login", async () => {
+    const user = userEvent.setup();
+    previewImportFile.mockResolvedValue(preview(true));
+    render(<AuthGate {...base} status={loginStatus} />);
+    await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
+    expect(await screen.findByRole("dialog", { name: t.restoreBackup })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t.cancel }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("backup.bazarledger")).toBeNull();
+    expect(screen.getByRole("button", { name: t.loginButton })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
+    expect(await screen.findByRole("dialog", { name: t.restoreBackup })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(importBackupFile).not.toHaveBeenCalled();
   });
 
   it("fresh computer: sign in first, create account is quiet, no forgot", async () => {
@@ -166,7 +187,7 @@ describe("login", () => {
     render(<AuthGate {...base} status={loginStatus} />);
     await user.click(screen.getByRole("button", { name: new RegExp(t.restoreBackup) }));
     await user.click(await screen.findByRole("checkbox", { name: new RegExp(t.importUnderstand) }));
-    await user.click(screen.getByRole("button", { name: t.replaceData }));
+    await user.click(screen.getByRole("button", { name: t.restoreThisBackup }));
     expect(await screen.findByText(t.noAccountSignIn)).toBeTruthy();
     expect(screen.getByRole("button", { name: t.createLogin })).toBeTruthy();
     expect(base.onUnlocked).not.toHaveBeenCalled();

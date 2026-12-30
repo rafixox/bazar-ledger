@@ -3,7 +3,7 @@ import { api, type AuthStatus, type BackupPreview } from "../../shared/api/clien
 import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { TextField } from "../../shared/validation/Field";
 import { LogoMark, UploadIcon } from "../../shared/ui/icons";
-import { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
+import { BackupRestoreDialog } from "../../shared/backup/BackupPreviewCard";
 import { LoginUpdate } from "../../shared/update/LoginUpdate";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import type { ThemePreference } from "../../shared/theme/theme";
@@ -294,32 +294,30 @@ export function AuthGate(props: Props) {
           <div className="auth-restore">
             <p className="hint">{t.exportNeedsSignIn}</p>
             {restoreMessage && <p className="hint" role="status">{restoreMessage}</p>}
-            {!restorePreview && (
-              <button
-                type="button"
-                className="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void api
-                    .previewImportFile()
-                    .then((preview) => {
-                      setRestorePreview(preview);
-                      setRestoreUnderstood(false);
-                    })
-                    .catch((error) => setErrors({ form: errorText(error, t) }))
-                    .finally(() => setBusy(false));
-                }}
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void api
+                  .previewImportFile()
+                  .then((preview) => {
+                    setRestorePreview(preview);
+                    setRestoreUnderstood(false);
+                  })
+                  .catch((error) => setErrors({ form: errorText(error, t) }))
+                  .finally(() => setBusy(false));
+              }}
               >
-                <UploadIcon size={14} /> {t.restoreBackup}
-              </button>
-            )}
+              <UploadIcon size={14} /> {t.restoreBackup}
+            </button>
             {restorePreview && (
-              <BackupPreviewCard
+              <BackupRestoreDialog
                 t={t}
                 locale={props.locale}
                 dateFormat={props.dateFormat}
-                title={t.importPreview}
+                title={t.restoreBackup}
                 preview={restorePreview}
                 understood={restoreUnderstood}
                 onUnderstood={setRestoreUnderstood}

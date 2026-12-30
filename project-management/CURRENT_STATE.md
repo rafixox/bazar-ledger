@@ -1,7 +1,25 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.8.2 stale version label fix)
+Last updated: 2026-12-30 (v0.8.3 restore preview dialog)
 ## Latest (2026-12-30)
+
+v0.8.3 restore preview dialog (TASK-474, DONE): owner Mac screenshot
+showed backup file details expanded inline below Sign in, pushing the
+login page down. Backup preview/import/restore is now a proper dialog
+everywhere: login Restore backup, Backup drawer import, automatic
+backup restore, and cloud download preview. Title Restore backup,
+file, created, app/data version, store, sale dates, compact record
+counts, money summary, replace warning, understood checkbox, exact
+Restore this backup beside Cancel, Escape/backdrop cancel, Tab trap,
+focus return, body scrolls inside only, no visible scrollbar, small
+800x550 Extra large fits. Login page does not move; Cancel returns to
+clean login. Audit: no other inline preview/confirmation expansion
+remains; duplicate warnings and merge confirmation already live
+inside dialogs; search/filters and counter stay inline. Cargo 102,
+pnpm 182. Screenshots: docs/screenshots/restore-dialog-*.png.
+Report: phase-reports/2026-12-30-restore-dialog.md. Owner Mac
+retest: update, Restore backup on login, dialog opens, Cancel and
+Escape leave login unchanged, restore dummy after exporting real.
 
 v0.8.2 stale displayed version fix (TASK-473, DONE): owner Mac
 screenshot showed Settings, App updates "latest version (v0.6.0)" on

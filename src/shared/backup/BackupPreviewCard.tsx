@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { BackupPreview } from "../api/client";
 import { formatCount, formatMoney, localizeDigits, type Locale, type MessageKey } from "../i18n/messages";
 import { Checkbox } from "../ui/Checkbox";
@@ -10,14 +10,20 @@ import {
 } from "../date/dateFormat";
 import { focusField } from "../validation/validation";
 import { AlertIcon, ShieldIcon } from "../ui/icons";
+import { useModalFocus } from "../ui/useModalFocus";
 
-export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel, showCurrent = true }: {
+/** Restore confirmation dialog (owner screenshot 2026-12-30): backup
+ * file details open over the page, never expand inline and push the
+ * login or Backup page down. Escape/backdrop cancel, Tab is trapped,
+ * focus returns to the button that opened it, body scrolls inside
+ * the dialog only. */
+export function BackupRestoreDialog({ t, locale, dateFormat, timeFormat, title, preview, understood, onUnderstood, busy, onConfirm, onCancel, showCurrent = true }: {
   t: Record<MessageKey, string>; locale: Locale; dateFormat?: DateFormatPreference | undefined; timeFormat?: TimeFormatPreference | undefined; title: string; preview: BackupPreview;
   understood: boolean; onUnderstood: (value: boolean) => void; busy: boolean;
   onConfirm: () => void; onCancel: () => void; showCurrent?: boolean;
 }) {
   const [confirmAttempted, setConfirmAttempted] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useModalFocus<HTMLDivElement>(() => { if (!busy) onCancel(); });
   const filename = preview.path.split(/[\\/]/).pop() ?? preview.path;
   const summary = preview.summary;
   const current = preview.current_summary;
@@ -27,7 +33,7 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
   const range = summary.first_business_date
     ? summary.first_business_date === summary.last_business_date
       ? formatDisplayDate(summary.first_business_date, locale, dateFormat)
-      : `${formatDisplayDate(summary.first_business_date, locale, dateFormat)} to ${formatDisplayDate(summary.last_business_date, locale, dateFormat)}`
+      : `${formatDisplayDate(summary.first_business_date, locale, dateFormat)} – ${formatDisplayDate(summary.last_business_date, locale, dateFormat)}`
     : t.noBusinessData;
   const counts = [
     [t.farmers, summary.counts.farmers],
@@ -46,7 +52,14 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
     [t.wholesalerOutstanding, current.wholesaler_outstanding, summary.wholesaler_outstanding],
   ] as const;
   return (
-    <div className="preview-card backup-preview" role="group" aria-label={title} ref={cardRef}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onCancel();
+      }}
+    >
+    <div className="modal-panel backup-dialog backup-preview" role="dialog" aria-modal="true" aria-label={title} ref={cardRef}>
       <div className="backup-preview-head">
         <span className="backup-preview-icon" aria-hidden="true"><ShieldIcon size={20} /></span>
         <div>
@@ -54,6 +67,7 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
           <p className="backup-filename" title={preview.path}>{filename}</p>
         </div>
       </div>
+      <div className="backup-dialog-body">
       <dl className="backup-meta">
         <div><dt>{t.created}</dt><dd>{created}</dd></div>
         <div><dt>{t.appVersion}</dt><dd>{preview.app_version ? localizeDigits(preview.app_version) : "-"}</dd></div>
@@ -96,11 +110,12 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
           </ol>
         </div>
       </div>
+      </div>
       <div className="confirm-row">
         <Checkbox label={t.importUnderstand} checked={understood} field="confirm" error={confirmAttempted && !understood ? t.valConfirmImport : undefined} onChange={onUnderstood} />
       </div>
       <div className="action-row dialog-actions">
-        <button className="ghost" onClick={onCancel}>{t.cancel}</button>
+        <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</button>
         <button
           className="primary danger-solid"
           disabled={busy}
@@ -113,10 +128,12 @@ export function BackupPreviewCard({ t, locale, dateFormat, timeFormat, title, pr
             onConfirm();
           }}
         >
-          {t.replaceData}
+          {t.restoreThisBackup}
         </button>
       </div>
     </div>
+    </div>
   );
 }
-
+/** Backwards-compatible name; this is a dialog, not an inline card. */
+export const BackupPreviewCard = BackupRestoreDialog;

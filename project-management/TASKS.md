@@ -429,3 +429,14 @@ For each substantial task, add or link a detail section:
   frontend. Evidence: phase-reports/2026-12-30-version-source.md,
   docs/screenshots/settings-app-updates-v082.png. Cargo 102,
   pnpm 180. Released in v0.8.2; owner Mac retest pending.
+
+- [x] TASK-474 `DONE` - Restore preview dialog: owner screenshot
+  showed backup details expanded inline on login. Backup preview,
+  import, automatic restore, and cloud download preview now open in
+  a proper dialog (title, file, created, versions, store, dates,
+  compact counts, money, warning, Restore this backup beside
+  Cancel, Escape/backdrop, focus trap/return, internal scroll, no
+  visible scrollbar, small Extra large). Login does not move.
+  Evidence: phase-reports/2026-12-30-restore-dialog.md,
+  docs/screenshots/restore-dialog-*.png. Cargo 102, pnpm 182.
+  Released in v0.8.3; owner Mac retest pending.

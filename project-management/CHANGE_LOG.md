@@ -1,5 +1,13 @@
 # Change Log
 
+## 2026-12-30 - v0.8.3 restore preview dialog
+
+- Backup file details no longer expand inline on the login page.
+  Restore backup opens a proper dialog on login, in Backup and
+  restore, for automatic backups, and for cloud download preview,
+  with compact counts, replace warning, and Restore this backup
+  beside Cancel. Escape or Cancel returns to the unchanged page.
+
 ## 2026-12-30 - v0.8.2 stale version label fix
 
 - Settings, drawer, and App health no longer show v0.6.0 on a new

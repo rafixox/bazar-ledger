@@ -213,3 +213,11 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   button that never overwrites an existing account or data. The app is
   proprietary, Copyright (c) 2026 Sebastian, all rights reserved; do
   not add MIT, Apache, or other open-source claims for Bazar Ledger.
+- Input/preview/confirmation dialogs (owner, 2026-12-30): any action
+  needing input, a file preview, or a confirmation opens in a proper
+  dialog over the page, never expands inline and pushes the page
+  down. This includes backup restore preview on login, in Backup
+  and restore, automatic backups, and cloud download preview.
+  Search/filter inputs and the New sale counter workspace stay
+  inline. Dialogs trap Tab, Escape/backdrop cancel, focus returns
+  to the opener, body scrolls inside only, no visible scrollbar.

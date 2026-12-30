@@ -1,0 +1,38 @@
+# Restore preview dialog (v0.8.3, TASK-474)
+
+Owner Mac screenshot 2026-12-30: backup file details expanded inline
+below Sign in and Create account, long counts pushing the import
+action below the fold. "show on proper dialog".
+
+## Change
+- Shared BackupRestoreDialog replaces the inline BackupPreviewCard
+  rendering: modal backdrop, role dialog, aria-modal, title Restore
+  backup, filename, created, app version, data version, sale dates,
+  store, login warning, compact record-count grid, money summary
+  (current vs after in drawer, after only on login), replace warning,
+  understood checkbox with validation, exact primary Restore this
+  backup (এই ব্যাকআপ রিস্টোর করুন) beside Cancel.
+- Used by login Restore backup, Backup drawer import, automatic
+  backup restore. Cloud download preview in SyncSettings converted
+  to the same dialog pattern with replace warning.
+- Escape and backdrop cancel (not while busy), Tab trapped, focus
+  returns to opener, head/actions fixed, body scrolls inside only,
+  no visible scrollbar, max 4px radius, 800x550 Extra large fits.
+- Login Restore button stays in place; page behind never moves or
+  grows; Cancel returns to clean login.
+- Audit: remaining preview/confirmation surfaces already live in
+  dialogs (duplicate warning in enrollment dialog, merge confirm in
+  master dialog, ConfirmDialog/InputDialog/ReasonDialog elsewhere).
+  Search/filter inputs and New sale counter stay inline by rule.
+- AGENTS.md records the dialog rule.
+
+## Evidence
+- Screenshots (fictional dummy data, real components):
+  docs/screenshots/restore-dialog-login-english.png,
+  restore-dialog-login-bangla-dark.png,
+  restore-dialog-small-extra.png,
+  restore-dialog-backup-drawer.png. Harness deleted after capture.
+- Tests: AuthGate dialog open/login unchanged/Cancel/Escape/restore
+  confirm; BackupRestore dialog Escape cancel + confirm restores;
+  Reports preview dialog labels/checkbox gate. pnpm 182 passed,
+  lint/typecheck/build green. Cargo fmt/clippy/test 102 passed.

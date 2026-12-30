@@ -3484,6 +3484,25 @@ textarea { min-height: calc(var(--field-h) * 2); }
 .input-dialog-head small { color: var(--muted); }
 .input-dialog-body { display: grid; gap: var(--space-3); }
 .input-dialog .dialog-actions { margin-top: var(--space-4); }
+/* Backup restore dialog (owner screenshot 2026-12-30): file details
+   in a proper dialog over login/Backup, page behind never moves.
+   Head and actions stay put, body scrolls inside only, no visible
+   scrollbar (global rule), compact counts, small/Extra large fit. */
+.backup-dialog { width: min(44rem, 96vw); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.backup-dialog .backup-preview-head { flex: none; }
+.backup-dialog-body { display: grid; gap: var(--gap-section); overflow-y: auto; min-height: 0; padding: 2px; }
+.backup-dialog .backup-meta, .backup-dialog .backup-counts { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: var(--gap-button); }
+.backup-dialog .backup-meta div, .backup-dialog .backup-counts div { padding: var(--space-2) var(--space-3); }
+.backup-dialog .backup-counts dd { font-size: calc(16px * var(--font-scale, 1)); }
+.backup-dialog .backup-money { min-width: 0; width: 100%; }
+.backup-dialog .backup-money th, .backup-dialog .backup-money td { padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+.backup-dialog .confirm-row { flex: none; }
+.backup-dialog .dialog-actions { flex: none; }
+@media (max-width: 640px) {
+  .backup-dialog { width: calc(100vw - var(--space-4)); }
+  .backup-dialog .backup-meta, .backup-dialog .backup-counts { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+}
+
 
 /* Price change graph (owner 2026-12-30): custom SVG in the design
    system, app color line, light gridlines, min/max band, max 4px

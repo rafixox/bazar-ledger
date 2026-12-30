@@ -17,7 +17,7 @@ import {
   type TimeFormatPreference,
 } from "../../shared/date/dateFormat";
 import { useBusy } from "../../shared/ui/useBusy";
-import { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
+import { BackupRestoreDialog } from "../../shared/backup/BackupPreviewCard";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { DownloadIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
 
@@ -141,12 +141,12 @@ export function BackupRestore({
         </div>
         <p className="hint">{t.cloudSyncInSettings}</p>
         {preview && (
-          <BackupPreviewCard
+          <BackupRestoreDialog
             t={t}
             locale={locale}
             dateFormat={dateFormat}
             timeFormat={timeFormat}
-            title={t.importPreview}
+            title={t.restoreBackup}
             preview={preview}
             understood={understood}
             onUnderstood={setUnderstood}
@@ -197,7 +197,7 @@ export function BackupRestore({
           )}
         </ul>
         {autoPreview && (
-          <BackupPreviewCard
+          <BackupRestoreDialog
             t={t}
             locale={locale}
             dateFormat={dateFormat}

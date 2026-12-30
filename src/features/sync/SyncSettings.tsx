@@ -12,6 +12,40 @@ import { Checkbox } from "../../shared/ui/Checkbox";
 import { TextField } from "../../shared/validation/Field";
 import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 import { formatDisplayDate, storedDateFormat } from "../../shared/date/dateFormat";
+import { useModalFocus } from "../../shared/ui/useModalFocus";
+
+
+/** Cloud download preview as a proper dialog (owner rule 2026-12-30):
+ * never expands inline inside Settings and pushes the page down. */
+function SyncPreviewDialog({ t, preview, busy, onCancel, onConfirm }: {
+  t: Record<MessageKey, string>; preview: BackupPreview; busy: boolean;
+  onCancel: () => void; onConfirm: () => void;
+}) {
+  const panelRef = useModalFocus<HTMLDivElement>(() => { if (!busy) onCancel(); });
+  return (
+    <div className="modal-backdrop" role="presentation"
+      onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
+      <div className="modal-panel backup-dialog" role="dialog" aria-modal="true"
+        aria-label={t.syncPreviewTitle} ref={panelRef}>
+        <div className="backup-preview-head"><div><h3>{t.syncPreviewTitle}</h3></div></div>
+        <div className="backup-dialog-body">
+          <p className="hint">
+            {formatCount(preview.counts.parties)} · {formatCount(preview.counts.sales)} ·{" "}
+            {preview.summary.first_business_date ? formatDisplayDate(preview.summary.first_business_date, numberLocale(), storedDateFormat()) : ""} –{" "}
+            {preview.summary.last_business_date ? formatDisplayDate(preview.summary.last_business_date, numberLocale(), storedDateFormat()) : ""}
+          </p>
+          <p className="hint" role="alert"><strong>{t.replaceWarningTitle}</strong> {t.replaceWarningStep1} {t.replaceWarningStep2}</p>
+        </div>
+        <div className="action-row dialog-actions">
+          <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</button>
+          <button type="button" className="primary danger-solid" disabled={busy} onClick={onConfirm}>
+            {t.syncConfirmDownload}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Cloud backup sync settings (Phase A: Google Drive). The owner
@@ -272,37 +306,19 @@ export function SyncSettings({
             </ul>
           )}
           {preview && (
-            <div className="preview-card">
-              <h3>{t.syncPreviewTitle}</h3>
-              <p className="hint">
-                {formatCount(preview.counts.parties)} · {formatCount(preview.counts.sales)} ·{" "}
-                {preview.summary.first_business_date ? formatDisplayDate(preview.summary.first_business_date, numberLocale(), storedDateFormat()) : ""} –{" "}
-                {preview.summary.last_business_date ? formatDisplayDate(preview.summary.last_business_date, numberLocale(), storedDateFormat()) : ""}
-              </p>
-              <div className="action-row">
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => setPreview(null)}
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  type="button"
-                  className="primary danger-action"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await api.syncDownloadConfirm(preview.file_sha256);
-                      setPreview(null);
-                      onImported();
-                    })
-                  }
-                >
-                  {t.syncConfirmDownload}
-                </button>
-              </div>
-            </div>
+            <SyncPreviewDialog
+              t={t}
+              preview={preview}
+              busy={busy}
+              onCancel={() => setPreview(null)}
+              onConfirm={() =>
+                void run(async () => {
+                  await api.syncDownloadConfirm(preview.file_sha256);
+                  setPreview(null);
+                  onImported();
+                })
+              }
+            />
           )}
         </>
       )}
