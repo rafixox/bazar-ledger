@@ -387,7 +387,7 @@ h1{{font-size:22px;margin:0 0 8px}} p{{color:#584e74;line-height:1.5}}
 
 fn phone_page(bn: bool, kind: &str) -> String {
     let square = kind == "party";
-    let (title, take, retake, send, done, hint, close, closed_title) = if bn {
+    let (title, take, retake, send, done, hint, close, closed_title, bad_photo) = if bn {
         (
             "ছবি পাঠান",
             "ছবি তুলুন",
@@ -397,6 +397,7 @@ fn phone_page(bn: bool, kind: &str) -> String {
             "ছবিটি সরাসরি কম্পিউটারে যাবে। কোথাও আপলোড হবে না।",
             "সেশন বন্ধ করুন",
             "সেশন বন্ধ হয়েছে",
+            "এই ছবিটি খোলা যায়নি। আবার ছবি তুলুন, অথবা JPG ছবি বেছে নিন।",
         )
     } else {
         (
@@ -408,6 +409,7 @@ fn phone_page(bn: bool, kind: &str) -> String {
             "The photo goes straight to the computer. It is not uploaded anywhere.",
             "Close session",
             "Session closed",
+            "This photo could not be opened. Take the photo again, or choose a JPG photo.",
         )
     };
     let closed = closed_message(bn);
@@ -427,7 +429,7 @@ input{{display:none}}
 <svg width="44" height="44" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="4" fill="#3e2a78"/><g transform="translate(16.8 16.8) scale(0.65)" fill="#fff"><rect x="18" y="20" width="60" height="10"/><rect x="66" y="20" width="10" height="60"/><circle cx="42" cy="56" r="19" fill="none" stroke="#fff" stroke-width="10"/></g></svg><h1 id="title">{title}</h1><p id="hint">{hint}</p>
 <div id="controls">
 <label class="btn" id="take" for="file">{take}</label>
-<input id="file" type="file" accept="image/jpeg,image/png,image/webp" capture="{capture}">
+<input id="file" type="file" accept="image/*" capture="{capture}">
 <canvas id="canvas"></canvas>
 <button id="retake" class="secondary" style="display:none">{retake}</button>
 <button id="send" style="display:none">{send}</button>
@@ -482,6 +484,7 @@ file.addEventListener('change',()=>{{
     canvas.style.display='block';send.style.display='block';retake.style.display='block';
     URL.revokeObjectURL(img.src);
   }};
+  img.onerror=()=>{{done.textContent='{bad_photo}';done.style.display='block';}};
   if(file.files[0])img.src=URL.createObjectURL(file.files[0]);
 }});
 retake.addEventListener('click',()=>file.click());
@@ -572,6 +575,26 @@ mod tests {
         assert!(session.is_closed());
         let upload = request(port, "POST", &format!("/p/{token}/upload"), &[0xFF, 0xD8, 0xFF, 0x00]);
         assert!(upload.contains("410"), "{upload}");
+        session.stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn upload_stores_photo_and_rejects_non_image() {
+        let (session, started) = start_session("receipt_sale", Uuid::new_v4(), true).expect("start");
+        let (port, token) = port_and_token(&started.url);
+        let page = request(port, "GET", &format!("/p/{token}"), &[]);
+        assert!(page.contains("capture=\"environment\""), "{page}");
+        assert!(page.contains("accept=\"image/*\""), "{page}");
+        let bad = request(port, "POST", &format!("/p/{token}/upload"), b"not an image");
+        assert!(bad.contains("400"), "{bad}");
+        let ok = request(
+            port,
+            "POST",
+            &format!("/p/{token}/upload"),
+            &[0xFF, 0xD8, 0xFF, 0x00],
+        );
+        assert!(ok.contains("200"), "{ok}");
+        assert!(session.received.lock().expect("lock").is_some());
         session.stop.store(true, Ordering::Relaxed);
     }
 

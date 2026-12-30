@@ -252,3 +252,18 @@ export const CameraIcon = ({ size }: { size?: number | undefined }) => (
 export const CopyIcon = ({ size }: { size?: number | undefined }) => (
   <Icon size={size}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></Icon>
 );
+
+export const ImageIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m5 17 4.5-4.5 3 3L16 12l3 3" />
+  </Icon>
+);
+
+export const WifiIcon = ({ size }: { size?: number | undefined }) => (
+  <Icon size={size}>
+    <path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.4a4.2 4.2 0 0 1 6 0" />
+    <circle cx="12" cy="19" r="0.8" fill="currentColor" />
+  </Icon>
+);

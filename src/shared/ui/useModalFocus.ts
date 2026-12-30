@@ -23,6 +23,10 @@ export function useModalFocus<T extends HTMLElement>(onClose: () => void, active
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // Only the topmost dialog closes; a chooser opened inside an
+        // edit dialog must not close the edit dialog with it.
+        const panels = document.querySelectorAll(".modal-panel");
+        if (panels.length > 1 && panels[panels.length - 1] !== panelRef.current) return;
         event.preventDefault();
         event.stopPropagation();
         closeRef.current();

@@ -3,7 +3,7 @@ import { api, isDesktop, type Item, type Sale, type StoreProfile } from "../../s
 import { errorText, formatMoney, formatQuantity, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { formatBusinessDateTime, formatDisplayDate, formatDisplayTime, type DateFormatPreference, type TimeFormatPreference } from "../../shared/date/dateFormat";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
-import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
+import { ReceiptPhotoDialog } from "../../shared/party/ReceiptPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { fill } from "../../shared/ui/ConfirmDialog";
 import { SearchInput } from "../../shared/ui/SearchInput";
@@ -282,14 +282,7 @@ export function LiveLedger({
         }}
       />
         {receiptFor && (
-          <WirelessPhotoDialog
-            t={t}
-            kind="receipt_sale"
-            targetId={receiptFor}
-            notify={notify}
-            onClose={() => setReceiptFor(null)}
-            onAccepted={() => notify(t.receiptPhotoSaved)}
-          />
+          <ReceiptPhotoDialog t={t} kind="receipt_sale" targetId={receiptFor} notify={notify} onClose={() => setReceiptFor(null)} />
         )}
       {voiding && (
         <ReasonDialog

@@ -14,7 +14,7 @@ import {
 } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
 import { Enrollment } from "../master-data/Enrollment";
-import { WirelessPhotoDialog } from "../../shared/party/WirelessPhotoDialog";
+import { ReceiptPhotoDialog } from "../../shared/party/ReceiptPhotoDialog";
 import { ReasonDialog } from "../../shared/ui/ReasonDialog";
 import { fill } from "../../shared/ui/ConfirmDialog";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
@@ -662,14 +662,7 @@ export function Payments({
         />
       )}
         {receiptFor && (
-          <WirelessPhotoDialog
-            t={t}
-            kind="receipt_payment"
-            targetId={receiptFor}
-            notify={notify}
-            onClose={() => setReceiptFor(null)}
-            onAccepted={() => notify(t.receiptPhotoSaved)}
-          />
+          <ReceiptPhotoDialog t={t} kind="receipt_payment" targetId={receiptFor} notify={notify} onClose={() => setReceiptFor(null)} />
         )}
       {voiding && (
         <ReasonDialog

@@ -291,6 +291,7 @@ export const api = {
     call<{ state: string; preview_data_url: string | null }>("wireless_photo_status"),
   acceptWirelessPhoto: () => call<void>("accept_wireless_photo"),
   stopWirelessPhoto: () => call<void>("stop_wireless_photo"),
+  setReceiptPhoto: (kind: string, id: string, path: string) => call<void>("set_receipt_photo_file", { kind, id, path }),
   getReceiptPhoto: (kind: string, id: string) => call<PartyPhoto | null>("get_receipt_photo", { kind, id }),
   removeReceiptPhoto: (kind: string, id: string) => call<void>("remove_receipt_photo", { kind, id }),
   getPartyPhoto: (id: string) => call<PartyPhoto | null>("get_party_photo", { id }),

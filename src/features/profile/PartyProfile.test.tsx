@@ -120,7 +120,10 @@ describe("PartyProfile", () => {
     await user.click(screen.getByRole("button", { name: "Edit details" }));
     const dialog = screen.getByRole("dialog", { name: "Edit details" });
     expect(dialog).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Phone camera" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add photo" }));
+    expect(screen.getByRole("button", { name: /Select from this device/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Wi-Fi phone camera/ })).toBeTruthy();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
     const name = screen.getByLabelText(/Name/);
     await user.clear(name);

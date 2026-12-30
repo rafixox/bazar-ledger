@@ -224,6 +224,18 @@ mod tests {
     }
 
     #[test]
+    fn receipt_photo_keeps_frame_and_shrinks_under_cap() {
+        let input = noisy_png(2400, 1600);
+        let processed = process_receipt_photo(&input).unwrap();
+        assert!(processed.data.len() <= 250 * 1024);
+        assert!(processed.width <= 1200 && processed.height <= 1200);
+        assert_ne!(processed.width, processed.height);
+        assert!(!processed.data.windows(4).any(|window| window == b"Exif"));
+        // HEIC magic is not accepted directly; export as JPG first.
+        assert!(process_receipt_photo(b"\x00\x00\x00\x18ftypheic").is_err());
+    }
+
+    #[test]
     fn base64_round_trip_shape() {
         assert_eq!(base64_encode(b"abc"), "YWJj");
         assert_eq!(base64_encode(b"a"), "YQ==");

@@ -208,10 +208,10 @@ async fn pick_party_photo_file(
         .file()
         .set_title(dialog_title(
             locale.as_deref(),
-            "Choose party photo",
+            "Choose photo",
             "ছবি বেছে নিন",
         ))
-        .add_filter("Photo", &["jpg", "jpeg", "png", "webp"])
+        .add_filter("Photo", &["jpg", "jpeg", "png", "webp", "heic", "heif"])
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -238,6 +238,38 @@ fn set_party_photo(
     let bytes = std::fs::read(&path)
         .map_err(|_| "validation: photo file could not be read; choose it again".to_string())?;
     state.service.set_party_photo(id, &bytes).map_err(map_error)
+}
+
+fn read_photo_file(path: &str) -> Result<Vec<u8>, String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|_| "validation: photo file could not be read; choose it again".to_string())?;
+    if metadata.len() > 15 * 1024 * 1024 {
+        return Err(
+            "validation: photo file is larger than 15 MB; choose a smaller photo".to_string(),
+        );
+    }
+    std::fs::read(path)
+        .map_err(|_| "validation: photo file could not be read; choose it again".to_string())
+}
+
+/// Receipt photo from a file on this device. Same validation and
+/// optimization pipeline as the Wi-Fi phone photo.
+#[tauri::command]
+fn set_receipt_photo_file(
+    state: State<'_, AppState>,
+    kind: String,
+    id: Uuid,
+    path: String,
+) -> Result<(), String> {
+    require_unlocked(&state)?;
+    if kind != "receipt_sale" && kind != "receipt_payment" {
+        return Err("validation: unknown photo type".to_string());
+    }
+    let bytes = read_photo_file(&path)?;
+    state
+        .service
+        .set_receipt_photo(&kind, id, &bytes)
+        .map_err(map_error)
 }
 
 /// Open a file the app just saved (PDF, backup, CSV) in the system
@@ -1233,6 +1265,7 @@ pub fn run() {
             wireless_photo_status,
             accept_wireless_photo,
             stop_wireless_photo,
+            set_receipt_photo_file,
             get_receipt_photo,
             remove_receipt_photo,
             list_items,

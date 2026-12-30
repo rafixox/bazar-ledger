@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MessageKey } from "../i18n/messages";
-import { ConfirmDialog, fill } from "../ui/ConfirmDialog";
+import { fill } from "../ui/ConfirmDialog";
+import { PhotoChooserDialog } from "./PhotoChooserDialog";
 import { PartyAvatar } from "./PartyAvatar";
 
 interface Props {
@@ -29,21 +30,36 @@ export function PhotoField({
   onWireless,
   onRemove,
 }: Props) {
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
   return (
     <>
-    {confirmRemove && (
-      <ConfirmDialog
+    {chooserOpen && (
+      <PhotoChooserDialog
         t={t}
-        title={t.removePhoto}
-        body={fill(t.removePhotoBody, { name: name || "?" })}
-        confirmLabel={t.removePhoto}
+        title={hasPhoto || pending ? t.changePhoto : t.addPhoto}
+        previewNode={<PartyAvatar partyId={partyId} name={name || "?"} hasPhoto={hasPhoto} size={96} />}
+        hasExisting={hasPhoto || pending}
         busy={busy}
-        onCancel={() => setConfirmRemove(false)}
-        onConfirm={() => {
-          setConfirmRemove(false);
+        wirelessDisabledHint={onWireless ? undefined : t.photoWifiAfterSave}
+        onDevice={() => {
+          setChooserOpen(false);
+          onPick();
+        }}
+        onWireless={
+          onWireless
+            ? () => {
+                setChooserOpen(false);
+                onWireless();
+              }
+            : undefined
+        }
+        onRemove={() => {
+          setChooserOpen(false);
           onRemove();
         }}
+        removeTitle={t.removePhoto}
+        removeBody={fill(t.removePhotoBody, { name: name || "?" })}
+        onClose={() => setChooserOpen(false)}
       />
     )}
     <div className={error ? "field field-invalid" : "field"} data-field="photo">
@@ -52,24 +68,9 @@ export function PhotoField({
         <PartyAvatar partyId={partyId} name={name || "?"} hasPhoto={hasPhoto} size={52} />
         <div className="photo-field-actions">
           <div className="action-row">
-            <button type="button" className="ghost" disabled={busy} onClick={onPick}>
+            <button type="button" className="ghost" disabled={busy} onClick={() => setChooserOpen(true)}>
               {hasPhoto || pending ? t.changePhoto : t.addPhoto}
             </button>
-            {onWireless && (
-              <button type="button" className="ghost" disabled={busy} onClick={onWireless}>
-                {t.wirelessPhoto}
-              </button>
-            )}
-            {(hasPhoto || pending) && (
-              <button
-                type="button"
-                className="ghost danger"
-                disabled={busy}
-                onClick={() => setConfirmRemove(true)}
-              >
-                {t.removePhoto}
-              </button>
-            )}
           </div>
           <small className="hint">{pending ? t.photoChosen : t.photoHint}</small>
         </div>
