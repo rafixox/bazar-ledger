@@ -1,6 +1,7 @@
 use crate::schema::{
-    MIGRATION_V1, MIGRATION_V10, MIGRATION_V11, MIGRATION_V11_COLUMNS, MIGRATION_V2, MIGRATION_V3,
-    MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
+    MIGRATION_V1, MIGRATION_V10, MIGRATION_V11, MIGRATION_V11_COLUMNS, MIGRATION_V12_COLUMNS,
+    MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V8,
+    MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
@@ -13,8 +14,8 @@ use bazar_application::{
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
-    reverse_entry, sale_entries, ChargeBasis, LedgerEntry, Money, Party, PartyKind, Payment,
-    PaymentDirection, PriceRule, Quantity, RecordStatus, Sale, Weight,
+    reverse_entry, sale_entries, ChargeBasis, CommissionMode, LedgerEntry, Money, Party, PartyKind,
+    Payment, PaymentDirection, PriceRule, Quantity, RecordStatus, Sale, Weight,
 };
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -23,6 +24,18 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::Mutex;
 use uuid::Uuid;
+
+type ItemActivityRow = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+);
 
 type ItemActivityGroup = std::collections::BTreeMap<
     (String, String),
@@ -163,6 +176,9 @@ impl SqliteStore {
             if current < 11 {
                 Self::apply_migration_v11(&tx)?;
             }
+            if current < 12 {
+                Self::apply_migration_columns(&tx, MIGRATION_V12_COLUMNS)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
@@ -172,10 +188,18 @@ impl SqliteStore {
     }
 
     fn apply_migration_v11(tx: &Transaction<'_>) -> Result<(), AppError> {
+        Self::apply_migration_columns(tx, MIGRATION_V11_COLUMNS)?;
+        tx.execute_batch(MIGRATION_V11).map_err(storage)
+    }
+
+    fn apply_migration_columns(
+        tx: &Transaction<'_>,
+        columns: &[(&str, &str, &str)],
+    ) -> Result<(), AppError> {
         // Guarded column adds so a database whose user_version was
         // reset (or a partially applied upgrade) migrates again
         // without duplicate-column failure or clobbering snapshots.
-        for (table, column, ddl) in MIGRATION_V11_COLUMNS {
+        for (table, column, ddl) in columns {
             let mut stmt = tx
                 .prepare(&format!("PRAGMA table_info({table})"))
                 .map_err(storage)?;
@@ -190,7 +214,7 @@ impl SqliteStore {
                     .map_err(storage)?;
             }
         }
-        tx.execute_batch(MIGRATION_V11).map_err(storage)
+        Ok(())
     }
 
     fn apply_migration_v4(tx: &Transaction<'_>) -> Result<(), AppError> {
@@ -599,7 +623,7 @@ impl SqliteStore {
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
         let row = conn
             .query_row(
-                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code, EXISTS(SELECT 1 FROM party_photos WHERE party_id=pf.id), EXISTS(SELECT 1 FROM party_photos WHERE party_id=pw.id), t.total_kg, t.commission_total, t.farmer_net_total, t.khajna_total, t.wholesaler_total, t.commission_override_amount, t.commission_override_reason, t.khajna_basis, t.khajna_rate, t.khajna_recipient_name, t.khajna_recipient_kind FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code, EXISTS(SELECT 1 FROM party_photos WHERE party_id=pf.id), EXISTS(SELECT 1 FROM party_photos WHERE party_id=pw.id), t.total_kg, t.commission_total, t.farmer_net_total, t.khajna_total, t.wholesaler_total, t.commission_override_amount, t.commission_override_reason, t.khajna_basis, t.khajna_rate, t.khajna_recipient_name, t.khajna_recipient_kind, t.commission_mode, t.commission_basis, t.commission_rate, t.commission_source FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -628,6 +652,10 @@ impl SqliteStore {
                         row.get::<_, Option<String>>(22)?,
                         row.get::<_, Option<String>>(23)?,
                         row.get::<_, Option<String>>(24)?,
+                        row.get::<_, String>(25)?,
+                        row.get::<_, Option<String>>(26)?,
+                        row.get::<_, Option<String>>(27)?,
+                        row.get::<_, String>(28)?,
                     ))
                 },
             )
@@ -689,6 +717,10 @@ impl SqliteStore {
             created_at: row.5,
             total: parse_money(&row.6)?,
             total_kg: parse_weight(&row.14)?,
+            commission_mode: CommissionMode::parse(&row.25),
+            commission_basis: row.26.as_deref().and_then(ChargeBasis::parse),
+            commission_rate: row.27,
+            commission_source: row.28,
             commission_total: parse_money(&row.15)?,
             farmer_net_total: parse_money(&row.16)?,
             khajna_total: parse_money(&row.17)?,
@@ -807,7 +839,7 @@ impl SqliteStore {
     /// paid instead of a bare movement word (audit 2026-12-28).
     fn arot_settings_conn(conn: &Connection) -> Result<ArotSettings, AppError> {
         let row = conn.query_row(
-            "SELECT commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision FROM arot_settings WHERE id=1",
+            "SELECT commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision,commission_mode FROM arot_settings WHERE id=1",
             [],
             |row| Ok((
                 row.get::<_, i64>(0)?,
@@ -819,10 +851,12 @@ impl SqliteStore {
                 row.get::<_, String>(6)?,
                 row.get::<_, String>(7)?,
                 row.get::<_, i64>(8)?,
+                row.get::<_, String>(9)?,
             )),
         ).optional().map_err(storage)?;
         Ok(match row {
             Some(row) => ArotSettings {
+                commission_mode: CommissionMode::parse(&row.9),
                 commission_enabled: row.0 != 0,
                 commission_basis: ChargeBasis::parse(&row.1).unwrap_or(ChargeBasis::Percent),
                 commission_rate: row.2,
@@ -1213,32 +1247,55 @@ impl SqliteStore {
         Ok(out)
     }
 
-    fn item_activity_conn(
-        conn: &Connection,
-        from: &str,
-        to: &str,
-    ) -> Result<Vec<ItemActivity>, AppError> {
-        let mut stmt = conn
-            .prepare(
-                "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2",
-            )
-            .map_err(storage)?;
-        let rows = stmt
-            .query_map(params![from, to], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
-                    row.get::<_, String>(6)?,
-                ))
-            })
-            .map_err(storage)?;
+    fn group_item_activity(rows: Vec<ItemActivityRow>) -> Result<Vec<ItemActivity>, AppError> {
+        // Item commission must reconcile to the sale header in every
+        // mode. Per-product lines already carry their commission;
+        // full-sale and manual commission live on the header, so the
+        // difference is allocated for reporting only (by kg for a
+        // per-kg full sale, otherwise by line gross), with the last
+        // line taking the rounding remainder. Stored snapshots stay
+        // exactly as charged.
+        let mut by_sale: std::collections::BTreeMap<String, Vec<usize>> =
+            std::collections::BTreeMap::new();
+        for (index, row) in rows.iter().enumerate() {
+            by_sale.entry(row.4.clone()).or_default().push(index);
+        }
+        let mut allocated = vec![Money::zero(); rows.len()];
+        for indexes in by_sale.values() {
+            let header = parse_money(&rows[indexes[0]].7)?;
+            let line_sum = indexes.iter().fold(Money::zero(), |acc, index| {
+                acc + parse_money(&rows[*index].6).unwrap_or(Money::zero())
+            });
+            let difference = header - line_sum;
+            let per_kg = rows[indexes[0]].8.as_deref() == Some("per_kg");
+            let weights: Vec<Decimal> = indexes
+                .iter()
+                .map(|index| {
+                    let row = &rows[*index];
+                    if per_kg {
+                        Decimal::from_str(&row.5).unwrap_or(Decimal::ZERO)
+                    } else {
+                        Decimal::from_str(&row.3).unwrap_or(Decimal::ZERO)
+                    }
+                })
+                .collect();
+            let weight_total: Decimal = weights.iter().copied().sum();
+            let mut assigned = Money::zero();
+            for (position, index) in indexes.iter().enumerate() {
+                let line_commission = parse_money(&rows[*index].6)?;
+                let share = if position + 1 == indexes.len() {
+                    difference - assigned
+                } else if weight_total > Decimal::ZERO {
+                    Money::new(difference.decimal() * weights[position] / weight_total)
+                } else {
+                    Money::new(difference.decimal() / Decimal::from(indexes.len() as i64))
+                };
+                assigned = assigned + share;
+                allocated[*index] = line_commission + share;
+            }
+        }
         let mut grouped: ItemActivityGroup = std::collections::BTreeMap::new();
-        for row in rows {
-            let row = row.map_err(storage)?;
+        for (index, row) in rows.into_iter().enumerate() {
             let quantity = Decimal::from_str(&row.2).map_err(storage)?;
             let entry = grouped.entry((row.0, row.1)).or_insert((
                 Decimal::ZERO,
@@ -1251,7 +1308,7 @@ impl SqliteStore {
             entry.1 = entry.1 + parse_money(&row.3)?;
             entry.2.insert(row.4);
             entry.3 = entry.3 + parse_weight(&row.5)?;
-            entry.4 = entry.4 + parse_money(&row.6)?;
+            entry.4 = entry.4 + allocated[index];
         }
         Ok(grouped
             .into_iter()
@@ -1270,6 +1327,38 @@ impl SqliteStore {
                 },
             )
             .collect())
+    }
+
+    fn item_activity_conn(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<ItemActivity>, AppError> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount,t.commission_total,t.commission_basis FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.rowid",
+            )
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map(params![from, to], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, Option<String>>(8)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut collected = Vec::new();
+        for row in rows {
+            collected.push(row.map_err(storage)?);
+        }
+        Self::group_item_activity(collected)
     }
 
     /// Daily price series for one item. Cancelled sales never count;
@@ -1557,7 +1646,7 @@ impl SqliteStore {
                 "sale" => {
                     let row = conn
                         .query_row(
-                            "SELECT pf.name,pf.code,pw.name,pw.code,t.note,t.status,t.revision,t.farmer_id,t.total,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,t.total_kg,t.khajna_recipient_name FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                            "SELECT pf.name,pf.code,pw.name,pw.code,t.note,t.status,t.revision,t.farmer_id,t.total,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,t.total_kg,t.khajna_recipient_name,t.commission_mode,t.commission_basis,t.commission_rate,t.commission_source FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                             params![source],
                             |row| {
                                 Ok((
@@ -1576,6 +1665,10 @@ impl SqliteStore {
                                     row.get::<_, String>(12)?,
                                     row.get::<_, String>(13)?,
                                     row.get::<_, Option<String>>(14)?,
+                                    row.get::<_, String>(15)?,
+                                    row.get::<_, Option<String>>(16)?,
+                                    row.get::<_, Option<String>>(17)?,
+                                    row.get::<_, String>(18)?,
                                 ))
                             },
                         )
@@ -1593,7 +1686,7 @@ impl SqliteStore {
                         ));
                     }
                     row.map(
-                        |(fname, fcode, wname, wcode, note, status, revision, farmer_id, _, _, _, _, _, _, khajna_recipient_name)| {
+                        |(fname, fcode, wname, wcode, note, status, revision, farmer_id, _, _, _, _, _, _, khajna_recipient_name, commission_mode, commission_basis, commission_rate, commission_source)| {
                             let (name, code) = if farmer_id == entry.party_id.to_string() {
                                 (wname, wcode)
                             } else {
@@ -1610,6 +1703,12 @@ impl SqliteStore {
                                 edited: revision > 1,
                                 cancelled: status == "voided",
                                 gross_total: Some(gross),
+                                commission_mode: Some(CommissionMode::parse(&commission_mode)),
+                                commission_basis: commission_basis
+                                    .as_deref()
+                                    .and_then(ChargeBasis::parse),
+                                commission_rate,
+                                commission_source: Some(commission_source),
                                 commission_total: Some(commission),
                                 farmer_net_total: Some(farmer_net),
                                 khajna_total: Some(khajna),
@@ -1664,7 +1763,7 @@ impl SqliteStore {
             if let Some(mut detail) = detail {
                 if entry.source_type == "sale" {
                     let mut stmt = conn
-                        .prepare("SELECT item_name_snapshot,quantity,unit_name_snapshot,unit_price,total_kg,commission_amount FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
+                        .prepare("SELECT item_name_snapshot,quantity,unit_name_snapshot,unit_price,total_kg,commission_amount,commission_basis,commission_rate,commission_source FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
                         .map_err(storage)?;
                     let lines = stmt
                         .query_map(params![source], |row| {
@@ -1675,12 +1774,24 @@ impl SqliteStore {
                                 row.get::<_, String>(3)?,
                                 row.get::<_, String>(4)?,
                                 row.get::<_, String>(5)?,
+                                row.get::<_, Option<String>>(6)?,
+                                row.get::<_, Option<String>>(7)?,
+                                row.get::<_, String>(8)?,
                             ))
                         })
                         .map_err(storage)?;
                     for line in lines {
-                        let (item_name, quantity, unit_name, unit_price, total_kg, commission) =
-                            line.map_err(storage)?;
+                        let (
+                            item_name,
+                            quantity,
+                            unit_name,
+                            unit_price,
+                            total_kg,
+                            commission,
+                            commission_basis,
+                            commission_rate,
+                            commission_source,
+                        ) = line.map_err(storage)?;
                         detail.lines.push(LedgerDetailLine {
                             item_name,
                             quantity,
@@ -1688,6 +1799,11 @@ impl SqliteStore {
                             unit_price: parse_money(&unit_price)?,
                             total_kg: parse_weight(&total_kg)?,
                             commission_amount: parse_money(&commission)?,
+                            commission_basis: commission_basis
+                                .as_deref()
+                                .and_then(ChargeBasis::parse),
+                            commission_rate,
+                            commission_source,
                         });
                     }
                 }
@@ -2617,8 +2733,9 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let tx = conn.transaction().map_err(storage)?;
             tx.execute(
-                "INSERT INTO arot_settings(id,commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision,updated_at) VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,1,?9) ON CONFLICT(id) DO UPDATE SET commission_enabled=excluded.commission_enabled,commission_basis=excluded.commission_basis,commission_rate=excluded.commission_rate,khajna_enabled=excluded.khajna_enabled,khajna_basis=excluded.khajna_basis,khajna_rate=excluded.khajna_rate,khajna_recipient_name=excluded.khajna_recipient_name,khajna_recipient_kind=excluded.khajna_recipient_kind,revision=arot_settings.revision+1,updated_at=excluded.updated_at",
+                "INSERT INTO arot_settings(id,commission_mode,commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision,updated_at) VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,1,?10) ON CONFLICT(id) DO UPDATE SET commission_mode=excluded.commission_mode,commission_enabled=excluded.commission_enabled,commission_basis=excluded.commission_basis,commission_rate=excluded.commission_rate,khajna_enabled=excluded.khajna_enabled,khajna_basis=excluded.khajna_basis,khajna_rate=excluded.khajna_rate,khajna_recipient_name=excluded.khajna_recipient_name,khajna_recipient_kind=excluded.khajna_recipient_kind,revision=arot_settings.revision+1,updated_at=excluded.updated_at",
                 params![
+                    settings.commission_mode.as_str(),
                     i64::from(settings.commission_enabled),
                     settings.commission_basis.as_str(),
                     settings.commission_rate,
@@ -2973,6 +3090,10 @@ impl Store for SqliteStore {
         })
     }
 
+    fn get_sale(&self, id: Uuid) -> Result<SaleView, AppError> {
+        self.with_conn(|conn| Self::sale_view(conn, id))
+    }
+
     fn post_sale(
         &self,
         sale: Sale,
@@ -2983,8 +3104,8 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             let ts = now();
             tx.execute(
-                "INSERT INTO transactions(id,market_id,business_date,farmer_id,wholesaler_id,total,status,note,revision,device_id,created_at,updated_at,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,commission_override_amount,commission_override_reason,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind) VALUES(?1,?2,?3,?4,?5,?6,'posted',?7,1,?8,?9,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
-                params![sale.id.to_string(), self.market_id().to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id().to_string(), ts, sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind],
+                "INSERT INTO transactions(id,market_id,business_date,farmer_id,wholesaler_id,total,status,note,revision,device_id,created_at,updated_at,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,commission_override_amount,commission_override_reason,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,commission_mode,commission_basis,commission_rate,commission_source) VALUES(?1,?2,?3,?4,?5,?6,'posted',?7,1,?8,?9,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)",
+                params![sale.id.to_string(), self.market_id().to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id().to_string(), ts, sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind, sale.commission_mode.as_str(), sale.commission_basis.map(|v| v.as_str()), sale.commission_rate, sale.commission_source],
             )
             .map_err(storage)?;
             for line in &sale.lines {
@@ -3108,8 +3229,8 @@ impl Store for SqliteStore {
                 )?;
             }
             tx.execute(
-                "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7,total_kg=?8,commission_total=?9,farmer_net_total=?10,khajna_total=?11,wholesaler_total=?12,commission_override_amount=?13,commission_override_reason=?14,khajna_basis=?15,khajna_rate=?16,khajna_recipient_name=?17,khajna_recipient_kind=?18 WHERE id=?19",
-                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind, sale.id.to_string()],
+                "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7,total_kg=?8,commission_total=?9,farmer_net_total=?10,khajna_total=?11,wholesaler_total=?12,commission_override_amount=?13,commission_override_reason=?14,khajna_basis=?15,khajna_rate=?16,khajna_recipient_name=?17,khajna_recipient_kind=?18,commission_mode=?19,commission_basis=?20,commission_rate=?21,commission_source=?22 WHERE id=?23",
+                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind, sale.commission_mode.as_str(), sale.commission_basis.map(|v| v.as_str()), sale.commission_rate, sale.commission_source, sale.id.to_string()],
             )
             .map_err(storage)?;
             tx.execute(
@@ -3588,7 +3709,7 @@ impl Store for SqliteStore {
 
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
+                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount,t.commission_total,t.commission_basis FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3) ORDER BY t.business_date,t.created_at,t.id,l.rowid"
                 ))
                 .map_err(storage)?;
             let rows = stmt
@@ -3601,39 +3722,17 @@ impl Store for SqliteStore {
                         row.get::<_, String>(4)?,
                         row.get::<_, String>(5)?,
                         row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, Option<String>>(8)?,
                     ))
                 })
                 .map_err(storage)?;
-            let mut grouped: ItemActivityGroup = std::collections::BTreeMap::new();
+            let mut collected = Vec::new();
             for row in rows {
-                let row = row.map_err(storage)?;
-                let quantity = Decimal::from_str(&row.2).map_err(storage)?;
-                let entry = grouped.entry((row.0, row.1)).or_insert((
-                    Decimal::ZERO,
-                    Money::zero(),
-                    std::collections::HashSet::new(),
-                    Weight::zero(),
-                    Money::zero(),
-                ));
-                entry.0 += quantity;
-                entry.1 = entry.1 + parse_money(&row.3)?;
-                entry.2.insert(row.4);
-                entry.3 = entry.3 + parse_weight(&row.5)?;
-                entry.4 = entry.4 + parse_money(&row.6)?;
+                collected.push(row.map_err(storage)?);
             }
             drop(stmt);
-            let item_summary = grouped
-                .into_iter()
-                .map(|((item_name, unit_name), (quantity, total, sale_ids, total_kg, commission_total))| ItemActivity {
-                    item_name,
-                    unit_name,
-                    quantity: quantity.normalize().to_string(),
-                    total,
-                    sale_count: sale_ids.len() as i64,
-                    total_kg,
-                    commission_total,
-                })
-                .collect();
+            let item_summary = Self::group_item_activity(collected)?;
 
             let price_rules = if party.kind == PartyKind::Wholesaler {
                 let mut stmt = conn
@@ -4160,7 +4259,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,''),l.total_kg,t.total_kg,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,COALESCE(t.khajna_recipient_name,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.id",
+                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,''),l.total_kg,t.total_kg,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,COALESCE(t.khajna_recipient_name,''),t.commission_mode,COALESCE(t.commission_basis,''),COALESCE(t.commission_rate,''),t.commission_source,l.commission_amount FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.id",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -4185,6 +4284,11 @@ impl Store for SqliteStore {
                         row.get::<_, String>(16)?,
                         row.get::<_, String>(17)?,
                         row.get::<_, String>(18)?,
+                        row.get::<_, String>(19)?,
+                        row.get::<_, String>(20)?,
+                        row.get::<_, String>(21)?,
+                        row.get::<_, String>(22)?,
+                        row.get::<_, String>(23)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -4200,11 +4304,11 @@ impl Store for SqliteStore {
                 format!("\"{}\"", guarded.replace('"', "\"\""))
             };
             let mut csv = String::from(
-                "\u{feff}business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status,note,line_total_kg,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,khajna_recipient\n",
+                "\u{feff}business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status,note,line_total_kg,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,khajna_recipient,commission_mode,commission_basis,commission_rate,commission_source,line_commission_amount\n",
             );
             for row in rows {
                 let row = row.map_err(storage)?;
-                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11, row.12, row.13, row.14, row.15, row.16, row.17, row.18];
+                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11, row.12, row.13, row.14, row.15, row.16, row.17, row.18, row.19, row.20, row.21, row.22, row.23];
                 csv.push_str(&fields.iter().map(|field| escape(field)).collect::<Vec<_>>().join(","));
                 csv.push('\n');
             }

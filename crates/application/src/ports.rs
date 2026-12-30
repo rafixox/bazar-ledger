@@ -132,6 +132,7 @@ pub trait Store: Send + Sync {
     fn price_rules(&self) -> Result<Vec<PriceRule>, AppError>;
     fn item_name(&self, id: Uuid) -> Result<String, AppError>;
     fn unit_name(&self, id: Uuid) -> Result<String, AppError>;
+    fn get_sale(&self, id: Uuid) -> Result<SaleView, AppError>;
     fn post_sale(
         &self,
         sale: Sale,

@@ -1,6 +1,18 @@
 # Project Progress
 
-Last updated: 2026-12-30 (feature/arot-profit IN_REVIEW)
+Last updated: 2026-12-30 (commission modes IN_REVIEW, v0.8.1 next)
+
+## 2026-12-30 commission per product or full sale (IN_REVIEW)
+
+Owner: commission is on every product or on the full sale, add both
+options. Settings, Arot Commission calculation: Per product (item,
+farmer, default precedence, line commission in preview/ledger/receipt/
+PDF) or Full sale (one commission on total kg/gross, farmer then
+default, item rates not used, said plainly). New sales only on switch,
+schema v12 snapshots, edit keeps original mode/rates unless changed
+with reason and audit, cancel reverses, mixed profit/profile totals
+reconcile. Cargo 102, pnpm 177. Report:
+phase-reports/2026-12-30-commission-modes.md.
 
 ## 2026-12-30 price change graph (IN_REVIEW, same branch)
 

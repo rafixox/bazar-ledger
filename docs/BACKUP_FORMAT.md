@@ -67,7 +67,9 @@ still apply.
 Local backups include arot settings, kg weights, snapshots, operator
 entries, khajna payouts, and their photos; preview counts include
 receipt/operator/payout photos, operator entries, and khajna payouts.
-Old backups migrate to schema v11 with rates off/0 and old sales at
-0 kg/0 charge. Cloud copies strip party photos, receipt/operator/
+Old backups migrate to schema v12: pre-arot backups get rates off/0 and
+old sales at 0 kg/0 charge; v0.8.0 backups keep their rates and sales,
+with commission calculation `per_product` as before. Full-sale sales
+keep their one header commission snapshot in the backup. Cloud copies strip party photos, receipt/operator/
 payout photos, sessions, and app users (password/recovery hashes)
 before upload; local backup files keep photos and login.

@@ -144,7 +144,7 @@ Tests and diagnostics must verify:
 - Report totals reconcile with source records.
 - Importing a backup replaces data atomically after validation; a corrupt file changes nothing.
 
-## 13. Arot commission, khajna, and profit (review branch)
+## 13. Arot commission, khajna, and profit
 
 See `docs/AROT_PROFIT_PLAN.md` for cited research. Defaults are off/0;
 old sales stay 0 kg, 0 commission, 0 khajna. Dhalta is off: no extra
@@ -152,9 +152,18 @@ kg or money is deducted.
 
 - Farmer net = gross − commission. Ledger: `+gross`, `−commission`.
 - Wholesaler total = gross + khajna. Ledger: `+gross`, `+khajna`.
-- Commission precedence: manual amount with reason, farmer override,
-  item override, global setting, otherwise 0. Basis: percent or
-  taka per kg. Commission never exceeds gross.
+- Commission calculation is chosen in Settings, Arot. Per product:
+  manual amount with reason, then per line item override, farmer
+  override, global setting, otherwise 0. Full sale: manual amount with
+  reason, then farmer override, global setting, otherwise 0; one
+  commission on total gross or total kg and item rates are not used.
+  Basis: percent or taka per kg. Commission never exceeds gross.
+  Switching mode affects new sales only; each sale snapshots mode,
+  basis, rate, source, kg, and commission. Editing keeps the original
+  mode and rates unless changed in the edit dialog with a reason,
+  audited before/after. Mixed-mode profit and profile totals sum the
+  saved header commission; item summaries allocate full-sale/manual
+  commission by kg or gross for reporting only.
 - Kg precedence: item+unit pack override, unit default, missing.
   Per-kg charges block saving when kg is missing. Sale lines store
   kg and commission snapshots; later rate changes do not rewrite them.

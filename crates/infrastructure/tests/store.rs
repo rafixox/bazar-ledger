@@ -62,6 +62,8 @@ fn record_sale(
                 quantity: "10".to_string(),
                 unit_price: Some("400".to_string()),
             }],
+            editing_sale_id: None,
+            commission_mode: None,
             commission_override_amount: None,
             commission_override_reason: None,
         })
@@ -139,6 +141,8 @@ fn price_rule_precedence_applies_in_sale() {
                 quantity: "2".to_string(),
                 unit_price: None,
             }],
+            editing_sale_id: None,
+            commission_mode: None,
             commission_override_amount: None,
             commission_override_reason: None,
         })
@@ -189,7 +193,7 @@ fn persistence_backup_and_restore() {
         store.backup_to(&backup).expect("backup");
         assert_eq!(
             bazar_infrastructure::backup::verify_backup(&backup).expect("verify"),
-            11
+            12
         );
         service
             .create_party(CreateParty {
@@ -245,6 +249,8 @@ fn edit_sale_and_payment_reverse_and_repost_atomically() {
                     quantity: "10".to_string(),
                     unit_price: Some("450".to_string()),
                 }],
+                editing_sale_id: None,
+                commission_mode: None,
                 commission_override_amount: None,
                 commission_override_reason: None,
             },
@@ -340,7 +346,7 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
     let reopened = SqliteStore::open(&db_path).expect("reopen migrates");
     assert_eq!(
         reopened.diagnostics().expect("diagnostics").schema_version,
-        11
+        12
     );
     assert_eq!(
         reopened.get_party(farmer_id).expect("party survives").name,
@@ -379,7 +385,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     let manifest = store_a.export_backup_file(&backup_path).expect("export");
     assert_eq!(manifest.counts.parties, 2);
     assert_eq!(manifest.counts.sales, 1);
-    assert_eq!(manifest.schema_version, 11);
+    assert_eq!(manifest.schema_version, 12);
 
     let store_b = Arc::new(SqliteStore::open(&dir.join("other.db")).expect("store b"));
     let service_b = LedgerService::new(store_b.clone());

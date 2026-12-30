@@ -1,4 +1,4 @@
-use crate::{ChargeBasis, DomainError, Money, PartyKind, Quantity, Weight};
+use crate::{ChargeBasis, CommissionMode, DomainError, Money, PartyKind, Quantity, Weight};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -87,6 +87,14 @@ pub struct Sale {
     #[serde(default)]
     pub total_kg: Weight,
     #[serde(default)]
+    pub commission_mode: CommissionMode,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default = "default_sale_commission_source")]
+    pub commission_source: String,
+    #[serde(default)]
     pub commission_total: Money,
     #[serde(default)]
     pub farmer_net_total: Money,
@@ -108,6 +116,9 @@ pub struct Sale {
     pub khajna_recipient_kind: Option<String>,
     pub status: RecordStatus,
     pub revision: i64,
+}
+fn default_sale_commission_source() -> String {
+    "per_product".to_string()
 }
 impl Sale {
     pub fn new(
@@ -137,6 +148,10 @@ impl Sale {
             lines,
             total,
             total_kg,
+            commission_mode: CommissionMode::PerProduct,
+            commission_basis: None,
+            commission_rate: None,
+            commission_source: "per_product".to_string(),
             commission_total,
             farmer_net_total: total - commission_total,
             khajna_total: Money::zero(),

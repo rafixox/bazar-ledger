@@ -1,5 +1,5 @@
 use bazar_domain::{
-    ChargeBasis, Money, PartyKind, PaymentDirection, Quantity, RecordStatus, Weight,
+    ChargeBasis, CommissionMode, Money, PartyKind, PaymentDirection, Quantity, RecordStatus, Weight,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -129,6 +129,10 @@ pub struct RecordSale {
     pub note: Option<String>,
     pub lines: Vec<SaleLineInput>,
     #[serde(default)]
+    pub editing_sale_id: Option<Uuid>,
+    #[serde(default)]
+    pub commission_mode: Option<CommissionMode>,
+    #[serde(default)]
     pub commission_override_amount: Option<String>,
     #[serde(default)]
     pub commission_override_reason: Option<String>,
@@ -172,6 +176,14 @@ pub struct SaleView {
     pub total: Money,
     #[serde(default)]
     pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_mode: CommissionMode,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default)]
+    pub commission_source: String,
     #[serde(default)]
     pub commission_total: Money,
     #[serde(default)]
@@ -242,6 +254,12 @@ pub struct LedgerDetailLine {
     pub total_kg: Weight,
     #[serde(default)]
     pub commission_amount: Money,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default)]
+    pub commission_source: String,
 }
 
 /// Real detail behind a ledger movement (audit 2026-12-28): a party
@@ -258,6 +276,14 @@ pub struct LedgerDetail {
     pub cancelled: bool,
     #[serde(default)]
     pub gross_total: Option<Money>,
+    #[serde(default)]
+    pub commission_mode: Option<CommissionMode>,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default)]
+    pub commission_source: Option<String>,
     #[serde(default)]
     pub commission_total: Option<Money>,
     #[serde(default)]
@@ -509,6 +535,8 @@ pub struct SetupResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArotSettings {
+    #[serde(default)]
+    pub commission_mode: CommissionMode,
     pub commission_enabled: bool,
     pub commission_basis: ChargeBasis,
     pub commission_rate: String,
@@ -522,6 +550,7 @@ pub struct ArotSettings {
 impl Default for ArotSettings {
     fn default() -> Self {
         Self {
+            commission_mode: CommissionMode::PerProduct,
             commission_enabled: false,
             commission_basis: ChargeBasis::Percent,
             commission_rate: "0".to_string(),
@@ -563,6 +592,10 @@ pub struct SalePreviewLine {
 pub struct SalePreview {
     pub gross_total: Money,
     pub total_kg: Weight,
+    pub commission_mode: CommissionMode,
+    pub commission_basis: Option<ChargeBasis>,
+    pub commission_rate: Option<String>,
+    pub commission_source: String,
     pub commission_total: Money,
     pub farmer_net_total: Money,
     pub khajna_total: Money,

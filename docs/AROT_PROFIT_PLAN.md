@@ -1,8 +1,9 @@
 # Arot profit plan and research
 
-Status: working progress on `feature/arot-profit` for Sebastian's review.
-This branch is not merged and not released. Every rate defaults off or 0.
-Old sales keep 0 kg, 0 commission, and 0 khajna after migration.
+Status: merged in PR #2 and released in v0.8.0. Commission calculation
+choice (per product or full sale) added 2026-12-30 for v0.8.1. Every rate
+defaults off or 0. Old sales keep their saved kg, commission, and khajna;
+sales from before v0.8.0 keep 0 kg, 0 commission, and 0 khajna.
 
 ## What the research shows
 
@@ -112,13 +113,41 @@ For one saved sale:
 - Money wording stays recorded money. The app does not claim the
   operator holds cash unless Sebastian separately decides cash custody.
 
-## Commission precedence
+## Commission calculation: per product or full sale
+
+Settings, Arot has a Commission calculation choice. Switching it affects
+new sales only. Every saved sale snapshots its mode, basis, rate, source,
+kg, and commission, so history never changes when settings change.
+Editing a sale keeps its original mode and rates unless the operator
+changes the mode in the edit dialog; saving then needs a reason and the
+audit record keeps the before and after values.
+
+Per product (প্রতি পণ্যে), the default and the v0.8.0 behaviour:
+
+1. Manual per-sale commission amount, with a required reason.
+2. Item commission override for that line.
+3. Farmer commission override.
+4. Global commission setting, when enabled.
+5. Otherwise 0.
+
+Each line shows its kg, rate, source, and commission in the sale preview,
+live ledger, farmer profile, receipt text, and PDFs.
+
+Full sale (পুরো বিক্রিতে):
 
 1. Manual per-sale commission amount, with a required reason.
 2. Farmer commission override.
-3. Item commission override, line by line.
-4. Global commission setting, when enabled.
-5. Otherwise 0.
+3. Global commission setting, when enabled.
+4. Otherwise 0.
+
+One commission is calculated on the whole sale: percent of total gross,
+or taka per kg on total sale kg. Item commission rates are not used in
+full sale mode, and the settings, sale preview, receipt, and profile say
+so plainly. The sale header snapshots the one basis, rate, and source;
+lines carry no commission amount of their own. Profit and profile item
+summaries allocate that one amount across items by kg (per-kg basis) or
+gross (percent/manual) for reporting only, rounding to the last line, so
+mixed per-product and full-sale history reconciles to the taka.
 
 An override rate of 0 is meaningful: it exempts that farmer or item.
 Commission basis is percent of gross or taka per kg. Commission never
@@ -158,7 +187,11 @@ kg is a warning and profit-per-kg reporting discloses missing-kg sales.
 Nothing is charged until Sebastian enters his own market setup:
 
 1. Settings, Arot: turn commission on only if his arot charges it.
-   Choose percent or taka per kg and enter the rate.
+   Choose Commission calculation: Per product (each item line uses the
+   item rate first, then farmer, then default) or Full sale (one
+   commission on the whole sale; farmer rate first, then default; item
+   rates are not used). Choose percent or taka per kg and enter the
+   rate. Changing the choice affects new sales only.
 2. Settings, Arot: turn khajna on only if his market charges it.
    Choose percent, taka per kg, or fixed amount, enter the rate, and
    name the recipient, for example the samity or ijaradar.
@@ -171,9 +204,9 @@ Nothing is charged until Sebastian enters his own market setup:
 6. Farmer profile, Edit details: enter a farmer commission override
    only for farmers with a different rate, including 0 for no
    commission.
-7. New sale: check gross, total kg, commission, farmer net, khajna,
-   and wholesaler total before saving. Use manual commission only with
-   a reason.
+7. New sale: check gross, total kg, commission (line by line for per
+   product, one line for full sale), farmer net, khajna, and wholesaler
+   total before saving. Use manual commission only with a reason.
 8. Reports, Profit: record expenses and other operator income, record
    khajna payouts to the recipient, and check charged, collected,
    paid, and still owed separately from profit.

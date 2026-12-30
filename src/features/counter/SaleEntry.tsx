@@ -4,6 +4,7 @@ import {
   type Item,
   type Party,
   type PartyKind,
+  type CommissionMode,
   type Sale,
   type SalePreview,
   type Unit,
@@ -25,6 +26,10 @@ import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../
 import { Enrollment } from "../master-data/Enrollment";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
+import {
+  commissionDetailLabel,
+  commissionModeLabel,
+} from "../../shared/arot/commission";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
 import {
@@ -111,6 +116,7 @@ export function SaleEntry({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemoveLine, setConfirmRemoveLine] = useState<number | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
+  const [commissionMode, setCommissionMode] = useState<CommissionMode | null>(null);
   const [manualCommission, setManualCommission] = useState("");
   const [manualReason, setManualReason] = useState("");
   const [preview, setPreview] = useState<SalePreview | null>(null);
@@ -200,6 +206,7 @@ export function SaleEntry({
       setFarmerId(editing.farmer_id);
       setWholesalerId(editing.wholesaler_id);
       setNote(editing.note ?? "");
+      setCommissionMode(editing.commission_mode ?? "per_product");
       setManualCommission(editing.commission_override_amount ?? "");
       setManualReason(editing.commission_override_reason ?? "");
       setLines(
@@ -270,6 +277,8 @@ export function SaleEntry({
             quantity: line.quantity,
             unit_price: line.unitPrice.trim() || null,
           })),
+          editing_sale_id: editing?.id ?? null,
+          commission_mode: editing ? commissionMode : null,
           commission_override_amount: manualCommission.trim() || null,
           commission_override_reason: manualReason.trim() || null,
         })
@@ -288,7 +297,7 @@ export function SaleEntry({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [farmerId, wholesalerId, lines, date, note, manualCommission, manualReason, t]);
+  }, [farmerId, wholesalerId, lines, date, note, commissionMode, editing, manualCommission, manualReason, t]);
 
   async function suggestPrice(line: LineDraft, forWholesalerId: string) {
     if (!line.itemId || !line.unitId || !forWholesalerId || line.manualPrice) return;
@@ -368,6 +377,8 @@ export function SaleEntry({
           quantity: line.quantity,
           unit_price: line.unitPrice.trim() || null,
         })),
+        editing_sale_id: editing?.id ?? null,
+        commission_mode: editing ? commissionMode : null,
         commission_override_amount: manualCommission.trim() || null,
         commission_override_reason: manualReason.trim() || null,
       };
@@ -381,6 +392,7 @@ export function SaleEntry({
       });
       setLines([kept]);
       setNote("");
+      setCommissionMode(null);
       setManualCommission("");
       setManualReason("");
       setPreview(null);
@@ -412,6 +424,7 @@ export function SaleEntry({
       (farmerId !== editing.farmer_id ||
         wholesalerId !== editing.wholesaler_id ||
         note !== (editing.note ?? "") ||
+        commissionMode !== (editing.commission_mode ?? "per_product") ||
         manualCommission !== (editing.commission_override_amount ?? "") ||
         manualReason !== (editing.commission_override_reason ?? "") ||
         lines.length !== editing.lines.length ||
@@ -585,7 +598,12 @@ export function SaleEntry({
               <p className="hint line-kg">
                 {preview.lines[index]?.missing_kg
                   ? t.missingKgWarning
-                  : `${t.totalKg}: ${formatQuantity(preview.lines[index]?.total_kg)} ${t.kg}`}
+                  : `${t.totalKg}: ${formatQuantity(preview.lines[index]?.total_kg)} ${t.kg}${
+                      preview.commission_mode !== "full_sale" &&
+                      Number(preview.lines[index]?.commission_amount ?? 0) > 0
+                        ? ` · ${t.commission}: ${formatMoney(preview.lines[index]?.commission_amount ?? "0")}${commissionDetailLabel(t, preview.lines[index]?.commission_basis, preview.lines[index]?.commission_rate, preview.lines[index]?.commission_source)}`
+                        : ""
+                    }`}
               </p>
             )}
             {lines.length > 1 && (
@@ -619,6 +637,28 @@ export function SaleEntry({
           onBlur={() => validation.touch("note")}
           onChange={setNote}
         />
+        {editing && (
+          <>
+            <SearchableSelect
+              label={t.commissionCalculation}
+              value={commissionMode ?? "per_product"}
+              searchable={false}
+              options={[
+                { value: "per_product", label: t.commissionPerProduct },
+                { value: "full_sale", label: t.commissionFullSale },
+              ]}
+              onChange={(value) => setCommissionMode(value as CommissionMode)}
+            />
+            <p className="hint">
+              {commissionMode === "full_sale"
+                ? t.commissionFullSaleHelp
+                : t.commissionPerProductHelp}
+              {commissionMode !== (editing.commission_mode ?? "per_product")
+                ? ` ${t.commissionModeChangeReason}`
+                : ""}
+            </p>
+          </>
+        )}
         <div className="manual-commission">
           <TextField
             label={t.manualCommission}
@@ -641,11 +681,22 @@ export function SaleEntry({
           <dl className="sale-preview" aria-label={t.newSale}>
             <div><dt>{t.grossTotal}</dt><dd>{formatMoney(preview.gross_total)}</dd></div>
             <div><dt>{t.totalKg}</dt><dd>{formatQuantity(preview.total_kg)} {t.kg}</dd></div>
-            <div><dt>{t.commission}</dt><dd>{formatMoney(preview.commission_total)}</dd></div>
+            <div>
+              <dt>
+                {t.commission} ({commissionModeLabel(t, preview.commission_mode)})
+                {preview.commission_mode === "full_sale"
+                  ? commissionDetailLabel(t, preview.commission_basis, preview.commission_rate, preview.commission_source)
+                  : ""}
+              </dt>
+              <dd>{formatMoney(preview.commission_total)}</dd>
+            </div>
             <div><dt>{t.farmerNet}</dt><dd>{formatMoney(preview.farmer_net_total)}</dd></div>
             <div><dt>{t.khajna}{preview.khajna_recipient_name ? ` (${preview.khajna_recipient_name})` : ""}</dt><dd>{formatMoney(preview.khajna_total)}</dd></div>
             <div><dt>{t.wholesalerTotal}</dt><dd>{formatMoney(preview.wholesaler_total)}</dd></div>
           </dl>
+        )}
+        {preview?.commission_mode === "full_sale" && (
+          <p className="hint">{t.commissionItemRatesIgnored}</p>
         )}
         {preview && preview.missing_kg_count > 0 && (
           <p className="hint">{t.missingKgWarning}</p>

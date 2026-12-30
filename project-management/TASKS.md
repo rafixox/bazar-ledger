@@ -407,3 +407,14 @@ For each substantial task, add or link a detail section:
   price-graph-bangla-dark.png, price-graph-small-extra.png,
   price-graph-selector.png, price-graph-tooltip.png.
   Cargo 98, pnpm 175. Owner Mac retest pending.
+
+- [ ] TASK-472 `IN_REVIEW` - Commission calculation choice: Settings,
+  Arot Per product (item, then farmer, then default, line preview,
+  ledger, receipt, PDF) or Full sale (one commission on total kg or
+  gross, farmer then default, item rates ignored and said plainly).
+  Switch affects new sales only; history snapshots mode/basis/rate/
+  source/kg/commission, schema v12. Edit keeps original mode/rates
+  unless changed with reason and audit; cancel reverses. Mixed-mode
+  profit/profile/item totals reconcile. Evidence:
+  phase-reports/2026-12-30-commission-modes.md,
+  docs/screenshots/commission-*.png. Cargo 102, pnpm 177.

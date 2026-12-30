@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, isDesktop, type ArotSettings as ArotSettingsData, type ChargeBasis } from "../../shared/api/client";
+import { api, isDesktop, type ArotSettings as ArotSettingsData, type ChargeBasis, type CommissionMode } from "../../shared/api/client";
 import { errorText, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { TextField } from "../../shared/validation/Field";
 
 const DEFAULTS: ArotSettingsData = {
+  commission_mode: "per_product",
   commission_enabled: false,
   commission_basis: "percent",
   commission_rate: "0",
@@ -85,6 +86,23 @@ export function ArotSettings({
             checked={draft.commission_enabled}
             onChange={(checked) => setDraft({ ...draft, commission_enabled: checked })}
           />
+          <SearchableSelect
+            label={t.commissionCalculation}
+            value={draft.commission_mode ?? "per_product"}
+            searchable={false}
+            options={[
+              { value: "per_product", label: t.commissionPerProduct },
+              { value: "full_sale", label: t.commissionFullSale },
+            ]}
+            onChange={(value) =>
+              setDraft({ ...draft, commission_mode: value as CommissionMode })
+            }
+          />
+          <p className="hint">
+            {(draft.commission_mode ?? "per_product") === "full_sale"
+              ? t.commissionFullSaleHelp
+              : t.commissionPerProductHelp}
+          </p>
           <SearchableSelect
             label={t.commissionBasis}
             value={draft.commission_basis}

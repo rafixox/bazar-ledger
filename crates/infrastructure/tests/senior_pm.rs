@@ -70,6 +70,8 @@ fn sale(seed: &Seed, date: &str, quantity: &str, price: &str) -> bazar_applicati
                 quantity: quantity.to_string(),
                 unit_price: Some(price.to_string()),
             }],
+            editing_sale_id: None,
+            commission_mode: None,
             commission_override_amount: None,
             commission_override_reason: None,
         })

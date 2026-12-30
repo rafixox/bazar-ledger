@@ -111,6 +111,8 @@ fn main() {
                         unit_price: Some("1850".to_string()),
                     },
                 ],
+                editing_sale_id: None,
+                commission_mode: None,
                 commission_override_amount: None,
                 commission_override_reason: None,
             })
@@ -152,6 +154,8 @@ fn main() {
                 quantity: "20".to_string(),
                 unit_price: Some("650".to_string()),
             }],
+            editing_sale_id: None,
+            commission_mode: None,
             commission_override_amount: None,
             commission_override_reason: None,
         })
@@ -171,6 +175,8 @@ fn main() {
                 quantity: "20".to_string(),
                 unit_price: Some("620".to_string()),
             }],
+            editing_sale_id: None,
+            commission_mode: None,
             commission_override_amount: None,
             commission_override_reason: None,
         })

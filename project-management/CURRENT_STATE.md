@@ -3,6 +3,16 @@
 Last updated: 2026-12-30 (v0.8.0 arot profit + price graph release)
 ## Latest (2026-12-30)
 
+Commission calculation choice (TASK-472, IN_REVIEW for v0.8.1):
+Settings, Arot Per product (item rate, then farmer, then default, line
+by line) or Full sale (one commission on total kg/gross, farmer then
+default, item rates not used and said plainly). New sales only on
+switch; sale snapshots mode/basis/rate/source/kg/commission, schema
+v12, existing data migrates per product. Edit keeps original mode and
+rates unless changed with reason (audited); cancel reverses. Mixed
+history profit/profile/item totals reconcile. Cargo 102, pnpm 177.
+Report: phase-reports/2026-12-30-commission-modes.md.
+
 v0.8.0 merged from PR #2 (`feature/arot-profit`) and released:
 arot profit system plus the price change graph (Reports ->
 Price changes, Master item chart dialog; per-kg normalization

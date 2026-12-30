@@ -4,7 +4,7 @@ use bazar_application::{
     ArotSettings, CreateParty, KhajnaPayoutInput, LedgerService, OperatorEntryInput, RecordPayment,
     RecordSale, SaleLineInput,
 };
-use bazar_domain::{ChargeBasis, PartyKind, PaymentDirection};
+use bazar_domain::{ChargeBasis, CommissionMode, PartyKind, PaymentDirection};
 use bazar_infrastructure::SqliteStore;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -72,6 +72,8 @@ fn sale_input(f: &Fixture, quantity: &str, price: &str) -> RecordSale {
             quantity: quantity.to_string(),
             unit_price: Some(price.to_string()),
         }],
+        editing_sale_id: None,
+        commission_mode: None,
         commission_override_amount: None,
         commission_override_reason: None,
     }
@@ -82,6 +84,7 @@ fn settings(
     khajna: Option<(ChargeBasis, &str)>,
 ) -> ArotSettings {
     ArotSettings {
+        commission_mode: CommissionMode::PerProduct,
         commission_enabled: commission.is_some(),
         commission_basis: commission.map(|c| c.0).unwrap_or(ChargeBasis::Percent),
         commission_rate: commission
@@ -237,7 +240,7 @@ fn per_kg_commission_missing_kg_blocks_and_overrides_win() {
         .preview_sale(sale_input(&f, "10", "400"))
         .expect("preview");
     assert_eq!(preview.commission_total.to_string(), "0.00");
-    // Farmer override beats item override.
+    // Per product: item override beats farmer override.
     f.service
         .set_party_commission(f.farmer, Some(ChargeBasis::Percent), Some("10".to_string()))
         .expect("farmer override");
@@ -245,7 +248,9 @@ fn per_kg_commission_missing_kg_blocks_and_overrides_win() {
         .service
         .preview_sale(sale_input(&f, "10", "400"))
         .expect("preview");
-    assert_eq!(preview.commission_total.to_string(), "400.00");
+    assert_eq!(preview.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(preview.commission_total.to_string(), "0.00");
+    assert_eq!(preview.lines[0].commission_source, "item");
     // Manual override beats all and needs a reason.
     let mut input = sale_input(&f, "10", "400");
     input.commission_override_amount = Some("123.45".to_string());
@@ -461,4 +466,276 @@ fn expense_edit_cancel_audit_and_csv_columns() {
         .export_sales_csv("2026-12-30", "2026-12-30")
         .expect("csv");
     assert!(csv.contains("commission_total,farmer_net_total,khajna_total,wholesaler_total"));
+}
+
+fn settings_mode(mode: CommissionMode, commission: Option<(ChargeBasis, &str)>) -> ArotSettings {
+    let mut value = settings(commission, None);
+    value.commission_mode = mode;
+    value
+}
+
+fn two_line_sale(f: &Fixture, second_item: Uuid, kg_unit: Uuid) -> RecordSale {
+    let mut input = sale_input(f, "10", "400");
+    input.lines.push(SaleLineInput {
+        item_id: second_item,
+        unit_id: kg_unit,
+        quantity: "100".to_string(),
+        unit_price: Some("50".to_string()),
+    });
+    input
+}
+
+#[test]
+fn per_product_mixed_item_farmer_and_default_rates() {
+    let f = fixture();
+    let onion = f.service.create_item("Onion").expect("onion");
+    let kg = f
+        .service
+        .list_units()
+        .expect("units")
+        .into_iter()
+        .find(|unit| unit.symbol == "kg")
+        .expect("kg");
+    f.service
+        .set_unit_kg(f.bag, Some("50".to_string()))
+        .expect("bag kg");
+    f.service
+        .set_unit_kg(kg.id, Some("1".to_string()))
+        .expect("kg unit");
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::PerProduct,
+            Some((ChargeBasis::PerKg, "2")),
+        ))
+        .expect("settings");
+    f.service
+        .set_item_commission(f.item, Some(ChargeBasis::PerKg), Some("3".to_string()))
+        .expect("potato item rate");
+    f.service
+        .set_party_commission(f.farmer, Some(ChargeBasis::Percent), Some("10".to_string()))
+        .expect("farmer rate");
+
+    let preview = f
+        .service
+        .preview_sale(two_line_sale(&f, onion.id, kg.id))
+        .expect("preview");
+    assert_eq!(preview.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(preview.total_kg.to_string(), "600");
+    // Potato: item 3/kg x 500 kg wins over farmer 10%.
+    assert_eq!(preview.lines[0].commission_amount.to_string(), "1500.00");
+    assert_eq!(preview.lines[0].commission_source, "item");
+    // Onion: no item rate, farmer 10% of 5000 wins over default.
+    assert_eq!(preview.lines[1].commission_amount.to_string(), "500.00");
+    assert_eq!(preview.lines[1].commission_source, "farmer");
+    assert_eq!(preview.commission_total.to_string(), "2000.00");
+    assert_eq!(preview.farmer_net_total.to_string(), "7000.00");
+
+    // Without farmer rate, onion falls back to default 2/kg.
+    f.service
+        .set_party_commission(f.farmer, None, None)
+        .expect("clear farmer rate");
+    let preview = f
+        .service
+        .preview_sale(two_line_sale(&f, onion.id, kg.id))
+        .expect("preview");
+    assert_eq!(preview.lines[1].commission_amount.to_string(), "200.00");
+    assert_eq!(preview.lines[1].commission_source, "global");
+    assert_eq!(preview.commission_total.to_string(), "1700.00");
+}
+
+#[test]
+fn full_sale_uses_total_kg_and_ignores_item_rates() {
+    let f = fixture();
+    let onion = f.service.create_item("Onion").expect("onion");
+    let kg = f
+        .service
+        .list_units()
+        .expect("units")
+        .into_iter()
+        .find(|unit| unit.symbol == "kg")
+        .expect("kg");
+    f.service
+        .set_unit_kg(f.bag, Some("50".to_string()))
+        .expect("bag kg");
+    f.service
+        .set_unit_kg(kg.id, Some("1".to_string()))
+        .expect("kg unit");
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::FullSale,
+            Some((ChargeBasis::PerKg, "2")),
+        ))
+        .expect("settings");
+    f.service
+        .set_item_commission(f.item, Some(ChargeBasis::PerKg), Some("10".to_string()))
+        .expect("item rate ignored");
+    f.service
+        .set_party_commission(f.farmer, Some(ChargeBasis::PerKg), Some("1".to_string()))
+        .expect("farmer rate");
+
+    let preview = f
+        .service
+        .preview_sale(two_line_sale(&f, onion.id, kg.id))
+        .expect("preview");
+    assert_eq!(preview.commission_mode, CommissionMode::FullSale);
+    assert_eq!(preview.commission_basis, Some(ChargeBasis::PerKg));
+    assert_eq!(preview.commission_rate.as_deref(), Some("1"));
+    assert_eq!(preview.commission_source, "farmer");
+    assert_eq!(preview.total_kg.to_string(), "600");
+    assert_eq!(preview.commission_total.to_string(), "600.00");
+    assert!(preview
+        .lines
+        .iter()
+        .all(|line| line.commission_amount.to_string() == "0.00"
+            && line.commission_source == "full_sale"));
+
+    let sale = f
+        .service
+        .record_sale(two_line_sale(&f, onion.id, kg.id))
+        .expect("sale");
+    assert_eq!(sale.commission_mode, CommissionMode::FullSale);
+    assert_eq!(sale.commission_total.to_string(), "600.00");
+    assert_eq!(sale.farmer_net_total.to_string(), "8400.00");
+}
+
+#[test]
+fn switching_mode_keeps_history_and_mixed_reports_reconcile() {
+    let f = fixture();
+    f.service
+        .set_unit_kg(f.bag, Some("50".to_string()))
+        .expect("bag kg");
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::PerProduct,
+            Some((ChargeBasis::PerKg, "2")),
+        ))
+        .expect("per product settings");
+    let old = f
+        .service
+        .record_sale(sale_input(&f, "10", "400"))
+        .expect("old sale");
+    assert_eq!(old.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(old.commission_total.to_string(), "1000.00");
+
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::FullSale,
+            Some((ChargeBasis::Percent, "5")),
+        ))
+        .expect("full sale settings");
+    let listed = f
+        .service
+        .list_sales(Some("2026-12-30"), "", None, 25, 0)
+        .expect("sales");
+    assert_eq!(listed.items[0].id, old.id);
+    assert_eq!(listed.items[0].commission_mode, CommissionMode::PerProduct);
+    assert_eq!(listed.items[0].commission_total.to_string(), "1000.00");
+    assert_eq!(
+        listed.items[0].lines[0].commission_amount.to_string(),
+        "1000.00"
+    );
+
+    let new = f
+        .service
+        .record_sale(sale_input(&f, "10", "400"))
+        .expect("new sale");
+    assert_eq!(new.commission_mode, CommissionMode::FullSale);
+    assert_eq!(new.commission_total.to_string(), "200.00");
+
+    let report = f
+        .service
+        .profit_report("2026-12-30", "2026-12-30")
+        .expect("profit");
+    assert_eq!(report.commission_income.to_string(), "1200.00");
+    let item_commission = report
+        .top_items
+        .iter()
+        .fold(bazar_domain::Money::zero(), |acc, row| {
+            acc + row.commission_total
+        });
+    assert_eq!(item_commission.to_string(), "1200.00");
+
+    let profile = f
+        .service
+        .party_profile(f.farmer, None, None, "", 25, 0)
+        .expect("profile");
+    assert_eq!(profile.totals.commission_total.to_string(), "1200.00");
+    let profile_item_commission = profile
+        .item_summary
+        .iter()
+        .fold(bazar_domain::Money::zero(), |acc, row| {
+            acc + row.commission_total
+        });
+    assert_eq!(profile_item_commission.to_string(), "1200.00");
+}
+
+#[test]
+fn edit_keeps_original_mode_unless_changed_with_reason_and_cancel_reverses() {
+    let f = fixture();
+    f.service
+        .set_unit_kg(f.bag, Some("50".to_string()))
+        .expect("bag kg");
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::PerProduct,
+            Some((ChargeBasis::PerKg, "2")),
+        ))
+        .expect("per product");
+    let sale = f
+        .service
+        .record_sale(sale_input(&f, "10", "400"))
+        .expect("sale");
+    f.service
+        .update_arot_settings(settings_mode(
+            CommissionMode::FullSale,
+            Some((ChargeBasis::Percent, "5")),
+        ))
+        .expect("switch settings");
+
+    // No mode in edit input: original per-product mode and rate stay,
+    // even though Settings now says full sale at a different rate.
+    let mut preview_input = sale_input(&f, "5", "400");
+    preview_input.editing_sale_id = Some(sale.id);
+    let preview = f.service.preview_sale(preview_input).expect("edit preview");
+    assert_eq!(preview.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(preview.commission_total.to_string(), "500.00");
+    let edited = f
+        .service
+        .edit_sale(sale.id, sale_input(&f, "5", "400"), "Quantity corrected")
+        .expect("edit keeps mode");
+    assert_eq!(edited.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(edited.commission_total.to_string(), "500.00");
+
+    // Explicit mode change uses the required edit reason/audit path.
+    let mut changed = sale_input(&f, "5", "400");
+    changed.commission_mode = Some(CommissionMode::FullSale);
+    let edited = f
+        .service
+        .edit_sale(sale.id, changed, "Commission changed to full sale")
+        .expect("edit changes mode");
+    assert_eq!(edited.commission_mode, CommissionMode::FullSale);
+    assert_eq!(edited.commission_total.to_string(), "100.00");
+    assert_eq!(
+        f.service
+            .get_party(f.farmer)
+            .expect("farmer")
+            .balance
+            .to_string(),
+        "1900.00"
+    );
+
+    f.service.void_sale(sale.id, "Wrong sale").expect("cancel");
+    assert_eq!(
+        f.service
+            .get_party(f.farmer)
+            .expect("farmer")
+            .balance
+            .to_string(),
+        "0.00"
+    );
+    let report = f
+        .service
+        .profit_report("2026-12-30", "2026-12-30")
+        .expect("profit");
+    assert_eq!(report.commission_income.to_string(), "0.00");
 }

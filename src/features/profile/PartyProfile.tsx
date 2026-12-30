@@ -55,6 +55,10 @@ import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { BookIcon, BoxIcon, ChartIcon, ChevronLeftIcon, CopyIcon, FileTextIcon, TagIcon, WalletIcon } from "../../shared/ui/icons";
 import { balanceProofText, copyText } from "../../shared/receipt/receiptText";
 import { useModalFocus } from "../../shared/ui/useModalFocus";
+import {
+  commissionDetailLabel,
+  commissionModeLabel,
+} from "../../shared/arot/commission";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -700,8 +704,25 @@ export function PartyProfile({
                   <td>{movementLabel(t, entry.movement_type)}
                     {entry.detail?.counterparty ? <small className="party-meta"> · {entry.detail.counterparty}</small> : null}
                     {entry.detail?.lines.map((line) => (
-                      <small key={`${line.item_name}-${line.unit_name}`} className="party-meta">{line.item_name} {formatQuantity(line.quantity)} {line.unit_name} × {formatMoney(line.unit_price)}</small>
+                      <small key={`${line.item_name}-${line.unit_name}`} className="party-meta">
+                        {line.item_name} {formatQuantity(line.quantity)} {line.unit_name} × {formatMoney(line.unit_price)}
+                        {entry.detail?.commission_mode !== "full_sale" &&
+                        Number(line.commission_amount ?? 0) > 0
+                          ? ` · ${t.commission} ${formatMoney(line.commission_amount ?? "0")}${commissionDetailLabel(t, line.commission_basis, line.commission_rate, line.commission_source)}`
+                          : ""}
+                      </small>
                     ))}
+                    {Number(entry.detail?.commission_total ?? 0) > 0 && (
+                      <small className="party-meta">
+                        {t.commission} ({commissionModeLabel(t, entry.detail?.commission_mode)})
+                        {entry.detail?.commission_mode === "full_sale"
+                          ? commissionDetailLabel(t, entry.detail?.commission_basis, entry.detail?.commission_rate, entry.detail?.commission_source)
+                          : ""}: {formatMoney(entry.detail?.commission_total ?? "0")}
+                        {entry.detail?.commission_mode === "full_sale"
+                          ? ` · ${t.commissionItemRatesIgnored}`
+                          : ""}
+                      </small>
+                    )}
                     {entry.detail?.method ? <small className="party-meta"> · {methodLabel(t, entry.detail.method)}{entry.detail.reference ? ` · ${entry.detail.reference}` : ""}</small> : null}
                   </td>
                   <td className="num"><strong>{formatMoney(entry.amount)}</strong></td>

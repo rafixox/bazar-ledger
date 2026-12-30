@@ -13,6 +13,10 @@ import { EmptyState } from "../../shared/ui/Section";
 import { BanIcon, BookIcon, CameraIcon, CopyIcon, PencilIcon } from "../../shared/ui/icons";
 import { copyText, saleReceiptText } from "../../shared/receipt/receiptText";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
+import {
+  commissionDetailLabel,
+  commissionModeLabel,
+} from "../../shared/arot/commission";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -186,13 +190,17 @@ export function LiveLedger({
                           {formatMoney(line.unit_price)}
                           {" = "}
                           <strong>{formatMoney(line.line_total)}</strong>
+                          {sale.commission_mode !== "full_sale" &&
+                          Number(line.commission_amount ?? 0) > 0
+                            ? ` · ${t.commission} ${formatMoney(line.commission_amount ?? "0")}${commissionDetailLabel(t, line.commission_basis, line.commission_rate, line.commission_source)}`
+                            : ""}
                         </span>
                       </span>
                     ))}
                     {(Number(sale.total_kg ?? 0) > 0 || Number(sale.commission_total ?? 0) > 0 || Number(sale.khajna_total ?? 0) > 0) && (
                       <small className="ledger-note">
                         {Number(sale.total_kg ?? 0) > 0 ? `${formatQuantity(sale.total_kg ?? "0")} ${t.kg} · ` : ""}
-                        {Number(sale.commission_total ?? 0) > 0 ? `${t.commission} ${formatMoney(sale.commission_total ?? "0")} · ${t.farmerNet} ${formatMoney(sale.farmer_net_total ?? sale.total)} · ` : ""}
+                        {Number(sale.commission_total ?? 0) > 0 ? `${t.commission} (${commissionModeLabel(t, sale.commission_mode)})${sale.commission_mode === "full_sale" ? commissionDetailLabel(t, sale.commission_basis, sale.commission_rate, sale.commission_source) : ""} ${formatMoney(sale.commission_total ?? "0")} · ${t.farmerNet} ${formatMoney(sale.farmer_net_total ?? sale.total)} · ` : ""}
                         {Number(sale.khajna_total ?? 0) > 0 ? `${t.khajna} ${formatMoney(sale.khajna_total ?? "0")} · ${t.wholesalerTotal} ${formatMoney(sale.wholesaler_total ?? sale.total)}` : ""}
                       </small>
                     )}

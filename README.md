@@ -115,8 +115,10 @@ minutes) live in the drawer and Settings. Details are in
   payable or outstanding first, then selling or buying history, payments,
   and items. Empty sections say so and point to the next step.
 - Tracks arot profit separately from party money: optional farmer
-  commission per kg (live kg conversion for maund, palla, bag, and
-  other units), optional bazar khajna from wholesalers held for the
+  commission calculated per product (each item line, item rate first)
+  or on the full sale (one commission on total kg or gross, item rates
+  not used), with live kg conversion for maund, palla, bag, and other
+  units, optional bazar khajna from wholesalers held for the
   samity or ijaradar and never counted as profit, expenses, other
   income, samity payouts, and a net profit report. Rates default to
   off until the operator sets their own market rates.

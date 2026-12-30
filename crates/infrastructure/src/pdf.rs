@@ -1,7 +1,7 @@
 use bazar_application::{
     Dashboard, ItemActivity, LedgerEntryView, PartyView, PaymentView, SaleView, StoreProfile,
 };
-use bazar_domain::{Money, PartyKind, PaymentDirection, RecordStatus};
+use bazar_domain::{ChargeBasis, CommissionMode, Money, PartyKind, PaymentDirection, RecordStatus};
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
 use krilla::color::rgb;
 use krilla::geom::{PathBuilder, Point};
@@ -196,6 +196,8 @@ struct Labels {
     advance_received: &'static str,
     settled_balance: &'static str,
     commission: &'static str,
+    commission_per_product: &'static str,
+    commission_full_sale: &'static str,
     farmer_net: &'static str,
     khajna: &'static str,
     wholesaler_total: &'static str,
@@ -272,6 +274,8 @@ fn labels(bn: bool) -> Labels {
             advance_received: "অগ্রিম পাওয়া",
             settled_balance: "পরিশোধিত",
             commission: "কমিশন",
+            commission_per_product: "প্রতি পণ্যে",
+            commission_full_sale: "পুরো বিক্রিতে",
             farmer_net: "কৃষকের নিট পাওনা",
             khajna: "খাজনা",
             wholesaler_total: "পাইকারের মোট",
@@ -346,6 +350,8 @@ fn labels(bn: bool) -> Labels {
             advance_received: "Advance received",
             settled_balance: "Settled",
             commission: "Commission",
+            commission_per_product: "Per product",
+            commission_full_sale: "Full sale",
             farmer_net: "Farmer net",
             khajna: "Khajna",
             wholesaler_total: "Wholesaler total",
@@ -1488,21 +1494,48 @@ pub fn daily_summary_pdf(
                         } else {
                             String::new()
                         };
+                        let commission = if sale.commission_mode == CommissionMode::PerProduct
+                            && line.commission_amount.is_positive()
+                        {
+                            format!(
+                                " - {} {}{}",
+                                labels.commission,
+                                money(line.commission_amount, bn),
+                                commission_rate_label(
+                                    line.commission_basis,
+                                    line.commission_rate.as_deref(),
+                                    bn,
+                                )
+                            )
+                        } else {
+                            String::new()
+                        };
                         format!(
-                            "{} {} {} × {} = {}{}",
+                            "{} {} {} × {} = {}{}{}",
                             line.item_name,
                             plain_number(&line.quantity.to_string(), bn),
                             line.unit_name,
                             money(line.unit_price, bn),
                             money(line.line_total, bn),
-                            kg
+                            kg,
+                            commission
                         )
                     })
                     .collect::<Vec<_>>();
                 if sale.commission_total.is_positive() {
                     item_lines.push(format!(
-                        "{} {} - {} {}",
+                        "{} ({}){} {} - {} {}",
                         labels.commission,
+                        commission_mode_label(sale.commission_mode, &labels),
+                        if sale.commission_mode == CommissionMode::FullSale {
+                            commission_rate_label(
+                                sale.commission_basis,
+                                sale.commission_rate.as_deref(),
+                                bn,
+                            )
+                        } else {
+                            String::new()
+                        },
                         money(sale.commission_total, bn),
                         labels.farmer_net,
                         money(sale.farmer_net_total, bn)
@@ -1702,6 +1735,29 @@ pub fn daily_summary_pdf(
     doc.finish()
 }
 
+fn commission_mode_label(mode: CommissionMode, labels: &Labels) -> &'static str {
+    match mode {
+        CommissionMode::PerProduct => labels.commission_per_product,
+        CommissionMode::FullSale => labels.commission_full_sale,
+    }
+}
+
+fn commission_rate_label(basis: Option<ChargeBasis>, rate: Option<&str>, bn: bool) -> String {
+    match (basis, rate) {
+        (Some(ChargeBasis::Percent), Some(rate)) => {
+            format!(" ({}%)", plain_number(rate, bn))
+        }
+        (Some(ChargeBasis::PerKg), Some(rate)) => {
+            format!(
+                " ({} {}/kg)",
+                plain_number(rate, bn),
+                if bn { "টাকা" } else { "taka" }
+            )
+        }
+        _ => String::new(),
+    }
+}
+
 fn movement_label(movement: &str, bn: bool) -> String {
     if let Some(base) = movement.strip_suffix("_reversal") {
         return format!(
@@ -1770,13 +1826,26 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
         } else {
             String::new()
         };
+        let commission = if detail.commission_mode == Some(CommissionMode::PerProduct)
+            && line.commission_amount.is_positive()
+        {
+            format!(
+                " - {} {}{}",
+                labels.commission,
+                money(line.commission_amount, bn),
+                commission_rate_label(line.commission_basis, line.commission_rate.as_deref(), bn,)
+            )
+        } else {
+            String::new()
+        };
         parts.push(format!(
-            "{} {} {} × {}{}",
+            "{} {} {} × {}{}{}",
             line.item_name,
             plain_number(&line.quantity, bn),
             line.unit_name,
             money(line.unit_price, bn),
-            kg
+            kg,
+            commission
         ));
     }
     if let (Some(gross), Some(commission), Some(net)) = (
@@ -1785,11 +1854,26 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
         detail.farmer_net_total,
     ) {
         if commission.is_positive() {
+            let mode = detail
+                .commission_mode
+                .map(|mode| format!(" ({})", commission_mode_label(mode, labels)))
+                .unwrap_or_default();
+            let rate = if detail.commission_mode == Some(CommissionMode::FullSale) {
+                commission_rate_label(
+                    detail.commission_basis,
+                    detail.commission_rate.as_deref(),
+                    bn,
+                )
+            } else {
+                String::new()
+            };
             parts.push(format!(
-                "{} {} - {} {} = {} {}",
+                "{} {} - {}{}{} {} = {} {}",
                 labels.total,
                 money(gross, bn),
                 labels.commission,
+                mode,
+                rate,
                 money(commission, bn),
                 labels.farmer_net,
                 money(net, bn)

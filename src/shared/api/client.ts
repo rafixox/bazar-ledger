@@ -4,6 +4,7 @@ export type PartyKind = "farmer" | "wholesaler";
 export type PaymentDirection = "paid_to_farmer" | "received_from_wholesaler";
 export type RecordStatus = "posted" | "voided";
 export type ChargeBasis = "percent" | "per_kg" | "fixed";
+export type CommissionMode = "per_product" | "full_sale";
 
 export interface Page<T> {
   items: T[]; total: number; limit: number; offset: number;
@@ -33,6 +34,7 @@ export interface Unit {
   kg_per_unit?: string | null;
 }
 export interface ArotSettings {
+  commission_mode?: CommissionMode;
   commission_enabled: boolean; commission_basis: ChargeBasis; commission_rate: string;
   khajna_enabled: boolean; khajna_basis: ChargeBasis; khajna_rate: string;
   khajna_recipient_name: string; khajna_recipient_kind: string; revision: number;
@@ -48,7 +50,10 @@ export interface SalePreviewLine {
   commission_rate: string | null; commission_source: string;
 }
 export interface SalePreview {
-  gross_total: string; total_kg: string; commission_total: string;
+  gross_total: string; total_kg: string;
+  commission_mode?: CommissionMode; commission_basis?: ChargeBasis | null;
+  commission_rate?: string | null; commission_source?: string;
+  commission_total: string;
   farmer_net_total: string; khajna_total: string; wholesaler_total: string;
   khajna_basis: ChargeBasis | null; khajna_rate: string | null;
   khajna_recipient_name: string | null; khajna_recipient_kind: string | null;
@@ -122,7 +127,10 @@ export interface SaleLine {
 export interface Sale {
   id: string; farmer_id: string; farmer_name: string; farmer_code: string | null;
   wholesaler_id: string; wholesaler_name: string; wholesaler_code: string | null; business_date: string; created_at: string;
-  total: string; total_kg?: string; commission_total?: string;
+  total: string; total_kg?: string;
+  commission_mode?: CommissionMode; commission_basis?: ChargeBasis | null;
+  commission_rate?: string | null; commission_source?: string;
+  commission_total?: string;
   farmer_net_total?: string; khajna_total?: string; wholesaler_total?: string;
   commission_override_amount?: string | null;
   commission_override_reason?: string | null;
@@ -142,12 +150,17 @@ export interface Payment {
 export interface LedgerDetailLine {
   item_name: string; quantity: string; unit_name: string; unit_price: string;
   total_kg?: string; commission_amount?: string;
+  commission_basis?: ChargeBasis | null; commission_rate?: string | null;
+  commission_source?: string;
 }
 export interface LedgerDetail {
   counterparty: string | null; lines: LedgerDetailLine[];
   method: string | null; reference: string | null; note: string | null;
   edited: boolean; cancelled: boolean;
-  gross_total?: string | null; commission_total?: string | null;
+  gross_total?: string | null;
+  commission_mode?: CommissionMode | null;
+  commission_basis?: ChargeBasis | null; commission_rate?: string | null;
+  commission_source?: string | null; commission_total?: string | null;
   farmer_net_total?: string | null; khajna_total?: string | null;
   wholesaler_total?: string | null; total_kg?: string | null;
   khajna_recipient_name?: string | null;
@@ -273,6 +286,8 @@ export interface RecordSaleInput {
     quantity: string;
     unit_price: string | null;
   }>;
+  editing_sale_id?: string | null;
+  commission_mode?: CommissionMode | null;
   commission_override_amount?: string | null;
   commission_override_reason?: string | null;
 }

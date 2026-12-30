@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -462,3 +462,27 @@ INSERT OR IGNORE INTO receipt_photos_v11 SELECT * FROM receipt_photos;
 DROP TABLE receipt_photos;
 ALTER TABLE receipt_photos_v11 RENAME TO receipt_photos;
 "#;
+
+/// Commission calculation mode (owner, 2026-12-30): per product or
+/// full sale. Existing settings and sales default to per product,
+/// which is how v0.8.0 calculated them; historical line snapshots
+/// and totals are not rewritten.
+pub const MIGRATION_V12_COLUMNS: &[(&str, &str, &str)] = &[
+    (
+        "arot_settings",
+        "commission_mode",
+        "TEXT NOT NULL DEFAULT 'per_product' CHECK (commission_mode IN ('per_product','full_sale'))",
+    ),
+    (
+        "transactions",
+        "commission_mode",
+        "TEXT NOT NULL DEFAULT 'per_product' CHECK (commission_mode IN ('per_product','full_sale'))",
+    ),
+    ("transactions", "commission_basis", "TEXT"),
+    ("transactions", "commission_rate", "TEXT"),
+    (
+        "transactions",
+        "commission_source",
+        "TEXT NOT NULL DEFAULT 'per_product'",
+    ),
+];

@@ -126,6 +126,56 @@ describe("receipt text", () => {
     expect(text).toContain("Saved");
   });
 
+  it("shows per-product commission lines and one full-sale commission", () => {
+    const perProduct: Sale = {
+      ...sale,
+      total_kg: "500",
+      commission_mode: "per_product",
+      commission_total: "1500.00",
+      farmer_net_total: "2500.00",
+      lines: sale.lines.map((line) => ({
+        ...line,
+        total_kg: "500",
+        commission_amount: "1500.00",
+        commission_basis: "per_kg" as const,
+        commission_rate: "3",
+        commission_source: "item",
+      })),
+    };
+    const perText = saleReceiptText(perProduct, {
+      t: messages("en"),
+      locale: "en",
+      store,
+    });
+    expect(perText).toContain("Commission: ৳1,500.00 (৳3.00/kg, item rate)");
+    expect(perText).toContain("Commission (Per product): ৳1,500.00");
+
+    const fullSale: Sale = {
+      ...perProduct,
+      commission_mode: "full_sale",
+      commission_basis: "per_kg",
+      commission_rate: "1",
+      commission_source: "farmer",
+      commission_total: "500.00",
+      farmer_net_total: "3500.00",
+      lines: perProduct.lines.map((line) => ({
+        ...line,
+        commission_amount: "0.00",
+        commission_basis: null,
+        commission_rate: null,
+        commission_source: "full_sale",
+      })),
+    };
+    const fullText = saleReceiptText(fullSale, {
+      t: messages("bn"),
+      locale: "bn",
+      store,
+    });
+    expect(fullText).toContain("কমিশন (পুরো বিক্রিতে)");
+    expect(fullText).toContain("পণ্যের হার ব্যবহার হবে না");
+    expect(fullText).not.toContain("পণ্যের হার)");
+  });
+
   it("builds payment and balance proof without sending anything", () => {
     const t = messages("en");
     const receipt = paymentReceiptText(payment, { t, locale: "en", store });

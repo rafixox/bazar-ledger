@@ -10,6 +10,37 @@ vi.mock("../../shared/api/client", () => ({
   isDesktop: () => true,
   api: {
     suggestedPrice: vi.fn(async () => null),
+    previewSale: vi.fn(async (input: { commission_mode?: string | null }) => ({
+      gross_total: "4000.00",
+      total_kg: "500",
+      commission_mode: input.commission_mode ?? "per_product",
+      commission_basis: input.commission_mode === "full_sale" ? "percent" : null,
+      commission_rate: input.commission_mode === "full_sale" ? "5" : null,
+      commission_source: input.commission_mode === "full_sale" ? "global" : "per_product",
+      commission_total: input.commission_mode === "full_sale" ? "200.00" : "1000.00",
+      farmer_net_total: input.commission_mode === "full_sale" ? "3800.00" : "3000.00",
+      khajna_total: "0.00",
+      wholesaler_total: "4000.00",
+      khajna_basis: null,
+      khajna_rate: null,
+      khajna_recipient_name: null,
+      khajna_recipient_kind: null,
+      lines: [{
+        item_id: "item-1",
+        unit_id: "unit-1",
+        line_total: "4000.00",
+        kg_per_unit: "50",
+        total_kg: "500",
+        missing_kg: false,
+        commission_amount: input.commission_mode === "full_sale" ? "0.00" : "1000.00",
+        commission_basis: input.commission_mode === "full_sale" ? null : "per_kg",
+        commission_rate: input.commission_mode === "full_sale" ? null : "2",
+        commission_source: input.commission_mode === "full_sale" ? "full_sale" : "global",
+      }],
+      missing_kg_count: 0,
+      can_save: true,
+      warnings: [],
+    })),
     recordSale: vi.fn(),
     editSale: vi.fn(),
     checkPartyDuplicates: vi.fn(async () => ({ exact: [], warnings: [] })),
@@ -137,6 +168,76 @@ describe("SaleEntry", () => {
     fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "40" } });
     expect(screen.queryByText("Enter unit price")).toBeNull();
     expect(screen.getByText("Select a unit")).toBeTruthy();
+  });
+
+  it("edit sale keeps original commission mode and changing it asks reason on save", async () => {
+    const editing = {
+      id: "sale-1",
+      farmer_id: farmer.id,
+      farmer_name: farmer.name,
+      farmer_code: farmer.code,
+      wholesaler_id: wholesaler.id,
+      wholesaler_name: wholesaler.name,
+      wholesaler_code: wholesaler.code,
+      business_date: "2026-12-30",
+      created_at: "2026-12-30T05:00:00Z",
+      total: "4000.00",
+      total_kg: "500",
+      commission_mode: "per_product" as const,
+      commission_total: "1000.00",
+      farmer_net_total: "3000.00",
+      status: "posted" as const,
+      revision: 1,
+      note: null,
+      lines: [{
+        id: "line-1",
+        item_id: "item-1",
+        item_name: "Potato",
+        unit_id: "unit-1",
+        unit_name: "Bag",
+        quantity: "10",
+        unit_price: "400.00",
+        line_total: "4000.00",
+        total_kg: "500",
+        commission_amount: "1000.00",
+        commission_basis: "per_kg" as const,
+        commission_rate: "2",
+        commission_source: "global",
+      }],
+      farmer_has_photo: false,
+      wholesaler_has_photo: false,
+    };
+    render(
+      <SaleEntry
+        t={messages("en")}
+        date="2026-12-30"
+        farmers={[farmer]}
+        wholesalers={[wholesaler]}
+        items={[{ id: "item-1", name: "Potato", active: true, revision: 1 }]}
+        units={[{ id: "unit-1", name: "Bag", symbol: "bag", active: true, revision: 1 }]}
+        onSaved={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+        editing={editing}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+    const modeInput = screen.getAllByRole("combobox")[4] as HTMLInputElement;
+    expect(modeInput.value).toBe("Per product");
+    await vi.waitFor(() =>
+      expect(screen.getByText(/Commission \(Per product\)/)).toBeTruthy(),
+    );
+    fireEvent.click(modeInput);
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Full sale" }));
+    expect(screen.getByText(/Changing commission calculation will ask for a reason/)).toBeTruthy();
+    expect(screen.getByText(/Item rates are not used/)).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.previewSale)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          editing_sale_id: "sale-1",
+          commission_mode: "full_sale",
+        }),
+      ),
+    );
   });
 
   it("does not auto-select an inactive farmer", () => {

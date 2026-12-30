@@ -7,6 +7,7 @@ vi.mock("../../shared/api/client", () => ({
   isDesktop: () => true,
   api: {
     arotSettings: vi.fn(async () => ({
+      commission_mode: "full_sale",
       commission_enabled: true,
       commission_basis: "per_kg",
       commission_rate: "3",
@@ -55,6 +56,8 @@ describe("arot surfaces", () => {
     render(<ArotSettings t={t} notify={vi.fn()} />);
     await waitFor(() => expect(screen.getByDisplayValue("Karwan Bazar Samity")).toBeTruthy());
     expect(screen.getByText(/ঢলতা বন্ধ/)).toBeTruthy();
+    expect(screen.getByDisplayValue("পুরো বিক্রিতে")).toBeTruthy();
+    expect(screen.getByText(/পণ্যের হার ব্যবহার হবে না/)).toBeTruthy();
     expect(screen.getByText(/কৃষকের নিট পাওনা/)).toBeTruthy();
     expect(screen.getByText(/পাইকারের মোট/)).toBeTruthy();
   });

@@ -7,7 +7,8 @@ use crate::{
     SalePreviewLine, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{
-    resolve_price, ChargeBasis, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine, Weight,
+    resolve_price, ChargeBasis, CommissionMode, Money, Party, PartyKind, Payment, Quantity, Sale,
+    SaleLine, Weight,
 };
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -543,6 +544,11 @@ impl LedgerService {
     }
 
     pub fn record_sale(&self, input: RecordSale) -> Result<SaleView, AppError> {
+        if input.editing_sale_id.is_some() {
+            return Err(AppError::Validation(
+                "editing sale id is only for sale preview and edit".to_string(),
+            ));
+        }
         let business_date = input.business_date.clone();
         let note = clean_optional(input.note.clone());
         let sale = self.build_sale(&input)?;
@@ -556,15 +562,37 @@ impl LedgerService {
         reason: &str,
     ) -> Result<SaleView, AppError> {
         require_reason(reason)?;
+        let original = self.store.get_sale(id)?;
         let business_date = input.business_date.clone();
         let note = clean_optional(input.note.clone());
-        let mut sale = self.build_sale(&input)?;
+        let mut sale = self.build_sale_with_mode(
+            &input,
+            Some(input.commission_mode.unwrap_or(original.commission_mode)),
+            Some(&original),
+        )?;
         sale.id = id;
         self.store
             .edit_sale(sale, &business_date, note, reason.trim())
     }
 
     fn build_sale(&self, input: &RecordSale) -> Result<Sale, AppError> {
+        if let Some(editing_sale_id) = input.editing_sale_id {
+            let original = self.store.get_sale(editing_sale_id)?;
+            return self.build_sale_with_mode(
+                input,
+                Some(input.commission_mode.unwrap_or(original.commission_mode)),
+                Some(&original),
+            );
+        }
+        self.build_sale_with_mode(input, input.commission_mode, None)
+    }
+
+    fn build_sale_with_mode(
+        &self,
+        input: &RecordSale,
+        requested_mode: Option<CommissionMode>,
+        original: Option<&SaleView>,
+    ) -> Result<Sale, AppError> {
         validate_date(&input.business_date)?;
         let farmer = self.store.get_party(input.farmer_id)?;
         let wholesaler = self.store.get_party(input.wholesaler_id)?;
@@ -653,46 +681,154 @@ impl LedgerService {
                 Some(weight) => Weight::from_quantity(quantity, weight)?,
                 None => Weight::zero(),
             };
-            // Commission precedence: farmer override, then item
-            // override, then global setting. Manual sale override is
-            // applied after lines are built.
-            let (basis, rate, source) = if let (Some(basis), Some(rate)) =
-                (farmer.commission_basis, farmer.commission_rate.clone())
-            {
-                (Some(basis), Some(rate), "farmer")
-            } else if let (Some(basis), Some(rate)) =
-                (item.commission_basis, item.commission_rate.clone())
-            {
-                (Some(basis), Some(rate), "item")
-            } else if settings.commission_enabled {
-                (
-                    Some(settings.commission_basis),
-                    Some(settings.commission_rate.clone()),
-                    "global",
-                )
-            } else {
-                (None, None, "none")
-            };
-            if let (Some(basis), Some(rate)) = (basis, rate.clone()) {
-                let rate_decimal = parse_rate(&rate)?;
-                if basis == ChargeBasis::PerKg
-                    && rate_decimal > Decimal::ZERO
-                    && kg_per_unit.is_none()
-                {
-                    return Err(AppError::Validation(format!(
-                        "kg weight is missing for {} in {}; set kg per unit or a pack kg weight before saving",
-                        item.name, unit.name
-                    )));
-                }
-                sale_line.commission_amount =
-                    basis.charge(rate_decimal, sale_line.line_total, sale_line.total_kg);
-                sale_line.commission_basis = Some(basis);
-                sale_line.commission_rate = Some(rate);
-                sale_line.commission_source = source.to_string();
-            }
             lines.push(sale_line);
         }
         let mut sale = Sale::new(input.farmer_id, input.wholesaler_id, lines)?;
+        sale.commission_mode = requested_mode.unwrap_or(settings.commission_mode);
+        let manual_commission_present = input
+            .commission_override_amount
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|value| !value.is_empty());
+        let mut original_lines: Vec<_> =
+            original.map(|sale| sale.lines.clone()).unwrap_or_default();
+        match sale.commission_mode {
+            _ if manual_commission_present => {}
+
+            CommissionMode::PerProduct => {
+                // Per product: item rate first, then farmer rate, then
+                // the default arot rate. Each line keeps its own
+                // basis, rate, source, kg, and commission snapshot.
+                sale.commission_source = "per_product".to_string();
+                for line in &mut sale.lines {
+                    let item = items
+                        .iter()
+                        .find(|item| item.id == line.item_id)
+                        .ok_or_else(|| AppError::NotFound(format!("item {}", line.item_id)))?;
+                    let preserved = if original
+                        .is_some_and(|sale| sale.commission_mode == CommissionMode::PerProduct)
+                    {
+                        original_lines
+                            .iter()
+                            .position(|original_line| original_line.item_id == line.item_id)
+                            .map(|position| original_lines.remove(position))
+                            .filter(|original_line| {
+                                original_line.commission_source != "manual"
+                                    && (original_line.commission_source != "farmer"
+                                        || original
+                                            .is_some_and(|sale| sale.farmer_id == input.farmer_id))
+                            })
+                            .map(|original_line| {
+                                (
+                                    original_line.commission_basis,
+                                    original_line.commission_rate,
+                                    original_line.commission_source,
+                                )
+                            })
+                    } else {
+                        None
+                    };
+                    let (basis, rate, source) = if let Some((basis, rate, source)) = preserved {
+                        (basis, rate, source)
+                    } else if let (Some(basis), Some(rate)) =
+                        (item.commission_basis, item.commission_rate.clone())
+                    {
+                        (Some(basis), Some(rate), "item".to_string())
+                    } else if let (Some(basis), Some(rate)) =
+                        (farmer.commission_basis, farmer.commission_rate.clone())
+                    {
+                        (Some(basis), Some(rate), "farmer".to_string())
+                    } else if settings.commission_enabled {
+                        (
+                            Some(settings.commission_basis),
+                            Some(settings.commission_rate.clone()),
+                            "global".to_string(),
+                        )
+                    } else {
+                        (None, None, "none".to_string())
+                    };
+                    if let (Some(basis), Some(rate)) = (basis, rate) {
+                        let rate_decimal = parse_rate(&rate)?;
+                        if basis == ChargeBasis::PerKg
+                            && rate_decimal > Decimal::ZERO
+                            && line.kg_per_unit.is_none()
+                        {
+                            return Err(AppError::Validation(format!(
+                                "kg weight is missing for {} in {}; set kg per unit or a pack kg weight before saving",
+                                line.item_name_snapshot, line.unit_name_snapshot
+                            )));
+                        }
+                        line.commission_amount =
+                            basis.charge(rate_decimal, line.line_total, line.total_kg);
+                        line.commission_basis = Some(basis);
+                        line.commission_rate = Some(rate);
+                        line.commission_source = source;
+                    } else {
+                        line.commission_source = "none".to_string();
+                    }
+                }
+                sale.commission_total = sale
+                    .lines
+                    .iter()
+                    .fold(Money::zero(), |acc, line| acc + line.commission_amount);
+            }
+            CommissionMode::FullSale => {
+                // Full sale: one commission on the whole sale. Item
+                // rates are not used in this mode; farmer rate first,
+                // then the default arot rate.
+                let preserved = original
+                    .filter(|sale| {
+                        sale.commission_mode == CommissionMode::FullSale
+                            && sale.commission_source != "manual"
+                            && (sale.commission_source != "farmer"
+                                || sale.farmer_id == input.farmer_id)
+                    })
+                    .map(|sale| {
+                        (
+                            sale.commission_basis,
+                            sale.commission_rate.clone(),
+                            sale.commission_source.clone(),
+                        )
+                    });
+                let (basis, rate, source) = if let Some((basis, rate, source)) = preserved {
+                    (basis, rate, source)
+                } else if let (Some(basis), Some(rate)) =
+                    (farmer.commission_basis, farmer.commission_rate.clone())
+                {
+                    (Some(basis), Some(rate), "farmer".to_string())
+                } else if settings.commission_enabled {
+                    (
+                        Some(settings.commission_basis),
+                        Some(settings.commission_rate.clone()),
+                        "global".to_string(),
+                    )
+                } else {
+                    (None, None, "none".to_string())
+                };
+                for line in &mut sale.lines {
+                    line.commission_amount = Money::zero();
+                    line.commission_basis = None;
+                    line.commission_rate = None;
+                    line.commission_source = "full_sale".to_string();
+                }
+                sale.commission_source = source;
+                if let (Some(basis), Some(rate)) = (basis, rate) {
+                    let rate_decimal = parse_rate(&rate)?;
+                    if basis == ChargeBasis::PerKg
+                        && rate_decimal > Decimal::ZERO
+                        && sale.lines.iter().any(|line| line.kg_per_unit.is_none())
+                    {
+                        return Err(AppError::Validation(
+                            "kg weight is missing for a sale line; set kg per unit or a pack kg weight before saving full sale commission per kg"
+                                .to_string(),
+                        ));
+                    }
+                    sale.commission_total = basis.charge(rate_decimal, sale.total, sale.total_kg);
+                    sale.commission_basis = Some(basis);
+                    sale.commission_rate = Some(rate);
+                }
+            }
+        }
         // Manual commission override: direct amount, reason required.
         let override_amount = input
             .commission_override_amount
@@ -727,6 +863,9 @@ impl LedgerService {
                 line.commission_source = "manual".to_string();
             }
             sale.commission_total = amount;
+            sale.commission_basis = None;
+            sale.commission_rate = None;
+            sale.commission_source = "manual".to_string();
             sale.commission_override_amount = Some(amount);
             sale.commission_override_reason = override_reason;
         } else if override_reason.is_some() {
@@ -1189,6 +1328,10 @@ fn preview_from_sale(sale: &Sale) -> SalePreview {
     SalePreview {
         gross_total: sale.total,
         total_kg: sale.total_kg,
+        commission_mode: sale.commission_mode,
+        commission_basis: sale.commission_basis,
+        commission_rate: sale.commission_rate.clone(),
+        commission_source: sale.commission_source.clone(),
         commission_total: sale.commission_total,
         farmer_net_total: sale.farmer_net_total,
         khajna_total: sale.khajna_total,

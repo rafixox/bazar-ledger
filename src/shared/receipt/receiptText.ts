@@ -16,6 +16,10 @@ import {
   type MessageKey,
 } from "../i18n/messages";
 import { partyBalanceLabel } from "../party/partyBalance";
+import {
+  commissionDetailLabel,
+  commissionModeLabel,
+} from "../arot/commission";
 
 interface ReceiptContext {
   t: Record<MessageKey, string>;
@@ -49,12 +53,16 @@ export function saleReceiptText(sale: Sale, context: ReceiptContext): string {
     `${t.wholesaler}: ${partyLine(sale.wholesaler_name, sale.wholesaler_code)}`,
     ...sale.lines.map(
       (line) =>
-        `${line.item_name}: ${formatQuantity(line.quantity)} ${line.unit_name} x ${formatMoney(line.unit_price)} = ${formatMoney(line.line_total)}${Number(line.total_kg ?? 0) > 0 ? ` (${formatQuantity(line.total_kg ?? "0")} ${t.kg})` : ""}`,
+        `${line.item_name}: ${formatQuantity(line.quantity)} ${line.unit_name} x ${formatMoney(line.unit_price)} = ${formatMoney(line.line_total)}${Number(line.total_kg ?? 0) > 0 ? ` (${formatQuantity(line.total_kg ?? "0")} ${t.kg})` : ""}${sale.commission_mode !== "full_sale" && Number(line.commission_amount ?? 0) > 0 ? ` - ${t.commission}: ${formatMoney(line.commission_amount ?? "0")}${commissionDetailLabel(t, line.commission_basis, line.commission_rate, line.commission_source)}` : ""}`,
     ),
     `${t.grossTotal}: ${formatMoney(sale.total)}`,
     ...(Number(sale.total_kg ?? 0) > 0 ? [`${t.totalKg}: ${formatQuantity(sale.total_kg ?? "0")} ${t.kg}`] : []),
     ...(Number(sale.commission_total ?? 0) > 0
-      ? [`${t.commission}: ${formatMoney(sale.commission_total ?? "0")}`, `${t.farmerNet}: ${formatMoney(sale.farmer_net_total ?? sale.total)}`]
+      ? [
+          `${t.commission} (${commissionModeLabel(t, sale.commission_mode)})${sale.commission_mode === "full_sale" ? commissionDetailLabel(t, sale.commission_basis, sale.commission_rate, sale.commission_source) : ""}: ${formatMoney(sale.commission_total ?? "0")}`,
+          ...(sale.commission_mode === "full_sale" ? [t.commissionItemRatesIgnored] : []),
+          `${t.farmerNet}: ${formatMoney(sale.farmer_net_total ?? sale.total)}`,
+        ]
       : []),
     ...(Number(sale.khajna_total ?? 0) > 0
       ? [`${t.khajna}${sale.khajna_recipient_name ? ` (${sale.khajna_recipient_name})` : ""}: ${formatMoney(sale.khajna_total ?? "0")}`, `${t.wholesalerTotal}: ${formatMoney(sale.wholesaler_total ?? sale.total)}`]

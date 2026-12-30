@@ -1,5 +1,17 @@
 # Change Log
 
+## 2026-12-30 - commission per product or full sale
+
+- Settings, Arot: Commission calculation choice. Per product charges
+  each line (item rate, then farmer, then default) with line kg, rate,
+  and commission in preview, ledger, receipt, and PDF. Full sale
+  charges one commission on total kg or gross (farmer, then default);
+  item rates are not used and the app says so. Switching affects new
+  sales only; saved sales keep their mode and rates (schema v12).
+  Edit keeps the original mode unless changed with a reason. Mixed
+  history reconciles in Profit and farmer profiles. Report:
+  phase-reports/2026-12-30-commission-modes.md.
+
 ## 2026-12-30 - price change graph (review branch, not released)
 
 - Reports -> Price changes and a chart dialog on each Master data

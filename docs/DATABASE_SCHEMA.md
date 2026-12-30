@@ -136,7 +136,7 @@ with duplicates still open, and the index is retried on later opens after
 the duplicates are merged. Migration backfills codes and normalized
 fields and takes the usual pre-migration backup first.
 
-## 10. Schema v11 arot profit (2026-12-30, review branch)
+## 10. Schema v11 arot profit (2026-12-30)
 
 Backup-before-migration applies. New: `units.kg_per_unit`,
 item/party commission override columns, `item_unit_kg`,
@@ -146,3 +146,14 @@ wholesaler total equal old gross), `operator_entries`,
 `khajna_payouts`, and receipt photo kinds `operator_entry` and
 `khajna_payout`. Kilogram unit seeds 1 kg; bag/crate/maund/palla
 conversions are never guessed.
+
+## 11. Schema v12 commission calculation (2026-12-30)
+
+Guarded column additions with backup-before-migration:
+`arot_settings.commission_mode` (`per_product` default or `full_sale`),
+and on `transactions` the sale snapshot `commission_mode`,
+`commission_basis`, `commission_rate`, and `commission_source`.
+Existing settings and sales migrate as `per_product`, which is the
+v0.8.0 behaviour; historical line snapshots and totals are not
+rewritten. Full-sale sales snapshot one header basis/rate/source and
+zero line commission; per-product sales snapshot each line.

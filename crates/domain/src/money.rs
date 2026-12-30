@@ -236,6 +236,30 @@ impl fmt::Display for Weight {
 /// How a commission or khajna charge is calculated. Rates are stored
 /// as decimal text beside the basis; percent means percent of gross,
 /// per_kg means taka per kg, fixed means one taka amount per sale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CommissionMode {
+    #[default]
+    PerProduct,
+    FullSale,
+}
+
+impl CommissionMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::PerProduct => "per_product",
+            Self::FullSale => "full_sale",
+        }
+    }
+
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "full_sale" => Self::FullSale,
+            _ => Self::PerProduct,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChargeBasis {
