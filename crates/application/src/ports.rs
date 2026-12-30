@@ -2,8 +2,8 @@ use crate::{
     AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
     DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout, KhajnaPayoutInput,
     LedgerEntryView, LoginResult, OperatorEntry, OperatorEntryInput, Page, PartyPhoto,
-    PartyProfile, PartyView, PaymentView, PriceRuleView, ProfitReport, SaleView, SetupInput,
-    SetupResult, StoreProfile, UnitView,
+    PartyProfile, PartyView, PaymentView, PriceHistory, PriceRuleView, ProfitReport, SaleView,
+    SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{ChargeBasis, Money, Party, PartyKind, Payment, PriceRule, Sale, Weight};
 use uuid::Uuid;
@@ -200,6 +200,7 @@ pub trait Store: Send + Sync {
     fn due_follow_up(&self, as_of: &str) -> Result<DueFollowUp, AppError>;
     fn day_close(&self, business_date: &str) -> Result<DayClose, AppError>;
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError>;
+    fn price_history(&self, item_id: Uuid, from: &str, to: &str) -> Result<PriceHistory, AppError>;
     fn auth_status(&self) -> Result<AuthStatus, AppError>;
     fn complete_setup(&self, input: SetupInput) -> Result<SetupResult, AppError>;
     fn create_credentials(&self, username: &str, password: &str) -> Result<SetupResult, AppError>;

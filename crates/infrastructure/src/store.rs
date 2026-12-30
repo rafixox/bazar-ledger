@@ -7,8 +7,9 @@ use bazar_application::{
     DueFollowUpEntry, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemUnitKg, ItemView,
     KhajnaPayout, KhajnaPayoutInput, LedgerDetail, LedgerDetailLine, LedgerEntryView,
     OperatorEntry, OperatorEntryInput, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
-    PriceRuleView, ProfilePriceRule, ProfileTotals, ProfitCategoryTotal, ProfitPartyTotal,
-    ProfitReport, SaleLineView, SaleView, SetupInput, SetupResult, Store, StoreProfile, UnitView,
+    PriceHistory, PriceHistoryPoint, PriceRuleView, ProfilePriceRule, ProfileTotals,
+    ProfitCategoryTotal, ProfitPartyTotal, ProfitReport, SaleLineView, SaleView, SetupInput,
+    SetupResult, Store, StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -1269,6 +1270,249 @@ impl SqliteStore {
                 },
             )
             .collect())
+    }
+
+    /// Daily price series for one item. Cancelled sales never count;
+    /// edited sales carry their current lines, so they count once at
+    /// current values. Prices normalize to per kg when a kg weight is
+    /// known (saved snapshot first, then today's kg setting for sales
+    /// recorded before snapshots existed). When no line can convert,
+    /// the series falls back to the most used unit and says so;
+    /// other units are excluded, never mixed in silently.
+    fn price_history_conn(
+        conn: &Connection,
+        item_id: Uuid,
+        from: &str,
+        to: &str,
+    ) -> Result<PriceHistory, AppError> {
+        let item_name: String = conn
+            .query_row(
+                "SELECT name FROM items WHERE id=?1",
+                params![item_id.to_string()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or_else(|| AppError::NotFound(format!("item {item_id}")))?;
+
+        // Today's conversion per unit for this item: pack override
+        // wins over the unit default, same precedence as sale entry.
+        let mut current_kg: std::collections::HashMap<String, Decimal> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT id,kg_per_unit FROM units WHERE kg_per_unit IS NOT NULL")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (unit_id, kg) = row.map_err(storage)?;
+                if let Ok(kg) = Decimal::from_str(&kg) {
+                    if kg > Decimal::ZERO {
+                        current_kg.insert(unit_id, kg);
+                    }
+                }
+            }
+            let mut stmt = conn
+                .prepare("SELECT unit_id,kg_per_unit FROM item_unit_kg WHERE item_id=?1")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![item_id.to_string()], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (unit_id, kg) = row.map_err(storage)?;
+                if let Ok(kg) = Decimal::from_str(&kg) {
+                    if kg > Decimal::ZERO {
+                        current_kg.insert(unit_id, kg);
+                    }
+                }
+            }
+        }
+
+        struct Line {
+            date: String,
+            transaction_id: String,
+            unit_id: String,
+            unit_name: String,
+            quantity: Decimal,
+            unit_price: Decimal,
+            line_total: Decimal,
+            kg: Option<Decimal>,
+            kg_from_current: bool,
+        }
+        let mut lines: Vec<Line> = Vec::new();
+        {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT t.business_date,l.transaction_id,l.unit_id,l.unit_name_snapshot,l.quantity,l.unit_price,l.line_total,l.kg_per_unit,l.total_kg FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND l.item_id=?1 AND t.business_date BETWEEN ?2 AND ?3 ORDER BY t.business_date,t.created_at",
+                )
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![item_id.to_string(), from, to], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(7)?,
+                        row.get::<_, String>(8)?,
+                    ))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let row = row.map_err(storage)?;
+                let quantity = Decimal::from_str(&row.4).map_err(storage)?;
+                let snapshot_kg = match &row.7 {
+                    Some(kg_per_unit) => {
+                        let per_unit = Decimal::from_str(kg_per_unit).map_err(storage)?;
+                        let total = Decimal::from_str(&row.8).map_err(storage)?;
+                        if per_unit > Decimal::ZERO && total > Decimal::ZERO {
+                            Some(total)
+                        } else {
+                            None
+                        }
+                    }
+                    None => None,
+                };
+                let (kg, kg_from_current) = match snapshot_kg {
+                    Some(total) => (Some(total), false),
+                    None => match current_kg.get(&row.2) {
+                        Some(per_unit) => (Some(quantity * *per_unit), true),
+                        None => (None, false),
+                    },
+                };
+                lines.push(Line {
+                    date: row.0,
+                    transaction_id: row.1,
+                    unit_id: row.2,
+                    unit_name: row.3,
+                    quantity,
+                    unit_price: Decimal::from_str(&row.5).map_err(storage)?,
+                    line_total: Decimal::from_str(&row.6).map_err(storage)?,
+                    kg,
+                    kg_from_current,
+                });
+            }
+        }
+
+        let any_kg = lines
+            .iter()
+            .any(|line| line.kg.is_some_and(|kg| kg > Decimal::ZERO));
+        // Fallback unit: most lines, then most recent day.
+        let fallback_unit: Option<(String, String)> = if any_kg {
+            None
+        } else {
+            let mut counts: std::collections::HashMap<&str, (usize, &str, &str)> =
+                std::collections::HashMap::new();
+            for line in &lines {
+                let entry = counts.entry(line.unit_id.as_str()).or_insert((
+                    0,
+                    line.unit_name.as_str(),
+                    line.date.as_str(),
+                ));
+                entry.0 += 1;
+                if line.date.as_str() > entry.2 {
+                    entry.2 = line.date.as_str();
+                }
+            }
+            counts
+                .into_iter()
+                .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then_with(|| a.1 .2.cmp(b.1 .2)))
+                .map(|(unit_id, (_, unit_name, _))| (unit_id.to_string(), unit_name.to_string()))
+        };
+
+        #[derive(Default)]
+        struct Day {
+            weighted_total: Decimal,
+            weight: Decimal,
+            lowest: Option<Decimal>,
+            highest: Option<Decimal>,
+            sale_ids: std::collections::HashSet<String>,
+            total_kg: Decimal,
+            quantity: Decimal,
+            total: Decimal,
+        }
+        let mut days: std::collections::BTreeMap<String, Day> = std::collections::BTreeMap::new();
+        let mut excluded_line_count: i64 = 0;
+        let mut current_conversion_line_count: i64 = 0;
+        for line in &lines {
+            // (price per basis unit, basis weight for the average)
+            let normalized: Option<(Decimal, Decimal)> = if any_kg {
+                line.kg
+                    .filter(|kg| *kg > Decimal::ZERO)
+                    .map(|kg| (line.line_total / kg, kg))
+            } else if fallback_unit
+                .as_ref()
+                .is_some_and(|(unit_id, _)| unit_id == &line.unit_id)
+            {
+                Some((line.unit_price, line.quantity))
+            } else {
+                None
+            };
+            let Some((price, weight)) = normalized else {
+                excluded_line_count += 1;
+                continue;
+            };
+            if line.kg_from_current {
+                current_conversion_line_count += 1;
+            }
+            let day = days.entry(line.date.clone()).or_default();
+            day.weighted_total += line.line_total;
+            day.weight += weight;
+            day.lowest = Some(day.lowest.map_or(price, |low| low.min(price)));
+            day.highest = Some(day.highest.map_or(price, |high| high.max(price)));
+            day.sale_ids.insert(line.transaction_id.clone());
+            if let Some(kg) = line.kg {
+                day.total_kg += kg;
+            }
+            day.quantity += if any_kg {
+                line.kg.unwrap_or(Decimal::ZERO)
+            } else {
+                line.quantity
+            };
+            day.total += line.line_total;
+        }
+
+        let points = days
+            .into_iter()
+            .map(|(date, day)| PriceHistoryPoint {
+                date,
+                average_price: if day.weight > Decimal::ZERO {
+                    Money::new(day.weighted_total / day.weight)
+                } else {
+                    Money::zero()
+                },
+                lowest_price: Money::new(day.lowest.unwrap_or(Decimal::ZERO)),
+                highest_price: Money::new(day.highest.unwrap_or(Decimal::ZERO)),
+                sale_count: day.sale_ids.len() as i64,
+                total_kg: Weight::new(day.total_kg).unwrap_or_default(),
+                quantity: day.quantity.normalize().to_string(),
+                total: Money::new(day.total),
+            })
+            .collect();
+
+        Ok(PriceHistory {
+            item_id,
+            item_name,
+            from: from.to_string(),
+            to: to.to_string(),
+            basis: if any_kg { "per_kg" } else { "per_unit" }.to_string(),
+            unit_id: fallback_unit
+                .as_ref()
+                .and_then(|(unit_id, _)| Uuid::parse_str(unit_id).ok()),
+            unit_name: fallback_unit.map(|(_, unit_name)| unit_name),
+            points,
+            excluded_line_count,
+            current_conversion_line_count,
+        })
     }
 
     fn sum_money(
@@ -3833,6 +4077,10 @@ impl Store for SqliteStore {
 
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError> {
         self.with_conn(|conn| Self::item_activity_conn(conn, from, to))
+    }
+
+    fn price_history(&self, item_id: Uuid, from: &str, to: &str) -> Result<PriceHistory, AppError> {
+        self.with_conn(|conn| Self::price_history_conn(conn, item_id, from, to))
     }
 
     fn auth_status(&self) -> Result<AuthStatus, AppError> {

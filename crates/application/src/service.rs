@@ -3,8 +3,8 @@ use crate::{
     AppError, ArotSettings, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp,
     DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout, KhajnaPayoutInput,
     LedgerEntryView, OperatorEntry, OperatorEntryInput, Page, PartyProfile, PartyView, PaymentView,
-    PriceRuleView, ProfitReport, RecordPayment, RecordSale, SalePreview, SalePreviewLine, SaleView,
-    SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
+    PriceHistory, PriceRuleView, ProfitReport, RecordPayment, RecordSale, SalePreview,
+    SalePreviewLine, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{
     resolve_price, ChargeBasis, Money, Party, PartyKind, Payment, Quantity, Sale, SaleLine, Weight,
@@ -960,6 +960,18 @@ impl LedgerService {
         validate_date(to)?;
         validate_range(from, to)?;
         self.store.item_activity(from, to)
+    }
+
+    pub fn price_history(
+        &self,
+        item_id: Uuid,
+        from: &str,
+        to: &str,
+    ) -> Result<PriceHistory, AppError> {
+        validate_date(from)?;
+        validate_date(to)?;
+        validate_range(from, to)?;
+        self.store.price_history(item_id, from, to)
     }
 
     pub fn diagnostics(&self) -> Result<Diagnostics, AppError> {

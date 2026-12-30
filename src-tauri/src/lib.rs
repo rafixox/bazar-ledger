@@ -2,7 +2,8 @@ use bazar_application::{
     AppError, ArotSettings, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics,
     DueFollowUp, DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout,
     KhajnaPayoutInput, LedgerEntryView, LedgerService, OperatorEntry, OperatorEntryInput, Page,
-    PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView, ProfitReport, RecordPayment,
+    PartyPhoto, PartyProfile, PartyView, PaymentView, PriceHistory, PriceRuleView, ProfitReport,
+    RecordPayment,
     RecordSale, SalePreview, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
     UnitView,
 };
@@ -956,6 +957,20 @@ fn item_activity(
 }
 
 #[tauri::command]
+fn price_history(
+    state: State<'_, AppState>,
+    item_id: Uuid,
+    from: String,
+    to: String,
+) -> Result<PriceHistory, String> {
+    require_unlocked(&state)?;
+    state
+        .service
+        .price_history(item_id, &from, &to)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn diagnostics(state: State<'_, AppState>) -> Result<Diagnostics, String> {
     require_unlocked(&state)?;
     state.service.diagnostics().map_err(map_error)
@@ -1496,6 +1511,7 @@ pub fn run() {
             due_follow_up,
             day_close,
             item_activity,
+            price_history,
             diagnostics,
             backup_to_file,
             preview_import_file,

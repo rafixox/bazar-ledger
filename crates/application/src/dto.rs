@@ -682,3 +682,38 @@ pub struct ProfitReport {
     pub operator_entries: Vec<OperatorEntry>,
     pub khajna_payouts: Vec<KhajnaPayout>,
 }
+
+/// One business day of an item price graph. Prices are per kg when
+/// `basis` is `per_kg`, otherwise per the named unit; units are
+/// never mixed into one series.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriceHistoryPoint {
+    pub date: String,
+    pub average_price: Money,
+    pub lowest_price: Money,
+    pub highest_price: Money,
+    pub sale_count: i64,
+    pub total_kg: Weight,
+    pub quantity: String,
+    pub total: Money,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriceHistory {
+    pub item_id: Uuid,
+    pub item_name: String,
+    pub from: String,
+    pub to: String,
+    /// "per_kg" or "per_unit".
+    pub basis: String,
+    pub unit_id: Option<Uuid>,
+    pub unit_name: Option<String>,
+    pub points: Vec<PriceHistoryPoint>,
+    /// Sale lines in range left out because they could not be
+    /// converted to the graph basis (missing kg weight, or another
+    /// unit when no kg conversion exists).
+    pub excluded_line_count: i64,
+    /// Lines converted with today's kg setting because the sale has
+    /// no saved kg snapshot (sales from before schema v11).
+    pub current_conversion_line_count: i64,
+}
