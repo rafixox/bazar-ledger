@@ -181,3 +181,22 @@ table system, not a ledger-only patch:
   visible at 1600x1000, before 7), `ledger-dense-split.png`,
   `ledger-dense-small-xlarge.png`, `ledger-dense-bangla-dark.png`,
   `tables-dense-lists.png`.
+
+## Major actions and secondary background (owner, 2026-12-30)
+
+- Major filled primary actions only (Save sale/payment/receipt, Sign in,
+  Create account, dialog Save changes, Record payment/receipt, Export and
+  Restore backup, Update now, filled destructive confirms) are a little
+  taller: `--primary-action-h` 44px, 37px compact density, scaled by text
+  size. Login actions keep their taller auth height.
+- Secondary, quiet, utility, icon, chip, tab, segmented, and field
+  controls keep `--control-h` (38px, 32px compact). Action rows center
+  buttons on one baseline; secondary buttons never stretch to the
+  primary height.
+- Secondary and filter controls carry a background: unselected uses the
+  muted accent-tinted `--secondary-bg`, hover `--secondary-hover-bg`,
+  selected `--selected-strong-bg` with an accent border. This covers
+  Payments Old due/History and method choices, date presets, master,
+  profile, report, and settings tabs, and the Show inactive toggle, in
+  light, dark, and custom themes. Icon-only row actions and text links
+  stay quiet with no fill. Radius stays within 4px.

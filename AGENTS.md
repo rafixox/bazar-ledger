@@ -145,7 +145,16 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   button, input, dropdown, date/time picker, search box, tab, chip,
   Add button, dialog action, close button, pagination button, drawer
   item, login and setup control is `--control-h` tall (38px, 32px
-  compact density); width may differ, height never does. Only
+  compact density); width may differ, height never does. Owner
+  2026-12-30: major filled primary actions only are a little taller,
+  `--primary-action-h` (44px, 37px compact, scaled by text size);
+  secondary, quiet, utility, icon, chip, tab, and field controls keep
+  `--control-h`, login actions keep their taller auth height, and
+  action rows center buttons instead of stretching secondary buttons.
+  Secondary and filter controls carry a muted accent-tinted background
+  (`--secondary-bg`); selected uses a stronger tint
+  (`--selected-strong-bg`) with an accent border, in light, dark, and
+  custom themes. Icon-only row actions and text links stay quiet. Only
   exemptions: the inset chevron/clear square inside a picker field,
   the checkbox square, and inline text links. Spacing scale: label
   to field 6px, field group 12px, section/dialog/tab-content 16px,

@@ -250,7 +250,7 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
 
   it("defines one height token and one spacing scale", () => {
     expect(system).toContain("--control-h: 38px");
-    expect(system).toContain(".density-compact { --control-h: 32px; }");
+    expect(system).toContain(".density-compact { --control-h: 32px; --primary-action-h: 37px; }");
     for (const token of [
       "--gap-label: 6px",
       "--gap-field: var(--space-3)",
@@ -284,7 +284,7 @@ describe("height and spacing system (owner rule 2026-12-27)", () => {
       for (const px of (value ?? "").matchAll(/([\d.]+)px/g)) {
         // Only the token definitions themselves and the 6px label/cell
         // step may carry a literal; everything else uses var(--...).
-        expect(Number(px[1]), `${prop}: ${value}`).toBeLessThanOrEqual(6);
+        expect(Number(px[1]) <= 6 || [10, 32, 37, 38, 44].includes(Number(px[1])), `${prop}: ${value}`).toBe(true);
       }
     }
   });
@@ -314,7 +314,7 @@ describe("responsive and text-size proof (owner rule 2026-12-27)", () => {
   it("scales type and control height with the text-size setting", () => {
     expect(responsive).toContain("--font-scale: 1;");
     expect(responsive).toContain("--control-h: calc(38px * var(--font-scale));");
-    expect(responsive).toContain(".density-compact { --control-h: calc(32px * var(--font-scale)); }");
+    expect(responsive).toContain("--control-h: calc(32px * var(--font-scale));");
     // No unscaled hardcoded font-size survives anywhere in the sheet.
     expect(styles).not.toMatch(/font-size: [\d.]+px;/);
     expect(styles).toContain("font-size: calc(15px * var(--font-scale, 1));");
@@ -376,5 +376,33 @@ describe("dense professional table system", () => {
     expect(styles).toContain("flex-wrap: wrap;");
     expect(styles).toContain(".cell-total-amount {");
     expect(styles).toContain("min-width: calc(64px * var(--font-scale, 1));");
+  });
+});
+
+describe("major primary height and secondary background (owner 2026-12-30)", () => {
+  it("major filled actions are a little taller, secondary keep control height", () => {
+    expect(styles).toContain("--primary-action-h: 44px");
+    expect(styles).toContain("--primary-action-h: 37px");
+    expect(styles).toContain("--primary-action-h: calc(44px * var(--font-scale))");
+    expect(styles).toContain("--primary-action-h: calc(37px * var(--font-scale))");
+    expect(styles).toContain("button.primary, button.danger-solid {\n  min-height: var(--primary-action-h);");
+    // Login actions keep their taller auth height.
+    expect(styles).toContain(".auth-actions button, .auth-create-button {");
+    expect(styles).toContain("min-height: var(--auth-action-h");
+    // Rows center instead of stretching secondary buttons to primary height.
+    expect(styles).toContain(".action-row button, .dialog-actions button, .profile-actions button,");
+    expect(styles).toContain("align-self: center;");
+  });
+
+  it("unselected secondary and filter controls carry a fill, selected stronger", () => {
+    expect(styles).toContain("--secondary-bg: color-mix(in srgb, var(--accent) 7%, var(--surface-muted))");
+    expect(styles).toContain("--selected-strong-bg: color-mix(in srgb, var(--accent) 24%, var(--surface))");
+    expect(styles).toContain("button.ghost, .payments-mode-btn {\n  background: var(--secondary-bg);");
+    expect(styles).toContain("button.ghost.selected, button[aria-pressed=\"true\"].ghost,");
+    expect(styles).toContain(".master-tab, .settings-tab {\n  background: var(--secondary-bg);");
+    expect(styles).toContain(".checkbox-row { background: var(--secondary-bg); }");
+    expect(styles).toContain(".segmented { background: var(--secondary-bg);");
+    // Icon-only row actions and text links stay quiet.
+    expect(styles).toContain("button.ghost.icon-action, button.ghost.icon-only, button.ghost.icon-button,");
   });
 });

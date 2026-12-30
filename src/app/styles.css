@@ -1918,7 +1918,11 @@ tbody tr:active, .rows > li:active, .picker-option:active {
    date/time picker, search box, tab, chip, Add button, dialog action,
    close button, pagination button, drawer item, login and setup
    control is --control-h tall (38px, 32px compact density). Width may
-   differ, height never does. Only exemptions, by design: the inset
+   differ, height never does. Owner 2026-12-30: major filled primary
+   actions are a little taller, --primary-action-h (44px, 37px compact);
+   secondary, quiet, utility, icon, chip, tab, and field controls keep
+   --control-h, and login actions keep their taller auth height.
+   Only exemptions, by design: the inset
    chevron/clear square inside a picker field (--icon-btn-inset), the
    checkbox square itself, and inline text links (.party-link,
    .text-action) which are text, not buttons.
@@ -1928,6 +1932,7 @@ tbody tr:active, .rows > li:active, .picker-option:active {
    no margin, so gaps never double. Guarded by src/app/styles.test.ts. */
 :root {
   --control-h: 38px;
+  --primary-action-h: 44px;
   --icon-btn: var(--control-h);
   --icon-btn-compact: var(--control-h);
   --icon-btn-inset: calc(var(--control-h) - var(--space-2));
@@ -1949,7 +1954,7 @@ tbody tr:active, .rows > li:active, .picker-option:active {
   --pad-cell-x: var(--space-2);
   --pad-row-y: 6px;
 }
-.density-compact { --control-h: 32px; }
+.density-compact { --control-h: 32px; --primary-action-h: 37px; }
 
 /* Every control: same height, text vertically centered, no clipping
    of Bangla ascenders/descenders at the fixed height. */
@@ -2105,8 +2110,12 @@ th, td { padding: var(--pad-cell-y) var(--pad-cell-x); }
 :root {
   --font-scale: 1;
   --control-h: calc(38px * var(--font-scale));
+  --primary-action-h: calc(44px * var(--font-scale));
 }
-.density-compact { --control-h: calc(32px * var(--font-scale)); }
+.density-compact {
+  --control-h: calc(32px * var(--font-scale));
+  --primary-action-h: calc(37px * var(--font-scale));
+}
 
 /* Controls grow with wrapped text, never clip it. */
 button, .primary, .ghost, .danger-solid, input, .picker-input,
@@ -3219,3 +3228,148 @@ tr.voided, li.voided { opacity: 1; }
 .confirm-panel h3 { margin: 0 0 var(--gap-form); }
 .confirm-panel p { margin: 0; color: var(--muted); line-height: 1.5; }
 .confirm-panel .dialog-actions { margin-top: var(--gap-section); }
+
+/* Owner 2026-12-30: major action buttons a little taller, only major.
+   Every filled primary action (Save sale/payment/receipt, dialog Save
+   changes, Record payment/receipt, Export/Restore, Update now, and the
+   filled destructive confirm) uses --primary-action-h from this shared
+   root. Secondary, quiet, utility, icon, chip, tab, segmented, picker,
+   and field controls keep --control-h. Preview and compact in-card
+   choices are not major actions and stay on --control-h. Login Sign in
+   and Create account keep the taller auth action height. Rows center
+   their buttons on one baseline instead of stretching secondary
+   buttons up to the primary height. */
+button.primary, button.danger-solid {
+  min-height: var(--primary-action-h);
+  height: auto;
+  padding-block: var(--space-1);
+}
+button.primary.compact-action, button.primary.picker-empty-action,
+button.primary.theme-preview-button {
+  min-height: var(--control-h);
+}
+.action-row, .dialog-actions, .enroll-actions, .profile-actions,
+.update-actions, .theme-editor-actions, .empty-state-actions,
+.login-update-actions, .auth-actions {
+  align-items: center;
+}
+.action-row button, .dialog-actions button, .profile-actions button,
+.auth-actions button {
+  align-self: center;
+}
+.auth-actions button, .auth-create-button {
+  min-height: var(--auth-action-h, calc(var(--control-h) + 10px));
+}
+
+/* Owner 2026-12-30: secondary and filter controls carry a background.
+   Unselected secondary/filter buttons (Payments Old due/History, method
+   choices, date presets, tabs, Show inactive) use a muted accent-tinted
+   fill instead of plain white; selected uses a stronger tint with an
+   accent border. Shared root only: height stays --control-h, radius
+   stays within 4px, and the tokens derive from --accent so light, dark,
+   and custom themes all follow. Icon-only row actions and text links
+   stay quiet with no fill. */
+:root {
+  --secondary-bg: color-mix(in srgb, var(--accent) 7%, var(--surface-muted));
+  --secondary-hover-bg: color-mix(in srgb, var(--accent) 13%, var(--surface-muted));
+  --selected-strong-bg: color-mix(in srgb, var(--accent) 24%, var(--surface));
+}
+button.ghost, .payments-mode-btn {
+  background: var(--secondary-bg);
+  border-color: var(--border-strong);
+}
+button.ghost:hover:not(:disabled), .payments-mode-btn:hover:not(:disabled) {
+  background: var(--secondary-hover-bg);
+  border-color: var(--accent);
+}
+button.ghost.selected, button[aria-pressed="true"].ghost,
+.payments-mode-btn.selected, .payments-methods button.selected {
+  background: var(--selected-strong-bg);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+button.ghost.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: var(--danger);
+}
+button.ghost.icon-action, button.ghost.icon-only, button.ghost.icon-button,
+button.ghost.utility, button.ghost.auth-language, button.ghost.auth-forgot,
+button.ghost.login-check, button.ghost.password-toggle {
+  background: transparent;
+  border-color: transparent;
+}
+button.ghost.icon-action:hover:not(:disabled),
+button.ghost.icon-only:hover:not(:disabled),
+button.ghost.icon-button:hover:not(:disabled),
+button.ghost.utility:hover:not(:disabled) {
+  background: var(--secondary-hover-bg);
+  border-color: transparent;
+}
+.master-tab, .settings-tab {
+  background: var(--secondary-bg);
+  color: var(--text);
+}
+.master-tab:hover, .settings-tab:hover { background: var(--secondary-hover-bg); }
+.master-tab.active {
+  background: var(--selected-strong-bg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.settings-tab.active {
+  background: var(--selected-strong-bg);
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.checkbox-row { background: var(--secondary-bg); }
+.checkbox-row:hover { background: var(--secondary-hover-bg); }
+.checkbox-row:has(.checkbox-box.checked) {
+  background: var(--selected-strong-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.segmented { background: var(--secondary-bg); border-color: var(--border-strong); }
+.segmented button:hover:not(.segmented-active):not(.active),
+.segmented .segmented-btn:hover:not(.active) { background: var(--secondary-hover-bg); }
+.page-button.current, .page-size-button.current,
+.time-option.selected, .calendar-day.selected,
+.calendar-day[aria-selected="true"] {
+  background: var(--selected-strong-bg);
+}
+.auth-create-button { background: var(--secondary-bg); }
+.auth-create-button:hover { background: var(--selected-strong-bg); }
+
+/* Photo chooser: device file or Wi-Fi phone camera, everywhere. */
+.photo-chooser { width: min(560px, 94vw); display: grid; gap: var(--gap-section); }
+.photo-chooser h3 { margin: 0; }
+.photo-chooser-preview { display: grid; justify-items: center; }
+.photo-chooser-preview img {
+  max-width: 100%; max-height: calc(var(--control-h) * 7);
+  border-radius: var(--radius); object-fit: contain;
+}
+.photo-chooser-options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-button);
+}
+.photo-chooser-option {
+  display: flex; align-items: center; gap: var(--gap-toolbar);
+  min-height: calc(var(--control-h) * 2); height: auto;
+  padding: var(--space-3); text-align: left; justify-content: flex-start;
+}
+.photo-chooser-option > span { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
+.photo-chooser-option small { color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.photo-chooser-option:disabled { opacity: 0.6; }
+@media (max-width: 560px) {
+  .photo-chooser-options { grid-template-columns: 1fr; }
+}
+
+/* Major primary height wins over older context rules that pinned
+   these actions to --control-h. */
+.sale-footer button.primary, .master-toolbar button.primary,
+.payments-save, .dialog-actions button.primary,
+.dialog-actions button.danger-solid, .action-row button.primary,
+.profile-actions button.primary, .enroll-actions button.primary,
+.empty-state button.primary, .theme-editor-actions button.primary,
+.update-actions button.primary, .login-update-actions button.primary,
+.master-panel button.primary, .report-tab button.primary {
+  min-height: var(--primary-action-h);
+  height: auto;
+}
