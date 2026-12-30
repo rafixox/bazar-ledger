@@ -50,3 +50,23 @@ Narrow ledger panels stack with labels via container query.
 Screenshots: docs/screenshots/ledger-rows-centered*.png,
 payments-profile-rows-centered.png, ledger-rows-small-extra.png.
 
+
+## Commission judgment
+
+Commission judgment (same release): Bangladesh arot practice uses
+both. Per product is the recommended default because rates often
+differ by item and farmer and every line stays transparent
+(quantity, kg, price, total, rate, source, commission, farmer net).
+Full sale stays in Settings for markets that negotiate one simple
+rate for the whole sale: faster at the counter, but item rates are
+ignored and line detail is less transparent, so it is never the
+default. The counter itself carries no mode selector and no manual
+commission fields; mode is a Settings decision, manual amount lives
+in a quiet Adjust commission dialog with required reason and audit.
+Summary shows Gross, Commission (mode once), Farmer net, Khajna,
+Wholesaler total, Total kg once. Historical sales keep their
+snapshot mode; editing a sale cannot move it to another mode.
+Screenshots: docs/screenshots/commission-sale-clean.png,
+commission-adjust-dialog.png, commission-settings-per-default.png,
+commission-sale-bangla-small-extra.png.
+

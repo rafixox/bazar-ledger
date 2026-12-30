@@ -1498,14 +1498,16 @@ pub fn daily_summary_pdf(
                             && line.commission_amount.is_positive()
                         {
                             format!(
-                                " - {} {}{}",
+                                " - {} {}{} - {} {}",
                                 labels.commission,
                                 money(line.commission_amount, bn),
                                 commission_rate_label(
                                     line.commission_basis,
                                     line.commission_rate.as_deref(),
                                     bn,
-                                )
+                                ),
+                                labels.farmer_net,
+                                money(line.line_total - line.commission_amount, bn)
                             )
                         } else {
                             String::new()

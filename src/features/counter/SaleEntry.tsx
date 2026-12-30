@@ -4,7 +4,6 @@ import {
   type Item,
   type Party,
   type PartyKind,
-  type CommissionMode,
   type Sale,
   type SalePreview,
   type Unit,
@@ -26,10 +25,8 @@ import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../
 import { Enrollment } from "../master-data/Enrollment";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
-import {
-  commissionDetailLabel,
-  commissionModeLabel,
-} from "../../shared/arot/commission";
+import { commissionDetailLabel } from "../../shared/arot/commission";
+import { InputDialog } from "../../shared/ui/InputDialog";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
 import {
@@ -116,9 +113,12 @@ export function SaleEntry({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemoveLine, setConfirmRemoveLine] = useState<number | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
-  const [commissionMode, setCommissionMode] = useState<CommissionMode | null>(null);
   const [manualCommission, setManualCommission] = useState("");
   const [manualReason, setManualReason] = useState("");
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjustError, setAdjustError] = useState("");
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const suggestSeq = useRef(new Map<number, number>());
@@ -206,7 +206,6 @@ export function SaleEntry({
       setFarmerId(editing.farmer_id);
       setWholesalerId(editing.wholesaler_id);
       setNote(editing.note ?? "");
-      setCommissionMode(editing.commission_mode ?? "per_product");
       setManualCommission(editing.commission_override_amount ?? "");
       setManualReason(editing.commission_override_reason ?? "");
       setLines(
@@ -278,7 +277,7 @@ export function SaleEntry({
             unit_price: line.unitPrice.trim() || null,
           })),
           editing_sale_id: editing?.id ?? null,
-          commission_mode: editing ? commissionMode : null,
+          commission_mode: null,
           commission_override_amount: manualCommission.trim() || null,
           commission_override_reason: manualReason.trim() || null,
         })
@@ -297,7 +296,7 @@ export function SaleEntry({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [farmerId, wholesalerId, lines, date, note, commissionMode, editing, manualCommission, manualReason, t]);
+  }, [farmerId, wholesalerId, lines, date, note, editing, manualCommission, manualReason, t]);
 
   async function suggestPrice(line: LineDraft, forWholesalerId: string) {
     if (!line.itemId || !line.unitId || !forWholesalerId || line.manualPrice) return;
@@ -378,7 +377,7 @@ export function SaleEntry({
           unit_price: line.unitPrice.trim() || null,
         })),
         editing_sale_id: editing?.id ?? null,
-        commission_mode: editing ? commissionMode : null,
+        commission_mode: null,
         commission_override_amount: manualCommission.trim() || null,
         commission_override_reason: manualReason.trim() || null,
       };
@@ -392,7 +391,6 @@ export function SaleEntry({
       });
       setLines([kept]);
       setNote("");
-      setCommissionMode(null);
       setManualCommission("");
       setManualReason("");
       setPreview(null);
@@ -424,7 +422,6 @@ export function SaleEntry({
       (farmerId !== editing.farmer_id ||
         wholesalerId !== editing.wholesaler_id ||
         note !== (editing.note ?? "") ||
-        commissionMode !== (editing.commission_mode ?? "per_product") ||
         manualCommission !== (editing.commission_override_amount ?? "") ||
         manualReason !== (editing.commission_override_reason ?? "") ||
         lines.length !== editing.lines.length ||
@@ -596,14 +593,13 @@ export function SaleEntry({
             />
             {preview?.lines[index] && (
               <p className="hint line-kg">
+                {formatQuantity(line.quantity)} {units.find((unit) => unit.id === line.unitId)?.name ?? ""} × {formatMoney(line.unitPrice || "0")} = {formatMoney(preview.lines[index]?.line_total ?? "0")}
                 {preview.lines[index]?.missing_kg
-                  ? t.missingKgWarning
-                  : `${t.totalKg}: ${formatQuantity(preview.lines[index]?.total_kg)} ${t.kg}${
-                      preview.commission_mode !== "full_sale" &&
-                      Number(preview.lines[index]?.commission_amount ?? 0) > 0
-                        ? ` · ${t.commission}: ${formatMoney(preview.lines[index]?.commission_amount ?? "0")}${commissionDetailLabel(t, preview.lines[index]?.commission_basis, preview.lines[index]?.commission_rate, preview.lines[index]?.commission_source)}`
-                        : ""
-                    }`}
+                  ? ` · ${t.missingKgWarning}`
+                  : ` · ${formatQuantity(preview.lines[index]?.total_kg)} ${t.kg}`}
+                {Number(preview.lines[index]?.commission_amount ?? 0) > 0
+                  ? ` · ${t.commission} ${formatMoney(preview.lines[index]?.commission_amount ?? "0")}${commissionDetailLabel(t, preview.lines[index]?.commission_basis, preview.lines[index]?.commission_rate, preview.lines[index]?.commission_source)} · ${t.farmerNet} ${formatMoney(String(Number(preview.lines[index]?.line_total ?? 0) - Number(preview.lines[index]?.commission_amount ?? 0)))}`
+                  : ""}
               </p>
             )}
             {lines.length > 1 && (
@@ -637,66 +633,36 @@ export function SaleEntry({
           onBlur={() => validation.touch("note")}
           onChange={setNote}
         />
-        {editing && (
-          <>
-            <SearchableSelect
-              label={t.commissionCalculation}
-              value={commissionMode ?? "per_product"}
-              searchable={false}
-              options={[
-                { value: "per_product", label: t.commissionPerProduct },
-                { value: "full_sale", label: t.commissionFullSale },
-              ]}
-              onChange={(value) => setCommissionMode(value as CommissionMode)}
-            />
-            <p className="hint">
-              {commissionMode === "full_sale"
-                ? t.commissionFullSaleHelp
-                : t.commissionPerProductHelp}
-              {commissionMode !== (editing.commission_mode ?? "per_product")
-                ? ` ${t.commissionModeChangeReason}`
-                : ""}
-            </p>
-          </>
+        {editing?.commission_mode === "full_sale" && (
+          <p className="hint">{t.commissionFullSale} · {t.commissionItemRatesIgnored}</p>
         )}
-        <div className="manual-commission">
-          <TextField
-            label={t.manualCommission}
-            field="manualCommission"
-            numeric="money"
-            value={manualCommission}
-            onChange={setManualCommission}
-          />
-          <TextField
-            label={t.manualCommissionReason}
-            field="manualReason"
-            value={manualReason}
-            error={fieldError("manualReason")}
-            onBlur={() => validation.touch("manualReason")}
-            onChange={setManualReason}
-          />
+        <div className="adjust-commission-row">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              setAdjustAmount(manualCommission);
+              setAdjustReason(manualReason);
+              setAdjustError("");
+              setAdjustOpen(true);
+            }}
+          >
+            {t.adjustCommission}
+          </button>
+          {manualCommission.trim() && (
+            <span className="hint">{t.commission}: {formatMoney(manualCommission)} · {manualReason}</span>
+          )}
         </div>
         {previewError && <p className="notice error" role="alert">{previewError}</p>}
         {preview && (
           <dl className="sale-preview" aria-label={t.newSale}>
             <div><dt>{t.grossTotal}</dt><dd>{formatMoney(preview.gross_total)}</dd></div>
-            <div><dt>{t.totalKg}</dt><dd>{formatQuantity(preview.total_kg)} {t.kg}</dd></div>
-            <div>
-              <dt>
-                {t.commission} ({commissionModeLabel(t, preview.commission_mode)})
-                {preview.commission_mode === "full_sale"
-                  ? commissionDetailLabel(t, preview.commission_basis, preview.commission_rate, preview.commission_source)
-                  : ""}
-              </dt>
-              <dd>{formatMoney(preview.commission_total)}</dd>
-            </div>
+            <div><dt>{t.commission} ({preview.commission_mode === "full_sale" ? t.commissionFullSale : t.commissionPerProduct}){preview.commission_mode === "full_sale" ? commissionDetailLabel(t, preview.commission_basis, preview.commission_rate, preview.commission_source) : ""}</dt><dd>{formatMoney(preview.commission_total)}</dd></div>
             <div><dt>{t.farmerNet}</dt><dd>{formatMoney(preview.farmer_net_total)}</dd></div>
             <div><dt>{t.khajna}{preview.khajna_recipient_name ? ` (${preview.khajna_recipient_name})` : ""}</dt><dd>{formatMoney(preview.khajna_total)}</dd></div>
             <div><dt>{t.wholesalerTotal}</dt><dd>{formatMoney(preview.wholesaler_total)}</dd></div>
+            <div><dt>{t.totalKg}</dt><dd>{formatQuantity(preview.total_kg)} {t.kg}</dd></div>
           </dl>
-        )}
-        {preview?.commission_mode === "full_sale" && (
-          <p className="hint">{t.commissionItemRatesIgnored}</p>
         )}
         {preview && preview.missing_kg_count > 0 && (
           <p className="hint">{t.missingKgWarning}</p>
@@ -891,6 +857,61 @@ export function SaleEntry({
           />
         );
       })()}
+      {adjustOpen && (
+        <InputDialog
+          t={t}
+          title={t.adjustCommission}
+          subtitle={t.adjustCommissionHelp}
+          primaryLabel={t.saveAdjustment}
+          onCancel={() => setAdjustOpen(false)}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!adjustAmount.trim()) {
+              setManualCommission("");
+              setManualReason("");
+              setAdjustOpen(false);
+              return;
+            }
+            if (!adjustReason.trim()) {
+              setAdjustError(t.valManualReasonRequired);
+              return;
+            }
+            setManualCommission(adjustAmount.trim());
+            setManualReason(adjustReason.trim());
+            setAdjustOpen(false);
+          }}
+        >
+          <TextField
+            label={t.manualCommission}
+            field="adjustAmount"
+            numeric="money"
+            autoFocus
+            value={adjustAmount}
+            onChange={setAdjustAmount}
+          />
+          <TextField
+            label={t.manualCommissionReason}
+            field="adjustReason"
+            required
+            value={adjustReason}
+            error={adjustError || undefined}
+            onChange={(value) => { setAdjustReason(value); setAdjustError(""); }}
+          />
+          {manualCommission.trim() && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setManualCommission("");
+                setManualReason("");
+                setAdjustOpen(false);
+              }}
+            >
+              {t.clearAdjustment}
+            </button>
+          )}
+        </InputDialog>
+      )}
       {editReasonOpen && editing && (
         <ReasonDialog
           t={t}

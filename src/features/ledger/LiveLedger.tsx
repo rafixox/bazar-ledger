@@ -192,7 +192,7 @@ export function LiveLedger({
                           <strong>{formatMoney(line.line_total)}</strong>
                           {sale.commission_mode !== "full_sale" &&
                           Number(line.commission_amount ?? 0) > 0
-                            ? ` · ${t.commission} ${formatMoney(line.commission_amount ?? "0")}${commissionDetailLabel(t, line.commission_basis, line.commission_rate, line.commission_source)}`
+                            ? ` · ${t.commission} ${formatMoney(line.commission_amount ?? "0")}${commissionDetailLabel(t, line.commission_basis, line.commission_rate, line.commission_source)} · ${t.farmerNet} ${formatMoney(String(Number(line.line_total) - Number(line.commission_amount ?? 0)))}`
                             : ""}
                         </span>
                       </span>

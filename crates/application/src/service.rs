@@ -336,6 +336,8 @@ impl LedgerService {
         &self,
         mut settings: ArotSettings,
     ) -> Result<ArotSettings, AppError> {
+        // Per product is the recommended default; Full sale stays a
+        // Settings choice for markets that negotiate one simple rate.
         if settings.commission_basis == ChargeBasis::Fixed {
             return Err(AppError::Validation(
                 "commission basis must be percent or taka per kg".to_string(),
@@ -565,11 +567,8 @@ impl LedgerService {
         let original = self.store.get_sale(id)?;
         let business_date = input.business_date.clone();
         let note = clean_optional(input.note.clone());
-        let mut sale = self.build_sale_with_mode(
-            &input,
-            Some(input.commission_mode.unwrap_or(original.commission_mode)),
-            Some(&original),
-        )?;
+        let mut sale =
+            self.build_sale_with_mode(&input, Some(original.commission_mode), Some(&original))?;
         sale.id = id;
         self.store
             .edit_sale(sale, &business_date, note, reason.trim())
@@ -580,11 +579,11 @@ impl LedgerService {
             let original = self.store.get_sale(editing_sale_id)?;
             return self.build_sale_with_mode(
                 input,
-                Some(input.commission_mode.unwrap_or(original.commission_mode)),
+                Some(original.commission_mode),
                 Some(&original),
             );
         }
-        self.build_sale_with_mode(input, input.commission_mode, None)
+        self.build_sale_with_mode(input, None, None)
     }
 
     fn build_sale_with_mode(

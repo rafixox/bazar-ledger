@@ -170,7 +170,7 @@ describe("SaleEntry", () => {
     expect(screen.getByText("Select a unit")).toBeTruthy();
   });
 
-  it("edit sale keeps original commission mode and changing it asks reason on save", async () => {
+  it("counter stays clean: mode in Settings, manual commission only in Adjust dialog", async () => {
     const editing = {
       id: "sale-1",
       farmer_id: farmer.id,
@@ -221,20 +221,29 @@ describe("SaleEntry", () => {
         onCancelEdit={vi.fn()}
       />,
     );
-    const modeInput = screen.getAllByRole("combobox")[4] as HTMLInputElement;
-    expect(modeInput.value).toBe("Per product");
+    // No commission mode selector and no manual fields on the counter.
+    expect(screen.queryByLabelText(/Commission calculation/)).toBeNull();
+    expect(screen.queryByLabelText(/Manual commission/)).toBeNull();
     await vi.waitFor(() =>
       expect(screen.getByText(/Commission \(Per product\)/)).toBeTruthy(),
     );
-    fireEvent.click(modeInput);
-    fireEvent.mouseDown(screen.getByRole("option", { name: "Full sale" }));
-    expect(screen.getByText(/Changing commission calculation will ask for a reason/)).toBeTruthy();
-    expect(screen.getByText(/Item rates are not used/)).toBeTruthy();
+    expect(screen.getAllByText(/Commission \(Per product\)/).length).toBe(1);
+    // Quiet Adjust opens a dialog; reason is required there.
+    fireEvent.click(screen.getByRole("button", { name: "Adjust commission" }));
+    expect(screen.getByRole("dialog", { name: "Adjust commission" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "800" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    expect(screen.getByText(/reason is required|Reason for manual/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Reason for manual commission/), { target: { value: "Negotiated at counter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull();
     await vi.waitFor(() =>
       expect(vi.mocked(api.previewSale)).toHaveBeenCalledWith(
         expect.objectContaining({
           editing_sale_id: "sale-1",
-          commission_mode: "full_sale",
+          commission_mode: null,
+          commission_override_amount: "800",
+          commission_override_reason: "Negotiated at counter",
         }),
       ),
     );

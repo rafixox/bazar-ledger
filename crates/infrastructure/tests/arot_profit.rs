@@ -670,7 +670,7 @@ fn switching_mode_keeps_history_and_mixed_reports_reconcile() {
 }
 
 #[test]
-fn edit_keeps_original_mode_unless_changed_with_reason_and_cancel_reverses() {
+fn edit_keeps_original_mode_and_cancel_reverses() {
     let f = fixture();
     f.service
         .set_unit_kg(f.bag, Some("50".to_string()))
@@ -706,22 +706,23 @@ fn edit_keeps_original_mode_unless_changed_with_reason_and_cancel_reverses() {
     assert_eq!(edited.commission_mode, CommissionMode::PerProduct);
     assert_eq!(edited.commission_total.to_string(), "500.00");
 
-    // Explicit mode change uses the required edit reason/audit path.
+    // Mode lives in Settings, not the counter: an edit request cannot
+    // move a sale to another mode; original snapshot stays.
     let mut changed = sale_input(&f, "5", "400");
     changed.commission_mode = Some(CommissionMode::FullSale);
     let edited = f
         .service
         .edit_sale(sale.id, changed, "Commission changed to full sale")
-        .expect("edit changes mode");
-    assert_eq!(edited.commission_mode, CommissionMode::FullSale);
-    assert_eq!(edited.commission_total.to_string(), "100.00");
+        .expect("edit keeps mode");
+    assert_eq!(edited.commission_mode, CommissionMode::PerProduct);
+    assert_eq!(edited.commission_total.to_string(), "500.00");
     assert_eq!(
         f.service
             .get_party(f.farmer)
             .expect("farmer")
             .balance
             .to_string(),
-        "1900.00"
+        "1500.00"
     );
 
     f.service.void_sale(sale.id, "Wrong sale").expect("cancel");

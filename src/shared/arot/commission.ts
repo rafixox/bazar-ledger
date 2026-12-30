@@ -9,7 +9,7 @@ export function commissionModeLabel(
   t: Record<MessageKey, string>,
   mode: CommissionMode | null | undefined,
 ): string {
-  return mode === "full_sale" ? t.commissionFullSale : t.commissionPerProduct;
+  return mode === "full_sale" ? t.commissionLegacyFull : t.commissionPerProduct;
 }
 
 export function commissionSourceLabel(
