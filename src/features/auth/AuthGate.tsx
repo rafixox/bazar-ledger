@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AuthStatus, type BackupPreview } from "../../shared/api/client";
 import { errorText, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import { TextField } from "../../shared/validation/Field";
-import { Checkbox } from "../../shared/ui/Checkbox";
 import { LogoMark, UploadIcon } from "../../shared/ui/icons";
 import { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
+import { LoginUpdate } from "../../shared/update/LoginUpdate";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import type { ThemePreference } from "../../shared/theme/theme";
 
@@ -39,7 +39,6 @@ export function AuthGate(props: Props) {
   const [pendingStatus, setPendingStatus] = useState<AuthStatus | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [staySignedIn, setStaySignedIn] = useState(true);
   const [restorePreview, setRestorePreview] = useState<BackupPreview | null>(null);
   const [restoreUnderstood, setRestoreUnderstood] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState("");
@@ -104,7 +103,7 @@ export function AuthGate(props: Props) {
     if (!fail(errs)) return;
     setBusy(true);
     try {
-      props.onUnlocked(await api.login(username.trim(), password, staySignedIn));
+      props.onUnlocked(await api.login(username.trim(), password, true));
     } catch (error) {
       setErrors({ form: errorText(error, t) });
       setPassword("");
@@ -163,6 +162,25 @@ export function AuthGate(props: Props) {
 
   return (
     <div className="auth-shell">
+      <aside className="auth-brand-panel" aria-label={t.appName}>
+        <div className="auth-brand-top">
+          <LogoMark size={72} plain />
+          <p className="auth-wordmark">{t.appName}</p>
+        </div>
+        <div className="auth-brand-store">
+          <h1>{status.store?.store_name || t.appName}</h1>
+          <p>{t.standaloneNote}</p>
+          <p className="auth-offline"><span aria-hidden="true" />{t.worksOffline}</p>
+        </div>
+      </aside>
+      <main className="auth-form-side">
+        <button
+          type="button"
+          className="ghost auth-language"
+          onClick={() => props.onLocaleChange(props.locale === "bn" ? "en" : "bn")}
+        >
+          {props.locale === "bn" ? "English" : "বাংলা"}
+        </button>
       <form
         ref={formRef}
         className="auth-card"
@@ -174,25 +192,6 @@ export function AuthGate(props: Props) {
           else if (mode === "recovery") void doRecovery();
         }}
       >
-        <div className="auth-brand">
-          <LogoMark size={40} />
-          <div>
-            <h1>{status.store?.store_name || t.appName}</h1>
-            <p>{t.standaloneNote}</p>
-          </div>
-        </div>
-        <div className="auth-prefs">
-          <div className="auth-pref-group" role="group" aria-label={t.language}>
-            <button type="button" className={props.locale === "en" ? "chip selected" : "chip"} aria-pressed={props.locale === "en"} onClick={() => props.onLocaleChange("en")}>English</button>
-            <button type="button" className={props.locale === "bn" ? "chip selected" : "chip"} aria-pressed={props.locale === "bn"} onClick={() => props.onLocaleChange("bn")}>বাংলা</button>
-          </div>
-          <div className="auth-pref-group" role="group" aria-label={t.theme}>
-            {(["light", "dark", "system"] as const).map((value) => (
-              <button key={value} type="button" className={props.theme === value ? "chip selected" : "chip"} aria-pressed={props.theme === value} onClick={() => props.onThemeChange(value)}>{t[value]}</button>
-            ))}
-          </div>
-        </div>
-
         {mode === "login" && (
           <>
             <h2>{t.loginTitle}</h2>
@@ -201,7 +200,6 @@ export function AuthGate(props: Props) {
             )}
             <TextField label={t.username} field="username" required autoFocus autoComplete="username" value={username} error={errors.username} onChange={setUsername} />
             {passwordField(t.password, password, setPassword, "password")}
-            <Checkbox label={t.staySignedIn} checked={staySignedIn} onChange={setStaySignedIn} />
           </>
         )}
 
@@ -264,22 +262,33 @@ export function AuthGate(props: Props) {
           )}
         </div>
 
-        {mode === "login" && hasCredentials && (
-          <button
-            type="button"
-            className="ghost auth-forgot"
-            onClick={() => { setMode("recovery"); setErrors({}); setPassword(""); }}
-          >
-            {t.forgotPassword}
-          </button>
-        )}
-        {mode === "login" && !hasCredentials && (
-          <p className="auth-create-line">
-            {t.noAccountYet}{" "}
-            <button type="button" className="ghost auth-create" onClick={() => { setMode("create"); setErrors({}); setPassword(""); }}>
+        {mode === "login" && (
+          <>
+            <button
+              type="button"
+              className="ghost auth-create-button"
+              onClick={() => {
+                if (hasCredentials) {
+                  setErrors({ form: t.accountAlreadyExists });
+                  return;
+                }
+                setMode("create");
+                setErrors({});
+                setPassword("");
+              }}
+            >
               {t.createLogin}
             </button>
-          </p>
+            {hasCredentials && (
+              <button
+                type="button"
+                className="ghost auth-forgot"
+                onClick={() => { setMode("recovery"); setErrors({}); setPassword(""); }}
+              >
+                {t.forgotPassword}
+              </button>
+            )}
+          </>
         )}
         {mode === "login" && (
           <div className="auth-restore">
@@ -351,6 +360,8 @@ export function AuthGate(props: Props) {
           </div>
         )}
       </form>
+      <LoginUpdate t={t} />
+      </main>
     </div>
   );
 }

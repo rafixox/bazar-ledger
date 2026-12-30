@@ -5,15 +5,24 @@ account, and no email password reset.
 
 ## First run and upgrade
 
-Login first (owner, 2026-12-29): startup always opens on the clean
-sign-in screen, subject only to the 7-day stay-signed-in token below.
-If no account exists yet, Sign in stays primary and Create account is
-the quiet option beside it. Create account is one short form: store
-name, username, password, confirm. Owner, phone, and address are
-added later in Settings, Store profile. Existing data with no login
-is never reset or touched: creating the account keeps every sale,
-party, and balance as it is. An existing login is unchanged and
-Create account is hidden.
+Login first (owner, 2026-12-29; split screen approved 2026-12-30):
+startup always opens on the full-window sign-in screen, brand panel
+42% and form 58%, subject only to the 7-day session token below. Sign
+in is the one primary button. Create account is a clear button under
+it. With no account, it opens one short form: store name, username,
+password, confirm. Owner, phone, and address are added later in
+Settings, Store profile. Existing data with no login is never reset
+or touched: creating the account keeps every sale, party, and balance
+as it is. With an account already present, Create account only
+explains that the account exists. It never overwrites the account or
+data.
+
+Language and theme follow the saved or system setting; there are no
+language or theme chips on sign-in, only one small বাংলা / English
+link. The current version and Check for updates are on the sign-in
+screen. The check is quiet and automatic when enabled, an available
+update shows Update now / Later, and install and relaunch happen only
+after the user chooses them. Updating never blocks sign-in.
 
 The sign-in screen also has Restore backup: preview, understood
 confirmation, and a safety copy before replacement. Current data
@@ -38,13 +47,12 @@ and asks to create an account first, with the restored data intact.
 
 ## Stay signed in for 7 days
 
-Logging in with "Stay signed in for 7 days" checked (the default), and
-creating the first login, issues a random access token valid for a fixed
-7 days from that login. It is not sliding: using the app does not
-extend it. Opening the app within those 7 days goes straight to the
-counter; after expiry the login screen says the 7 days are over and
-asks for the password again. Unchecking the box means the password is
-asked every time the app opens.
+Signing in, and creating the first login, issues a random access token
+valid for a fixed 7 days automatically. There is no toggle on the
+sign-in screen. It is not sliding: using the app does not extend it.
+Opening the app within those 7 days goes straight to the counter;
+after expiry the login screen says the 7 days are over and asks for
+the password again. On a shared computer, use Lock now or auto-lock.
 
 - Only the token's SHA-256 hash, creation time, and expiry are stored
   in SQLite (schema v8, `auth_sessions`). Rust validates the token and

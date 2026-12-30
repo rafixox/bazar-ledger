@@ -11,6 +11,7 @@ const authStatus = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const completeSetup = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 
 vi.mock("../../shared/api/client", () => ({
+  isDesktop: () => false,
   api: {
     login: vi.fn(async () => undefined),
     resetPasswordWithRecovery: vi.fn(async () => undefined),
@@ -83,9 +84,9 @@ describe("login", () => {
     expect(screen.getByText(t.exportNeedsSignIn)).toBeTruthy();
     expect(screen.queryByRole("button", { name: new RegExp(t.backupToFile) })).toBeNull();
     expect((screen.getByLabelText(new RegExp(t.username)) as HTMLInputElement).value).toBe("rahim");
-    expect(
-      screen.getByRole("checkbox", { name: t.staySignedIn }).getAttribute("aria-checked"),
-    ).toBe("true");
+    expect(screen.queryByRole("checkbox", { name: t.staySignedIn })).toBeNull();
+    expect(screen.getByRole("button", { name: "বাংলা" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t.dark })).toBeNull();
   });
 
   it("explains an expired 7-day session in plain words", () => {
@@ -147,9 +148,13 @@ describe("login", () => {
     expect(base.onUnlocked).toHaveBeenCalledWith(created);
   });
 
-  it("existing account hides create account", () => {
+  it("existing account shows create button but never opens creation over it", async () => {
+    const user = userEvent.setup();
     render(<AuthGate {...base} status={loginStatus} />);
-    expect(screen.queryByRole("button", { name: t.createLogin })).toBeNull();
+    await user.click(screen.getByRole("button", { name: t.createLogin }));
+    expect(await screen.findByText(t.accountAlreadyExists)).toBeTruthy();
+    expect(screen.queryByLabelText(new RegExp(t.storeName))).toBeNull();
+    expect(completeSetup).not.toHaveBeenCalled();
   });
 
   it("restoring a backup with no login stays on sign-in to create account", async () => {
