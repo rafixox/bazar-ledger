@@ -33,6 +33,20 @@ report, screenshots, and app behavior, then decides merge or changes.
 Do not merge, tag, or release before that decision. Other backlog items
 remain NOT_STARTED.
 
+## v0.7.7 owner retest
+
+Update or install v0.7.7. Check Save sale, Save payment, dialog Save
+changes, Record payment are a little taller and secondary buttons
+are unchanged; Old due/History, method choices, date presets, tabs,
+and Show inactive have a background with a stronger selected state,
+light/dark/Bangla. Camera icon on a sale and a payment, and Add or
+Change photo in profile edit, open Select from this device and
+Wi-Fi phone camera. Try a device JPG, then the QR flow with a real
+phone on the same Wi-Fi (allow the firewall/private-network prompt
+if shown), crop, send, Accept; close the session on phone and
+desktop and rescan. HEIC files are not accepted directly; export
+JPG first if the phone saves HEIC.
+
 ## v0.7.6 owner retest
 
 Update or install v0.7.6. Check violet logo/default (custom color kept), split login light/dark/Bangla/small, Create account with and without an account, no chips/Stay toggle, automatic 7-day session, login version/update/Later, counter/ledger/payments/master/profile/reports/backup/settings, PDF header, wireless phone page. README and license on GitHub.

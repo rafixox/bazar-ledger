@@ -1,5 +1,15 @@
 # Change Log
 
+## 2026-12-30 - v0.7.7 primary height, secondary fill, photo chooser
+
+- Major filled primary actions 44px (compact 37px); secondary stays
+  38px (compact 32px); login actions 48px. Secondary and filter
+  controls get a muted fill, selected gets a stronger tint and
+  accent border. Every photo entry (party, sale receipt, payment
+  receipt) opens a chooser: select from this device or Wi-Fi phone
+  camera, existing preview, replace, confirmed remove. Report:
+  phase-reports/2026-12-30-primary-secondary-photo-chooser.md.
+
 ## 2026-12-30 - v0.7.6 logo, violet, split login, license
 
 - Abstract ব logo, Bazar Violet default, split login with Create account and update check, proprietary all-rights-reserved license, refreshed README/screenshots. Report: phase-reports/2026-12-30-logo-violet-login-license.md.

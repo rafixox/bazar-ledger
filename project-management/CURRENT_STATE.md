@@ -1,7 +1,15 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.7.6: logo, violet, split login, license)
+Last updated: 2026-12-30 (v0.7.7: primary height, secondary fill, photo chooser)
 ## Latest (2026-12-30)
+
+v0.7.7 major primary buttons 44px (secondary stays 38px, compact
+37/32, login 48), secondary/filter controls filled with stronger
+selected state, and every photo entry opens a chooser: select from
+this device or Wi-Fi phone camera, with existing preview, replace,
+and confirmed remove. Cargo 87, pnpm 163. Report:
+phase-reports/2026-12-30-primary-secondary-photo-chooser.md.
+Owner Mac and real-phone retest pending.
 
 v0.7.6 abstract ব logo, Bazar Violet default, full-window split login with visible Create account and update check, proprietary license, refreshed README/screenshots. Cargo 86, Tauri 5, pnpm 158. Report: phase-reports/2026-12-30-logo-violet-login-license.md. Owner Mac/phone retest pending.
 ## Latest (2026-12-29)

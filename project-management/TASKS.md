@@ -370,3 +370,9 @@ For each substantial task, add or link a detail section:
   phase-reports/2026-12-28-senior-pm-improvements.md. Cargo 74, pnpm 139. Owner review and
   merge decision required; do not tag or release from this branch.
 - [x] TASK-467 `DONE` - v0.7.6 abstract ব logo, Bazar Violet default, split login/Create/update, proprietary license, README/screenshots. Evidence: phase-reports/2026-12-30-logo-violet-login-license.md. Cargo 86, Tauri 5, pnpm 158.
+
+- [x] TASK-468 `DONE` - v0.7.7 major primary height 44px, secondary
+  filter background fill, photo chooser device/Wi-Fi everywhere.
+  Evidence: phase-reports/2026-12-30-primary-secondary-photo-chooser.md,
+  docs/screenshots/payments-bangla-primary-secondary.png,
+  photo-chooser-en.png, photo-chooser-bn.png. Cargo 87, pnpm 163.

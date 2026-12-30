@@ -1,6 +1,12 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.7.6 logo/violet/login/license)
+Last updated: 2026-12-30 (v0.7.7 primary/secondary/photo chooser)
+
+## 2026-12-30 v0.7.7
+
+Primary action height 44px, secondary/filter background fill with
+stronger selected state, photo chooser (device or Wi-Fi) everywhere.
+Cargo 87, pnpm 163.
 
 ## 2026-12-30 v0.7.6
 
