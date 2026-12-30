@@ -438,5 +438,5 @@ For each substantial task, add or link a detail section:
   Cancel, Escape/backdrop, focus trap/return, internal scroll, no
   visible scrollbar, small Extra large). Login does not move.
   Evidence: phase-reports/2026-12-30-restore-dialog.md,
-  docs/screenshots/restore-dialog-*.png. Cargo 102, pnpm 182.
+  docs/screenshots/restore-dialog-*.png. Cargo 102, pnpm 183.
   Released in v0.8.3; owner Mac retest pending.

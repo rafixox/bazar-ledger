@@ -114,6 +114,16 @@ describe("spacing system", () => {
     expect(styles).toContain(".backup-preview { display: grid; gap: var(--gap-section)");
   });
 
+  it("centers every table and list row vertically as one row", () => {
+    expect(styles).toContain(".ledger-table tbody td, .profile-table tbody td { vertical-align: middle; }");
+    expect(styles).toContain(".party-identity { align-items: center; }");
+    expect(styles).toContain(".rows.compact-rows li { align-items: center; }");
+    expect(styles).toContain(".row-actions { align-items: center; flex-wrap: nowrap; }");
+    expect(styles).toContain(".ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 9.75rem; }");
+    expect(styles).toContain(".ledger-facts { display: flex; flex-wrap: wrap;");
+    expect(styles).toContain(".backup-dialog { width: min(44rem, 96vw);");
+  });
+
   it("keeps disabled danger actions readable instead of washed out", () => {
     expect(styles).toContain(".danger-solid:disabled");
     expect(styles).toContain("color: var(--text); opacity: 1;");

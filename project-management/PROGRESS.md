@@ -17,7 +17,18 @@ focus return, body scrolls inside only, no visible scrollbar, small
 clean login. Audit: no other inline preview/confirmation expansion
 remains; duplicate warnings and merge confirmation already live
 inside dialogs; search/filters and counter stay inline. Cargo 102,
-pnpm 182. Screenshots: docs/screenshots/restore-dialog-*.png.
+pnpm 183. Screenshots: docs/screenshots/restore-dialog-*.png.
+Same release row-wise centering: ledger date, farmer, wholesaler,
+item/commission, total, Saved, and actions center vertically as one
+row even when multi-line items make it tall; actions stay one
+horizontal group in a fixed-width column, never a tall vertical
+stack. Item commission facts (kg, commission, farmer net, khajna,
+wholesaler total) group as wrapped facts. Shared root also centers
+payments, master, profile, reports due, expense, and samity rows.
+Narrow ledger panels stack with labels via container query.
+Screenshots: docs/screenshots/ledger-rows-centered*.png,
+payments-profile-rows-centered.png, ledger-rows-small-extra.png.
+
 Report: phase-reports/2026-12-30-restore-dialog.md. Owner Mac
 retest: update, Restore backup on login, dialog opens, Cancel and
 Escape leave login unchanged, restore dummy after exporting real.
@@ -33,7 +44,7 @@ the real Tauri version. Fix: one workspace version inherited by
 domain/application/infrastructure, package/Tauri/desktop bumped to
 0.8.2, frontend fallback from package.json instead of hardcoded
 0.2.3/0.3.0, guard test compares every source. Cargo fmt/clippy/test
-102, pnpm lint/test 180/build, Tauri cargo check green. Screenshot
+102, pnpm lint/test 183/build, Tauri cargo check green. Screenshot
 docs/screenshots/settings-app-updates-v082.png shows v0.8.2.
 Report: phase-reports/2026-12-30-version-source.md.
 

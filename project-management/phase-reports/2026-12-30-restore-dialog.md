@@ -34,5 +34,19 @@ action below the fold. "show on proper dialog".
   restore-dialog-backup-drawer.png. Harness deleted after capture.
 - Tests: AuthGate dialog open/login unchanged/Cancel/Escape/restore
   confirm; BackupRestore dialog Escape cancel + confirm restores;
-  Reports preview dialog labels/checkbox gate. pnpm 182 passed,
+  Reports preview dialog labels/checkbox gate. pnpm 183 passed,
   lint/typecheck/build green. Cargo fmt/clippy/test 102 passed.
+
+## Same-release row centering
+
+Same release row-wise centering: ledger date, farmer, wholesaler,
+item/commission, total, Saved, and actions center vertically as one
+row even when multi-line items make it tall; actions stay one
+horizontal group in a fixed-width column, never a tall vertical
+stack. Item commission facts (kg, commission, farmer net, khajna,
+wholesaler total) group as wrapped facts. Shared root also centers
+payments, master, profile, reports due, expense, and samity rows.
+Narrow ledger panels stack with labels via container query.
+Screenshots: docs/screenshots/ledger-rows-centered*.png,
+payments-profile-rows-centered.png, ledger-rows-small-extra.png.
+

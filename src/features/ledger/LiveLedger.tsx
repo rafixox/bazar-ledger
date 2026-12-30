@@ -198,10 +198,14 @@ export function LiveLedger({
                       </span>
                     ))}
                     {(Number(sale.total_kg ?? 0) > 0 || Number(sale.commission_total ?? 0) > 0 || Number(sale.khajna_total ?? 0) > 0) && (
-                      <small className="ledger-note">
-                        {Number(sale.total_kg ?? 0) > 0 ? `${formatQuantity(sale.total_kg ?? "0")} ${t.kg} · ` : ""}
-                        {Number(sale.commission_total ?? 0) > 0 ? `${t.commission} (${commissionModeLabel(t, sale.commission_mode)})${sale.commission_mode === "full_sale" ? commissionDetailLabel(t, sale.commission_basis, sale.commission_rate, sale.commission_source) : ""} ${formatMoney(sale.commission_total ?? "0")} · ${t.farmerNet} ${formatMoney(sale.farmer_net_total ?? sale.total)} · ` : ""}
-                        {Number(sale.khajna_total ?? 0) > 0 ? `${t.khajna} ${formatMoney(sale.khajna_total ?? "0")} · ${t.wholesalerTotal} ${formatMoney(sale.wholesaler_total ?? sale.total)}` : ""}
+                      <small className="ledger-note ledger-facts">
+                        {Number(sale.total_kg ?? 0) > 0 && <span>{formatQuantity(sale.total_kg ?? "0")} {t.kg}</span>}
+                        {Number(sale.commission_total ?? 0) > 0 && (
+                          <span>{t.commission} ({commissionModeLabel(t, sale.commission_mode)}){sale.commission_mode === "full_sale" ? commissionDetailLabel(t, sale.commission_basis, sale.commission_rate, sale.commission_source) : ""} {formatMoney(sale.commission_total ?? "0")}</span>
+                        )}
+                        {Number(sale.commission_total ?? 0) > 0 && <span>{t.farmerNet} {formatMoney(sale.farmer_net_total ?? sale.total)}</span>}
+                        {Number(sale.khajna_total ?? 0) > 0 && <span>{t.khajna} {formatMoney(sale.khajna_total ?? "0")}</span>}
+                        {Number(sale.khajna_total ?? 0) > 0 && <span>{t.wholesalerTotal} {formatMoney(sale.wholesaler_total ?? sale.total)}</span>}
                       </small>
                     )}
                     {sale.note && <small className="ledger-note">{sale.note}</small>}

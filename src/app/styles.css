@@ -3504,6 +3504,57 @@ textarea { min-height: calc(var(--field-h) * 2); }
 }
 
 
+
+/* Row-wise centering (owner screenshot 2026-12-30): every cell and
+   list row centers vertically as one row, date/farmer/wholesaler/
+   item/total/Saved/actions, even when item and commission lines make
+   the row tall. Shared root for ledger, payments, master, profiles,
+   reports due list, expense and samity rows. Actions stay one
+   horizontal group, never a tall vertical stack. */
+.ledger-table tbody td, .profile-table tbody td { vertical-align: middle; }
+.party-identity { align-items: center; }
+.party-identity .party-avatar { margin-top: 0; }
+.party-identity-text { align-content: center; }
+.rows.compact-rows li { align-items: center; }
+.rows.compact-rows li > strong,
+.rows.compact-rows .master-row-balance,
+.rows.compact-rows .row-end { padding-top: 0; align-self: center; }
+.master-row-main, .payments-recent-main, .payments-history-main,
+.profile-recent-main, .picker-option-main { align-items: center; }
+.master-row-icon, .picker-option .party-avatar { margin-top: 0; }
+.master-list > li,
+.payments-history .rows.compact-rows > li,
+.payments-recent .rows.compact-rows > li { align-items: center; }
+.ledger-table .icon-only, .rows.compact-rows .icon-only,
+.master-list .icon-only { align-self: center; }
+.row-actions { align-items: center; flex-wrap: nowrap; }
+.ledger-table th:nth-child(1), .ledger-table td:nth-child(1) { width: 6.5rem; }
+.ledger-table th:nth-child(2), .ledger-table td:nth-child(2) { width: 17%; }
+.ledger-table th:nth-child(3), .ledger-table td:nth-child(3) { width: 17%; }
+.ledger-table th:nth-child(4), .ledger-table td:nth-child(4) { width: auto; }
+.ledger-table th:nth-child(5), .ledger-table td:nth-child(5) { width: 8.5rem; }
+.ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 9.75rem; }
+.ledger-facts { display: flex; flex-wrap: wrap; column-gap: var(--space-2); row-gap: 0; }
+.ledger-facts > span { white-space: nowrap; }
+.ledger-facts > span + span::before { content: "·"; margin-right: var(--space-2); color: var(--muted); }
+
+.ledger { container-type: inline-size; }
+@container (max-width: 56rem) {
+  .ledger-table thead { display: none; }
+  .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td { display: block; width: 100%; }
+  .ledger-table tr { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2); margin-bottom: var(--space-2); background: var(--surface); }
+  .ledger-table tbody td { height: auto; min-height: 0; border: none; padding: 3px 0; text-align: left; }
+  .ledger-table tbody td:nth-child(n) { width: 100%; }
+  .ledger-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; }
+  .ledger-table .cell-total { text-align: right; }
+  .ledger-table .cell-actions { text-align: right; width: 100%; }
+  .ledger-facts > span { white-space: normal; }
+}
+@media (max-width: 760px) {
+  .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 100%; }
+  .ledger-facts > span { white-space: normal; }
+}
+
 /* Price change graph (owner 2026-12-30): custom SVG in the design
    system, app color line, light gridlines, min/max band, max 4px
    radius, no visible scrollbars, stacks at small width/large text. */
