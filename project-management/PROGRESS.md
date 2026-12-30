@@ -1,6 +1,10 @@
 # Project Progress
 
-Last updated: 2026-12-28 (dense tables + compact PDFs, v0.6.6)
+Last updated: 2026-12-30 (v0.7.6 logo/violet/login/license)
+
+## 2026-12-30 v0.7.6
+
+Abstract ব logo and Bazar Violet default everywhere; split login, visible Create account, login update check; proprietary license; README/screenshots refreshed. Cargo 86, Tauri 5, pnpm 158.
 Timezone: Asia/Dhaka
 
 ## 2026-12-28 v0.6.6

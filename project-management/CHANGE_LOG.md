@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026-12-30 - v0.7.6 logo, violet, split login, license
+
+- Abstract ব logo, Bazar Violet default, split login with Create account and update check, proprietary all-rights-reserved license, refreshed README/screenshots. Report: phase-reports/2026-12-30-logo-violet-login-license.md.
+
 ## 2026-12-29 - v0.7.5 login first, create account
 
 - Startup always sign-in; Create account quiet when no account

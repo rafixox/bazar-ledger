@@ -6,13 +6,22 @@ order. Every command below is the real command for this repository.
 
 ## Login on a fresh local run
 
-If the local database has no login ID/password, the app opens
-straight away and prompts to create one; Later dismisses the prompt
-for that run and Settings, Security can create it later. Store
-details are optional in Settings. If a login exists, sign in (or use
-the 7-day stay-signed-in token). Restore backup is on the sign-in
-screen; exporting a backup requires sign-in first. Backup and
-restore is a main item in the left drawer.
+The app always opens on the full-window sign-in screen first, unless a
+valid 7-day session token opens it straight to the counter. There is no
+instant entry and no setup wizard. Sign in is the primary button and
+Create account is a clear button under it. With no account, Create
+account opens one short form: store name, username, password, confirm,
+then a recovery code shown once. Existing data is kept untouched. With
+an account already present, Create account only explains that the
+account exists; it never overwrites the account or data.
+
+Language and theme follow the saved or system setting. The sign-in
+screen has one small বাংলা / English link, no theme chips, and no Stay
+signed in toggle: signing in keeps the 7-day session automatically.
+The current version and Check for updates are on the sign-in screen;
+install and relaunch happen only after the user chooses them. Restore
+backup is quiet on sign-in; exporting a backup requires sign-in first.
+Backup and restore is a main item in the left drawer.
 
 ## Docker: not needed, do not use it
 
@@ -134,15 +143,12 @@ mv ~/Library/Application Support/com.bazarledger.app ~/Library/Application Suppo
 ```
 The next launch starts fresh. Rename it back to restore. Never delete
 a folder that may hold real business data. Take a backup file from
-inside the app first (Reports and backup) when in doubt.
+inside the app first (Backup and restore in the left drawer) when in doubt.
 
-First run after a fresh start (and once after upgrading from a
-version without a store profile) shows the store setup wizard: store
-name, owner, optional phone/address, a username and password, then
-language, theme, and sale date. It shows a recovery code once; for a
-test install, note it down anyway so the login can be reset. Every
-later launch asks for that login. Existing sales data is untouched by
-setup. See `docs/AUTH_SETUP.md`.
+First run after a fresh start opens on sign-in. Use Create account,
+note the recovery code shown once, and add owner, phone, and address
+later in Settings, Store profile. Existing sales data is untouched by
+creating an account. See `docs/AUTH_SETUP.md`.
 
 Frontend-only preview: `pnpm dev` starts Vite on
 http://localhost:1420. It only shows the interface in a browser. The
@@ -255,7 +261,7 @@ pnpm tauri build --target universal-apple-darwin
 
 Both Macs follow this same file. There is no server and no sync, by
 design. Each Mac has its own local database. To move data between
-them: in the app, use Reports and backup to save a `.bazarledger`
+them: in the app, use Backup and restore in the left drawer to save a `.bazarledger`
 backup file, carry the file to the other Mac, and import it there
 (the app shows a preview and keeps a safety copy first). Custom app
 color, language, and theme are stored on each Mac separately and do
@@ -274,6 +280,7 @@ not travel in the backup file.
 [ ] cargo test --workspace passed, count recorded
 [ ] pnpm lint, pnpm typecheck, pnpm test, pnpm build passed, count recorded
 [ ] pnpm tauri dev opened the app window (or build installed and opened)
+[ ] Fresh run: sign-in first, Create account button, update check, violet logo/icon checked
 [ ] For a build: pnpm tauri build --target universal-apple-darwin passed
 [ ] .app and .dmg paths confirmed to exist
 [ ] Report: versions, test counts, build paths, any warnings
@@ -303,7 +310,7 @@ is about to be pushed.
 - App will not open after install: Gatekeeper steps in Step 5.
 - Data looks wrong or empty: check you are looking at
   `~/Library/Application Support/com.bazarledger.app/`. Restore
-  from a `.bazarledger` backup file through Reports and backup.
+  from a `.bazarledger` backup file through Backup and restore in the left drawer.
   Automatic daily backups (last 7) are in the same app data folder.
 - Update check fails: the Mac needs internet for the check. The app
   itself works fully offline. See `docs/UPDATER.md`.

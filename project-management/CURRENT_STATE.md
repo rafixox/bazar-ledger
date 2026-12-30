@@ -1,6 +1,9 @@
 # Current Project State
 
-Last updated: 2026-12-29 (v0.7.5: login first)
+Last updated: 2026-12-30 (v0.7.6: logo, violet, split login, license)
+## Latest (2026-12-30)
+
+v0.7.6 abstract ব logo, Bazar Violet default, full-window split login with visible Create account and update check, proprietary license, refreshed README/screenshots. Cargo 86, Tauri 5, pnpm 158. Report: phase-reports/2026-12-30-logo-violet-login-license.md. Owner Mac/phone retest pending.
 ## Latest (2026-12-29)
 
 v0.7.5 login first (owner reversed instant entry): clean sign-in

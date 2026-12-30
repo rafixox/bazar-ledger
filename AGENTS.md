@@ -190,3 +190,12 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   date first, then entry time; imported insertion order never
   decides chronology. Party ledger running balances compute in
   business-date order.
+- Logo, default color, login, license (owner, 2026-12-30): the mark is
+  abstract ব, deep violet `#3e2a78`, dark `#d6cdf5`, mono black/white.
+  Bazar Violet is the full app default; a saved custom color stays.
+  Login is a full-window 42/58 split, no language/theme chips or Stay
+  signed in toggle, 7-day session automatic, small বাংলা/English link,
+  version and update check on sign-in, and a clear Create account
+  button that never overwrites an existing account or data. The app is
+  proprietary, Copyright (c) 2026 Sebastian, all rights reserved; do
+  not add MIT, Apache, or other open-source claims for Bazar Ledger.

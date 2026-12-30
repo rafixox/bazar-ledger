@@ -33,6 +33,10 @@ report, screenshots, and app behavior, then decides merge or changes.
 Do not merge, tag, or release before that decision. Other backlog items
 remain NOT_STARTED.
 
+## v0.7.6 owner retest
+
+Update or install v0.7.6. Check violet logo/default (custom color kept), split login light/dark/Bangla/small, Create account with and without an account, no chips/Stay toggle, automatic 7-day session, login version/update/Later, counter/ledger/payments/master/profile/reports/backup/settings, PDF header, wireless phone page. README and license on GitHub.
+
 ## Next task
 
 **BLK-009 reconciliation when the owner shares PRD.md**: compare interim
