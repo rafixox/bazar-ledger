@@ -117,8 +117,6 @@ export function SaleEntry({
   const [manualReason, setManualReason] = useState("");
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [adjustAmount, setAdjustAmount] = useState("");
-  const [adjustReason, setAdjustReason] = useState("");
-  const [adjustError, setAdjustError] = useState("");
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const suggestSeq = useRef(new Map<number, number>());
@@ -134,16 +132,11 @@ export function SaleEntry({
     ]),
     "note",
     "manualCommission",
-    "manualReason",
   ]);
   const errors: FieldErrors = {
     farmer: requiredSelect(farmerId, "valSelectFarmer"),
     wholesaler: requiredSelect(wholesalerId, "valSelectWholesaler"),
     note: maxLength(note, 500, "valNoteTooLong"),
-    manualReason:
-      manualCommission.trim() && !manualReason.trim()
-        ? "valManualReasonRequired"
-        : undefined,
   };
   for (const line of lines) {
     errors[`item-${line.id}`] = requiredSelect(line.itemId, "valSelectItem");
@@ -642,15 +635,13 @@ export function SaleEntry({
             className="ghost"
             onClick={() => {
               setAdjustAmount(manualCommission);
-              setAdjustReason(manualReason);
-              setAdjustError("");
               setAdjustOpen(true);
             }}
           >
             {t.adjustCommission}
           </button>
           {manualCommission.trim() && (
-            <span className="hint">{t.commission}: {formatMoney(manualCommission)} · {manualReason}</span>
+            <span className="hint">{t.commission}: {formatMoney(manualCommission)}{manualReason ? ` · ${manualReason}` : ""}</span>
           )}
         </div>
         {previewError && <p className="notice error" role="alert">{previewError}</p>}
@@ -872,12 +863,10 @@ export function SaleEntry({
               setAdjustOpen(false);
               return;
             }
-            if (!adjustReason.trim()) {
-              setAdjustError(t.valManualReasonRequired);
-              return;
-            }
             setManualCommission(adjustAmount.trim());
-            setManualReason(adjustReason.trim());
+            // Amount only: no reason asked. A historical reason on an
+            // edited sale stays as saved; new adjustments carry none.
+            if (!editing) setManualReason("");
             setAdjustOpen(false);
           }}
         >
@@ -888,14 +877,6 @@ export function SaleEntry({
             autoFocus
             value={adjustAmount}
             onChange={setAdjustAmount}
-          />
-          <TextField
-            label={t.manualCommissionReason}
-            field="adjustReason"
-            required
-            value={adjustReason}
-            error={adjustError || undefined}
-            onChange={(value) => { setAdjustReason(value); setAdjustError(""); }}
           />
           {manualCommission.trim() && (
             <button

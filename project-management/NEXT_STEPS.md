@@ -14,11 +14,12 @@
 
 ## Immediate (2026-12-30)
 
-TASK-474 restore preview dialog released in v0.8.3. Sebastian Mac
-retest: update in-app, choose Restore backup on login, confirm the
-proper dialog opens and Cancel/Escape leave login unchanged, then
-restore the dummy backup after exporting his real backup first.
-Also confirm Settings shows v0.8.3. Then
+TASK-475 manual commission reason removed, released in v0.8.4.
+Sebastian Mac retest: update in-app, New sale, Adjust commission,
+confirm amount only with no reason field, save adjustment. Also
+TASK-474: Restore backup on login opens proper dialog, Cancel/Escape
+leave login unchanged, restore dummy after exporting real first.
+Confirm Settings shows v0.8.4. Then
 TASK-472 commission modes retest: he sets commission mode/rates and
 bazar khajna rates/recipient in Settings -> Arot; defaults off/0,
 mode per product.

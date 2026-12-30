@@ -251,12 +251,20 @@ fn per_kg_commission_missing_kg_blocks_and_overrides_win() {
     assert_eq!(preview.commission_mode, CommissionMode::PerProduct);
     assert_eq!(preview.commission_total.to_string(), "0.00");
     assert_eq!(preview.lines[0].commission_source, "item");
-    // Manual override beats all and needs a reason.
+    // Manual override beats all; amount only, no reason needed.
     let mut input = sale_input(&f, "10", "400");
     input.commission_override_amount = Some("123.45".to_string());
-    assert!(f.service.preview_sale(input.clone()).is_err());
+    let preview = f
+        .service
+        .preview_sale(input.clone())
+        .expect("manual preview");
+    assert_eq!(preview.commission_total.to_string(), "123.45");
+    // A historical reason still previews and is kept for display.
     input.commission_override_reason = Some("Agreed at counter".to_string());
-    let preview = f.service.preview_sale(input).expect("manual preview");
+    let preview = f
+        .service
+        .preview_sale(input)
+        .expect("historical reason preview");
     assert_eq!(preview.commission_total.to_string(), "123.45");
     assert_eq!(preview.farmer_net_total.to_string(), "3876.55");
 }

@@ -828,7 +828,9 @@ impl LedgerService {
                 }
             }
         }
-        // Manual commission override: direct amount, reason required.
+        // Manual commission override: direct amount only, no reason.
+        // Audit logs record device, time, and before/after amounts.
+        // A historical reason, when present, is kept for display.
         let override_amount = input
             .commission_override_amount
             .as_deref()
@@ -840,11 +842,6 @@ impl LedgerService {
             if amount.is_negative() {
                 return Err(AppError::Validation(
                     "manual commission must be 0 or more".to_string(),
-                ));
-            }
-            if override_reason.is_none() {
-                return Err(AppError::Validation(
-                    "manual commission reason is required".to_string(),
                 ));
             }
             if amount > sale.total {
@@ -868,8 +865,9 @@ impl LedgerService {
             sale.commission_override_amount = Some(amount);
             sale.commission_override_reason = override_reason;
         } else if override_reason.is_some() {
+            // Historical reason without an amount is not a valid override.
             return Err(AppError::Validation(
-                "manual commission amount is required with a reason".to_string(),
+                "manual commission amount is required".to_string(),
             ));
         }
         if sale.commission_total > sale.total {

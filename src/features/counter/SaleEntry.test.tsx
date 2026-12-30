@@ -228,13 +228,11 @@ describe("SaleEntry", () => {
       expect(screen.getByText(/Commission \(Per product\)/)).toBeTruthy(),
     );
     expect(screen.getAllByText(/Commission \(Per product\)/).length).toBe(1);
-    // Quiet Adjust opens a dialog; reason is required there.
+    // Quiet Adjust opens a dialog; amount only, no reason field.
     fireEvent.click(screen.getByRole("button", { name: "Adjust commission" }));
     expect(screen.getByRole("dialog", { name: "Adjust commission" })).toBeTruthy();
+    expect(screen.queryByLabelText(/Reason/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "800" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
-    expect(screen.getByText(/reason is required|Reason for manual/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Reason for manual commission/), { target: { value: "Negotiated at counter" } });
     fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
     expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull();
     await vi.waitFor(() =>
@@ -243,7 +241,7 @@ describe("SaleEntry", () => {
           editing_sale_id: "sale-1",
           commission_mode: null,
           commission_override_amount: "800",
-          commission_override_reason: "Negotiated at counter",
+          commission_override_reason: null,
         }),
       ),
     );

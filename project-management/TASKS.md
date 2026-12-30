@@ -440,3 +440,10 @@ For each substantial task, add or link a detail section:
   Evidence: phase-reports/2026-12-30-restore-dialog.md,
   docs/screenshots/restore-dialog-*.png. Cargo 102, pnpm 183.
   Released in v0.8.3; owner Mac retest pending.
+
+- [x] TASK-475 `DONE` - Manual commission reason removed: Adjust
+  commission dialog amount only, no reason field/requirement in UI
+  or Rust; audit device/time/before-after automatic; historical
+  reasons still display. Evidence:
+  docs/screenshots/commission-adjust-amount-only.png. Frontend 183,
+  arot_profit 10. Released in v0.8.4; owner Mac retest pending.

@@ -1,8 +1,20 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.8.3 restore preview dialog)
+Last updated: 2026-12-30 (v0.8.4 manual commission reason removed)
 
 ## 2026-12-30 restore preview dialog (v0.8.3)
+
+Manual commission reason removed (TASK-475, DONE): owner feedback
+2026-12-30. Adjust commission dialog is amount only; no reason field
+or requirement in UI or Rust. Audit logs still record device, time,
+and before/after amounts automatically on sale post/edit. Historical
+adjustments with a saved reason keep displaying it beside the amount
+when editing; new adjustments carry no reason. Bangla/English help
+updated. Screenshot:
+docs/screenshots/commission-adjust-amount-only.png. Frontend 183,
+arot_profit 10, clippy/fmt/lint/typecheck green. Local pdf_reports
+page-count tests fail on clean main in this sandbox too (pre-existing,
+CI green); CI is the release authority. Released in v0.8.4.
 
 v0.8.3 restore preview dialog (TASK-474, DONE): owner Mac screenshot
 showed backup file details expanded inline below Sign in, pushing the
