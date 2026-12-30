@@ -1,18 +1,20 @@
 use crate::schema::{
-    MIGRATION_V1, MIGRATION_V10, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6,
-    MIGRATION_V7, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
+    MIGRATION_V1, MIGRATION_V10, MIGRATION_V11, MIGRATION_V11_COLUMNS, MIGRATION_V2, MIGRATION_V3,
+    MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
-    AppError, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp, DueFollowUpEntry,
-    DuplicateCandidate, DuplicateCheck, ItemActivity, ItemView, LedgerDetail, LedgerDetailLine,
-    LedgerEntryView, Page, PartyPhoto, PartyProfile, PartyView, PaymentView, PriceRuleView,
-    ProfilePriceRule, ProfileTotals, SaleLineView, SaleView, SetupInput, SetupResult, Store,
-    StoreProfile, UnitView,
+    AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
+    DueFollowUpEntry, DuplicateCandidate, DuplicateCheck, ItemActivity, ItemUnitKg, ItemView,
+    KhajnaPayout, KhajnaPayoutInput, LedgerDetail, LedgerDetailLine, LedgerEntryView,
+    OperatorEntry, OperatorEntryInput, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
+    PriceHistory, PriceHistoryPoint, PriceRuleView, ProfilePriceRule, ProfileTotals,
+    ProfitCategoryTotal, ProfitPartyTotal, ProfitReport, SaleLineView, SaleView, SetupInput,
+    SetupResult, Store, StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
-    reverse_entry, sale_entries, LedgerEntry, Money, Party, PartyKind, Payment, PaymentDirection,
-    PriceRule, Quantity, RecordStatus, Sale,
+    reverse_entry, sale_entries, ChargeBasis, LedgerEntry, Money, Party, PartyKind, Payment,
+    PaymentDirection, PriceRule, Quantity, RecordStatus, Sale, Weight,
 };
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -21,6 +23,17 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::Mutex;
 use uuid::Uuid;
+
+type ItemActivityGroup = std::collections::BTreeMap<
+    (String, String),
+    (
+        Decimal,
+        Money,
+        std::collections::HashSet<String>,
+        Weight,
+        Money,
+    ),
+>;
 
 pub struct SqliteStore {
     pub(crate) conn: Mutex<Option<Connection>>,
@@ -41,6 +54,12 @@ pub(crate) fn parse_money(value: &str) -> Result<Money, AppError> {
     Decimal::from_str(value)
         .map(Money::new)
         .map_err(|_| AppError::Storage(format!("invalid stored money: {value}")))
+}
+
+pub(crate) fn parse_weight(value: &str) -> Result<Weight, AppError> {
+    Decimal::from_str(value)
+        .map_err(|_| AppError::Storage(format!("invalid stored weight: {value}")))
+        .and_then(|decimal| Weight::new(decimal).map_err(AppError::from))
 }
 
 pub(crate) fn parse_uuid(value: &str) -> Result<Uuid, AppError> {
@@ -141,12 +160,37 @@ impl SqliteStore {
             if current < 10 {
                 tx.execute_batch(MIGRATION_V10).map_err(storage)?;
             }
+            if current < 11 {
+                Self::apply_migration_v11(&tx)?;
+            }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
         }
         Self::ensure_party_indexes(conn)?;
         Self::seed(conn)
+    }
+
+    fn apply_migration_v11(tx: &Transaction<'_>) -> Result<(), AppError> {
+        // Guarded column adds so a database whose user_version was
+        // reset (or a partially applied upgrade) migrates again
+        // without duplicate-column failure or clobbering snapshots.
+        for (table, column, ddl) in MIGRATION_V11_COLUMNS {
+            let mut stmt = tx
+                .prepare(&format!("PRAGMA table_info({table})"))
+                .map_err(storage)?;
+            let existing: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(storage)?
+                .collect::<Result<_, _>>()
+                .map_err(storage)?;
+            drop(stmt);
+            if !existing.iter().any(|name| name == column) {
+                tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl};"))
+                    .map_err(storage)?;
+            }
+        }
+        tx.execute_batch(MIGRATION_V11).map_err(storage)
     }
 
     fn apply_migration_v4(tx: &Transaction<'_>) -> Result<(), AppError> {
@@ -363,8 +407,8 @@ impl SqliteStore {
                 format!("bazar-ledger.unit.{symbol}").as_bytes(),
             );
             tx.execute(
-                "INSERT INTO units(id,market_id,name,symbol,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
-                params![unit_id.to_string(), market_id.to_string(), name, symbol, ts],
+                "INSERT INTO units(id,market_id,name,symbol,kg_per_unit,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
+                params![unit_id.to_string(), market_id.to_string(), name, symbol, if symbol == "kg" { Some("1") } else { None }, ts],
             )
             .map_err(storage)?;
         }
@@ -461,7 +505,7 @@ impl SqliteStore {
     fn party_view(conn: &Connection, id: Uuid) -> Result<PartyView, AppError> {
         let row = conn
             .query_row(
-                "SELECT kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id) FROM parties WHERE id=?1",
+                "SELECT kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id),commission_basis,commission_rate FROM parties WHERE id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -474,6 +518,8 @@ impl SqliteStore {
                         row.get::<_, String>(6)?,
                         row.get::<_, Option<String>>(7)?,
                         row.get::<_, i64>(8)?,
+                        row.get::<_, Option<String>>(9)?,
+                        row.get::<_, Option<String>>(10)?,
                     ))
                 },
             )
@@ -492,6 +538,8 @@ impl SqliteStore {
             merged_into_id: row.7.as_deref().map(parse_uuid).transpose()?,
             balance: Self::party_balance(conn, id)?,
             revision: row.5,
+            commission_basis: row.9.as_deref().and_then(ChargeBasis::parse),
+            commission_rate: row.10,
             has_photo: row.8 != 0,
         })
     }
@@ -551,7 +599,7 @@ impl SqliteStore {
     fn sale_view(conn: &Connection, id: Uuid) -> Result<SaleView, AppError> {
         let row = conn
             .query_row(
-                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code, EXISTS(SELECT 1 FROM party_photos WHERE party_id=pf.id), EXISTS(SELECT 1 FROM party_photos WHERE party_id=pw.id) FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                "SELECT t.farmer_id, pf.name, t.wholesaler_id, pw.name, t.business_date, t.created_at, t.total, t.status, t.revision, t.note, pf.code, pw.code, EXISTS(SELECT 1 FROM party_photos WHERE party_id=pf.id), EXISTS(SELECT 1 FROM party_photos WHERE party_id=pw.id), t.total_kg, t.commission_total, t.farmer_net_total, t.khajna_total, t.wholesaler_total, t.commission_override_amount, t.commission_override_reason, t.khajna_basis, t.khajna_rate, t.khajna_recipient_name, t.khajna_recipient_kind FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                 params![id.to_string()],
                 |row| {
                     Ok((
@@ -569,6 +617,17 @@ impl SqliteStore {
                         row.get::<_, Option<String>>(11)?,
                         row.get::<_, i64>(12)?,
                         row.get::<_, i64>(13)?,
+                        row.get::<_, String>(14)?,
+                        row.get::<_, String>(15)?,
+                        row.get::<_, String>(16)?,
+                        row.get::<_, String>(17)?,
+                        row.get::<_, String>(18)?,
+                        row.get::<_, Option<String>>(19)?,
+                        row.get::<_, Option<String>>(20)?,
+                        row.get::<_, Option<String>>(21)?,
+                        row.get::<_, Option<String>>(22)?,
+                        row.get::<_, Option<String>>(23)?,
+                        row.get::<_, Option<String>>(24)?,
                     ))
                 },
             )
@@ -576,7 +635,7 @@ impl SqliteStore {
             .map_err(storage)?
             .ok_or_else(|| AppError::NotFound(format!("sale {id}")))?;
         let mut stmt = conn
-            .prepare("SELECT id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total FROM transaction_lines WHERE transaction_id=?1")
+            .prepare("SELECT id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total,kg_per_unit,total_kg,commission_amount,commission_basis,commission_rate,commission_source FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
             .map_err(storage)?;
         let rows = stmt
             .query_map(params![id.to_string()], |row| {
@@ -589,6 +648,12 @@ impl SqliteStore {
                     row.get::<_, String>(5)?,
                     row.get::<_, String>(6)?,
                     row.get::<_, String>(7)?,
+                    row.get::<_, Option<String>>(8)?,
+                    row.get::<_, String>(9)?,
+                    row.get::<_, String>(10)?,
+                    row.get::<_, Option<String>>(11)?,
+                    row.get::<_, Option<String>>(12)?,
+                    row.get::<_, String>(13)?,
                 ))
             })
             .map_err(storage)?;
@@ -604,6 +669,12 @@ impl SqliteStore {
                 quantity: Quantity::parse(&row.5)?,
                 unit_price: parse_money(&row.6)?,
                 line_total: parse_money(&row.7)?,
+                kg_per_unit: row.8.as_deref().map(parse_weight).transpose()?,
+                total_kg: parse_weight(&row.9)?,
+                commission_amount: parse_money(&row.10)?,
+                commission_basis: row.11.as_deref().and_then(ChargeBasis::parse),
+                commission_rate: row.12,
+                commission_source: row.13,
             });
         }
         Ok(SaleView {
@@ -617,6 +688,17 @@ impl SqliteStore {
             business_date: row.4,
             created_at: row.5,
             total: parse_money(&row.6)?,
+            total_kg: parse_weight(&row.14)?,
+            commission_total: parse_money(&row.15)?,
+            farmer_net_total: parse_money(&row.16)?,
+            khajna_total: parse_money(&row.17)?,
+            wholesaler_total: parse_money(&row.18)?,
+            commission_override_amount: row.19.as_deref().map(parse_money).transpose()?,
+            commission_override_reason: row.20,
+            khajna_basis: row.21.as_deref().and_then(ChargeBasis::parse),
+            khajna_rate: row.22,
+            khajna_recipient_name: row.23,
+            khajna_recipient_kind: row.24,
             status: if row.7 == "voided" {
                 RecordStatus::Voided
             } else {
@@ -723,6 +805,748 @@ impl SqliteStore {
     /// Attach the real detail behind each movement so statements and
     /// the profile ledger show items, counterparty, and how money was
     /// paid instead of a bare movement word (audit 2026-12-28).
+    fn arot_settings_conn(conn: &Connection) -> Result<ArotSettings, AppError> {
+        let row = conn.query_row(
+            "SELECT commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision FROM arot_settings WHERE id=1",
+            [],
+            |row| Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+                row.get::<_, i64>(8)?,
+            )),
+        ).optional().map_err(storage)?;
+        Ok(match row {
+            Some(row) => ArotSettings {
+                commission_enabled: row.0 != 0,
+                commission_basis: ChargeBasis::parse(&row.1).unwrap_or(ChargeBasis::Percent),
+                commission_rate: row.2,
+                khajna_enabled: row.3 != 0,
+                khajna_basis: ChargeBasis::parse(&row.4).unwrap_or(ChargeBasis::Percent),
+                khajna_rate: row.5,
+                khajna_recipient_name: row.6,
+                khajna_recipient_kind: row.7,
+                revision: row.8,
+            },
+            None => ArotSettings::default(),
+        })
+    }
+
+    fn item_unit_kg_list(conn: &Connection) -> Result<Vec<ItemUnitKg>, AppError> {
+        let mut stmt = conn.prepare(
+            "SELECT k.item_id,i.name,k.unit_id,u.name,k.kg_per_unit,k.revision FROM item_unit_kg k JOIN items i ON i.id=k.item_id JOIN units u ON u.id=k.unit_id ORDER BY i.name,u.name",
+        ).map_err(storage)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, i64>(5)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut out = Vec::new();
+        for row in rows {
+            let row = row.map_err(storage)?;
+            out.push(ItemUnitKg {
+                item_id: parse_uuid(&row.0)?,
+                item_name: row.1,
+                unit_id: parse_uuid(&row.2)?,
+                unit_name: row.3,
+                kg_per_unit: row.4,
+                revision: row.5,
+            });
+        }
+        Ok(out)
+    }
+
+    fn operator_entry_view(conn: &Connection, id: Uuid) -> Result<OperatorEntry, AppError> {
+        conn.query_row(
+            "SELECT id,kind,category,amount,business_date,method,reference,note,status,void_reason,revision,created_at,updated_at,EXISTS(SELECT 1 FROM receipt_photos WHERE kind='operator_entry' AND target_id=operator_entries.id) FROM operator_entries WHERE id=?1",
+            params![id.to_string()],
+            |row| Ok((
+                row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?, row.get::<_, String>(4)?, row.get::<_, String>(5)?,
+                row.get::<_, Option<String>>(6)?, row.get::<_, Option<String>>(7)?,
+                row.get::<_, String>(8)?, row.get::<_, Option<String>>(9)?,
+                row.get::<_, i64>(10)?, row.get::<_, String>(11)?, row.get::<_, String>(12)?,
+                row.get::<_, i64>(13)?,
+            )),
+        ).optional().map_err(storage)?
+            .ok_or_else(|| AppError::NotFound(format!("operator entry {id}")))
+            .and_then(|row| Ok(OperatorEntry {
+                id: parse_uuid(&row.0)?,
+                kind: row.1,
+                category: row.2,
+                amount: parse_money(&row.3)?,
+                business_date: row.4,
+                method: row.5,
+                reference: row.6,
+                note: row.7,
+                status: if row.8 == "voided" { RecordStatus::Voided } else { RecordStatus::Posted },
+                void_reason: row.9,
+                revision: row.10,
+                created_at: row.11,
+                updated_at: row.12,
+                has_photo: row.13 != 0,
+            }))
+    }
+
+    fn operator_entries_range(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<OperatorEntry>, AppError> {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM operator_entries WHERE business_date BETWEEN ?1 AND ?2 ORDER BY business_date DESC,created_at DESC",
+        ).map_err(storage)?;
+        let rows = stmt
+            .query_map(params![from, to], |row| row.get::<_, String>(0))
+            .map_err(storage)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(Self::operator_entry_view(
+                conn,
+                parse_uuid(&row.map_err(storage)?)?,
+            )?);
+        }
+        Ok(out)
+    }
+
+    fn khajna_payout_view(conn: &Connection, id: Uuid) -> Result<KhajnaPayout, AppError> {
+        conn.query_row(
+            "SELECT id,recipient_name,recipient_kind,amount,business_date,method,reference,note,status,void_reason,revision,created_at,updated_at,EXISTS(SELECT 1 FROM receipt_photos WHERE kind='khajna_payout' AND target_id=khajna_payouts.id) FROM khajna_payouts WHERE id=?1",
+            params![id.to_string()],
+            |row| Ok((
+                row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?, row.get::<_, String>(4)?, row.get::<_, String>(5)?,
+                row.get::<_, Option<String>>(6)?, row.get::<_, Option<String>>(7)?,
+                row.get::<_, String>(8)?, row.get::<_, Option<String>>(9)?,
+                row.get::<_, i64>(10)?, row.get::<_, String>(11)?, row.get::<_, String>(12)?,
+                row.get::<_, i64>(13)?,
+            )),
+        ).optional().map_err(storage)?
+            .ok_or_else(|| AppError::NotFound(format!("khajna payout {id}")))
+            .and_then(|row| Ok(KhajnaPayout {
+                id: parse_uuid(&row.0)?,
+                recipient_name: row.1,
+                recipient_kind: row.2,
+                amount: parse_money(&row.3)?,
+                business_date: row.4,
+                method: row.5,
+                reference: row.6,
+                note: row.7,
+                status: if row.8 == "voided" { RecordStatus::Voided } else { RecordStatus::Posted },
+                void_reason: row.9,
+                revision: row.10,
+                created_at: row.11,
+                updated_at: row.12,
+                has_photo: row.13 != 0,
+            }))
+    }
+
+    fn khajna_payouts_range(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<KhajnaPayout>, AppError> {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM khajna_payouts WHERE business_date BETWEEN ?1 AND ?2 ORDER BY business_date DESC,created_at DESC",
+        ).map_err(storage)?;
+        let rows = stmt
+            .query_map(params![from, to], |row| row.get::<_, String>(0))
+            .map_err(storage)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(Self::khajna_payout_view(
+                conn,
+                parse_uuid(&row.map_err(storage)?)?,
+            )?);
+        }
+        Ok(out)
+    }
+
+    /// Khajna collected: allocate saved wholesaler receipts FIFO to
+    /// saved sale obligations up to `to`; inside one sale khajna is
+    /// allocated before gross so recipient money is secured first.
+    /// Returns (charged in range, collected in range, paid in range,
+    /// cumulative charged to `to`, cumulative paid to `to`,
+    /// cumulative collected to `to`).
+    fn khajna_totals(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<(Money, Money, Money, Money, Money, Money), AppError> {
+        let mut sales: Vec<(String, Money, Money)> = Vec::new();
+        {
+            let mut stmt = conn.prepare(
+                "SELECT business_date,total,khajna_total FROM transactions WHERE status='posted' AND business_date<=?1 ORDER BY business_date,created_at,id",
+            ).map_err(storage)?;
+            let rows = stmt
+                .query_map(params![to], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let row = row.map_err(storage)?;
+                sales.push((row.0, parse_money(&row.1)?, parse_money(&row.2)?));
+            }
+        }
+        let mut receipts: Vec<(String, Money)> = Vec::new();
+        {
+            let mut stmt = conn.prepare(
+                "SELECT business_date,amount FROM payments WHERE status='posted' AND direction='received_from_wholesaler' AND business_date<=?1 ORDER BY business_date,created_at,id",
+            ).map_err(storage)?;
+            let rows = stmt
+                .query_map(params![to], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let row = row.map_err(storage)?;
+                receipts.push((row.0, parse_money(&row.1)?));
+            }
+        }
+        // FIFO allocation with a running receipt pool. A receipt can
+        // only collect sales saved on or before its own date ordering
+        // is approximated by processing sales in order and consuming
+        // the pool of receipts dated up to each sale plus later
+        // receipts in order; simplest correct total: total receipts
+        // allocated sale by sale in sale order.
+        let mut pool = receipts.iter().fold(Money::zero(), |acc, r| acc + r.1);
+        let mut charged_range = Money::zero();
+        let mut collected_range = Money::zero();
+        let mut charged_cumulative = Money::zero();
+        let mut collected_cumulative = Money::zero();
+        for (date, gross, khajna) in &sales {
+            charged_cumulative = charged_cumulative + *khajna;
+            let obligation = *gross + *khajna;
+            let allocated = if pool >= obligation { obligation } else { pool };
+            pool = pool - allocated;
+            let khajna_collected = if allocated >= *khajna {
+                *khajna
+            } else {
+                allocated
+            };
+            collected_cumulative = collected_cumulative + khajna_collected;
+            if date.as_str() >= from && date.as_str() <= to {
+                charged_range = charged_range + *khajna;
+                collected_range = collected_range + khajna_collected;
+            }
+        }
+        let paid_range = Self::sum_money(
+            conn,
+            "SELECT amount FROM khajna_payouts WHERE status='posted' AND business_date BETWEEN ?1 AND ?2",
+            params![from, to],
+        )?;
+        let paid_cumulative = Self::sum_money(
+            conn,
+            "SELECT amount FROM khajna_payouts WHERE status='posted' AND business_date<=?1",
+            params![to],
+        )?;
+        Ok((
+            charged_range,
+            collected_range,
+            paid_range,
+            charged_cumulative,
+            paid_cumulative,
+            collected_cumulative,
+        ))
+    }
+
+    fn profit_report_conn(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<ProfitReport, AppError> {
+        let gross_total = Self::sum_money(
+            conn,
+            "SELECT total FROM transactions WHERE status='posted' AND business_date BETWEEN ?1 AND ?2",
+            params![from, to],
+        )?;
+        let commission_income = Self::sum_money(
+            conn,
+            "SELECT commission_total FROM transactions WHERE status='posted' AND business_date BETWEEN ?1 AND ?2",
+            params![from, to],
+        )?;
+        let total_kg = Self::sum_weight(
+            conn,
+            "SELECT total_kg FROM transactions WHERE status='posted' AND business_date BETWEEN ?1 AND ?2",
+            params![from, to],
+        )?;
+        let missing_kg_sale_count: i64 = conn.query_row(
+            "SELECT COUNT(DISTINCT t.id) FROM transactions t JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2 AND l.kg_per_unit IS NULL",
+            params![from, to],
+            |row| row.get(0),
+        ).map_err(storage)?;
+        let entries = Self::operator_entries_range(conn, from, to)?;
+        let mut expenses_total = Money::zero();
+        let mut other_income = Money::zero();
+        let mut expense_categories: Vec<ProfitCategoryTotal> = Vec::new();
+        let mut other_income_categories: Vec<ProfitCategoryTotal> = Vec::new();
+        for entry in entries.iter().filter(|e| e.status == RecordStatus::Posted) {
+            let (total, categories) = if entry.kind == "expense" {
+                (&mut expenses_total, &mut expense_categories)
+            } else {
+                (&mut other_income, &mut other_income_categories)
+            };
+            *total = *total + entry.amount;
+            if let Some(row) = categories.iter_mut().find(|c| c.category == entry.category) {
+                row.total = row.total + entry.amount;
+                row.count += 1;
+            } else {
+                categories.push(ProfitCategoryTotal {
+                    category: entry.category.clone(),
+                    total: entry.amount,
+                    count: 1,
+                });
+            }
+        }
+        expense_categories.sort_by_key(|row| std::cmp::Reverse(row.total));
+        other_income_categories.sort_by_key(|row| std::cmp::Reverse(row.total));
+        let net_profit = commission_income + other_income - expenses_total;
+        let average = |amount: Money| -> Option<Money> {
+            if total_kg.is_positive() {
+                Some(Money::new(amount.decimal() / total_kg.decimal()))
+            } else {
+                None
+            }
+        };
+        let (
+            khajna_charged,
+            khajna_collected,
+            khajna_paid_out,
+            charged_cum,
+            paid_cum,
+            collected_cum,
+        ) = Self::khajna_totals(conn, from, to)?;
+        let top_items = Self::item_activity_conn(conn, from, to)?;
+        let top_farmers = Self::profit_party_totals(conn, from, to, true)?;
+        let top_wholesalers = Self::profit_party_totals(conn, from, to, false)?;
+        Ok(ProfitReport {
+            from: from.to_string(),
+            to: to.to_string(),
+            gross_total,
+            total_kg,
+            missing_kg_sale_count,
+            commission_income,
+            other_income,
+            expenses_total,
+            net_profit,
+            average_commission_per_kg: average(commission_income),
+            average_profit_per_kg: average(net_profit),
+            khajna_charged,
+            khajna_collected,
+            khajna_paid_out,
+            khajna_owed: charged_cum - paid_cum,
+            khajna_collected_not_paid: collected_cum - paid_cum,
+            expense_categories,
+            other_income_categories,
+            top_items: top_items.into_iter().take(10).collect(),
+            top_farmers,
+            top_wholesalers,
+            operator_entries: entries,
+            khajna_payouts: Self::khajna_payouts_range(conn, from, to)?,
+        })
+    }
+
+    fn profit_party_totals(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+        farmer: bool,
+    ) -> Result<Vec<ProfitPartyTotal>, AppError> {
+        let column = if farmer { "farmer_id" } else { "wholesaler_id" };
+        let mut stmt = conn.prepare(&format!(
+            "SELECT t.{column},p.name,p.code,t.total,t.commission_total,t.khajna_total,t.total_kg FROM transactions t JOIN parties p ON p.id=t.{column} WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2"
+        )).map_err(storage)?;
+        let rows = stmt
+            .query_map(params![from, to], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut out: Vec<ProfitPartyTotal> = Vec::new();
+        for row in rows {
+            let row = row.map_err(storage)?;
+            let id = parse_uuid(&row.0)?;
+            if let Some(existing) = out.iter_mut().find(|p| p.party_id == id) {
+                existing.gross_total = existing.gross_total + parse_money(&row.3)?;
+                existing.commission_total = existing.commission_total + parse_money(&row.4)?;
+                existing.khajna_total = existing.khajna_total + parse_money(&row.5)?;
+                existing.total_kg = existing.total_kg + parse_weight(&row.6)?;
+                existing.sale_count += 1;
+            } else {
+                out.push(ProfitPartyTotal {
+                    party_id: id,
+                    party_name: row.1,
+                    party_code: row.2,
+                    gross_total: parse_money(&row.3)?,
+                    commission_total: parse_money(&row.4)?,
+                    khajna_total: parse_money(&row.5)?,
+                    total_kg: parse_weight(&row.6)?,
+                    sale_count: 1,
+                });
+            }
+        }
+        out.sort_by_key(|row| std::cmp::Reverse(row.gross_total));
+        out.truncate(10);
+        Ok(out)
+    }
+
+    fn item_activity_conn(
+        conn: &Connection,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<ItemActivity>, AppError> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2",
+            )
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map(params![from, to], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut grouped: ItemActivityGroup = std::collections::BTreeMap::new();
+        for row in rows {
+            let row = row.map_err(storage)?;
+            let quantity = Decimal::from_str(&row.2).map_err(storage)?;
+            let entry = grouped.entry((row.0, row.1)).or_insert((
+                Decimal::ZERO,
+                Money::zero(),
+                std::collections::HashSet::new(),
+                Weight::zero(),
+                Money::zero(),
+            ));
+            entry.0 += quantity;
+            entry.1 = entry.1 + parse_money(&row.3)?;
+            entry.2.insert(row.4);
+            entry.3 = entry.3 + parse_weight(&row.5)?;
+            entry.4 = entry.4 + parse_money(&row.6)?;
+        }
+        Ok(grouped
+            .into_iter()
+            .map(
+                |(
+                    (item_name, unit_name),
+                    (quantity, total, sale_ids, total_kg, commission_total),
+                )| ItemActivity {
+                    item_name,
+                    unit_name,
+                    quantity: quantity.normalize().to_string(),
+                    total,
+                    sale_count: sale_ids.len() as i64,
+                    total_kg,
+                    commission_total,
+                },
+            )
+            .collect())
+    }
+
+    /// Daily price series for one item. Cancelled sales never count;
+    /// edited sales carry their current lines, so they count once at
+    /// current values. Prices normalize to per kg when a kg weight is
+    /// known (saved snapshot first, then today's kg setting for sales
+    /// recorded before snapshots existed). When no line can convert,
+    /// the series falls back to the most used unit and says so;
+    /// other units are excluded, never mixed in silently.
+    fn price_history_conn(
+        conn: &Connection,
+        item_id: Uuid,
+        from: &str,
+        to: &str,
+    ) -> Result<PriceHistory, AppError> {
+        let item_name: String = conn
+            .query_row(
+                "SELECT name FROM items WHERE id=?1",
+                params![item_id.to_string()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or_else(|| AppError::NotFound(format!("item {item_id}")))?;
+
+        // Today's conversion per unit for this item: pack override
+        // wins over the unit default, same precedence as sale entry.
+        let mut current_kg: std::collections::HashMap<String, Decimal> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT id,kg_per_unit FROM units WHERE kg_per_unit IS NOT NULL")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (unit_id, kg) = row.map_err(storage)?;
+                if let Ok(kg) = Decimal::from_str(&kg) {
+                    if kg > Decimal::ZERO {
+                        current_kg.insert(unit_id, kg);
+                    }
+                }
+            }
+            let mut stmt = conn
+                .prepare("SELECT unit_id,kg_per_unit FROM item_unit_kg WHERE item_id=?1")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![item_id.to_string()], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (unit_id, kg) = row.map_err(storage)?;
+                if let Ok(kg) = Decimal::from_str(&kg) {
+                    if kg > Decimal::ZERO {
+                        current_kg.insert(unit_id, kg);
+                    }
+                }
+            }
+        }
+
+        struct Line {
+            date: String,
+            transaction_id: String,
+            unit_id: String,
+            unit_name: String,
+            quantity: Decimal,
+            unit_price: Decimal,
+            line_total: Decimal,
+            kg: Option<Decimal>,
+            kg_from_current: bool,
+        }
+        let mut lines: Vec<Line> = Vec::new();
+        {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT t.business_date,l.transaction_id,l.unit_id,l.unit_name_snapshot,l.quantity,l.unit_price,l.line_total,l.kg_per_unit,l.total_kg FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND l.item_id=?1 AND t.business_date BETWEEN ?2 AND ?3 ORDER BY t.business_date,t.created_at",
+                )
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![item_id.to_string(), from, to], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, Option<String>>(7)?,
+                        row.get::<_, String>(8)?,
+                    ))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let row = row.map_err(storage)?;
+                let quantity = Decimal::from_str(&row.4).map_err(storage)?;
+                let snapshot_kg = match &row.7 {
+                    Some(kg_per_unit) => {
+                        let per_unit = Decimal::from_str(kg_per_unit).map_err(storage)?;
+                        let total = Decimal::from_str(&row.8).map_err(storage)?;
+                        if per_unit > Decimal::ZERO && total > Decimal::ZERO {
+                            Some(total)
+                        } else {
+                            None
+                        }
+                    }
+                    None => None,
+                };
+                let (kg, kg_from_current) = match snapshot_kg {
+                    Some(total) => (Some(total), false),
+                    None => match current_kg.get(&row.2) {
+                        Some(per_unit) => (Some(quantity * *per_unit), true),
+                        None => (None, false),
+                    },
+                };
+                lines.push(Line {
+                    date: row.0,
+                    transaction_id: row.1,
+                    unit_id: row.2,
+                    unit_name: row.3,
+                    quantity,
+                    unit_price: Decimal::from_str(&row.5).map_err(storage)?,
+                    line_total: Decimal::from_str(&row.6).map_err(storage)?,
+                    kg,
+                    kg_from_current,
+                });
+            }
+        }
+
+        let any_kg = lines
+            .iter()
+            .any(|line| line.kg.is_some_and(|kg| kg > Decimal::ZERO));
+        // Fallback unit: most lines, then most recent day.
+        let fallback_unit: Option<(String, String)> = if any_kg {
+            None
+        } else {
+            let mut counts: std::collections::HashMap<&str, (usize, &str, &str)> =
+                std::collections::HashMap::new();
+            for line in &lines {
+                let entry = counts.entry(line.unit_id.as_str()).or_insert((
+                    0,
+                    line.unit_name.as_str(),
+                    line.date.as_str(),
+                ));
+                entry.0 += 1;
+                if line.date.as_str() > entry.2 {
+                    entry.2 = line.date.as_str();
+                }
+            }
+            counts
+                .into_iter()
+                .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then_with(|| a.1 .2.cmp(b.1 .2)))
+                .map(|(unit_id, (_, unit_name, _))| (unit_id.to_string(), unit_name.to_string()))
+        };
+
+        #[derive(Default)]
+        struct Day {
+            weighted_total: Decimal,
+            weight: Decimal,
+            lowest: Option<Decimal>,
+            highest: Option<Decimal>,
+            sale_ids: std::collections::HashSet<String>,
+            total_kg: Decimal,
+            quantity: Decimal,
+            total: Decimal,
+        }
+        let mut days: std::collections::BTreeMap<String, Day> = std::collections::BTreeMap::new();
+        let mut excluded_line_count: i64 = 0;
+        let mut current_conversion_line_count: i64 = 0;
+        for line in &lines {
+            // (price per basis unit, basis weight for the average)
+            let normalized: Option<(Decimal, Decimal)> = if any_kg {
+                line.kg
+                    .filter(|kg| *kg > Decimal::ZERO)
+                    .map(|kg| (line.line_total / kg, kg))
+            } else if fallback_unit
+                .as_ref()
+                .is_some_and(|(unit_id, _)| unit_id == &line.unit_id)
+            {
+                Some((line.unit_price, line.quantity))
+            } else {
+                None
+            };
+            let Some((price, weight)) = normalized else {
+                excluded_line_count += 1;
+                continue;
+            };
+            if line.kg_from_current {
+                current_conversion_line_count += 1;
+            }
+            let day = days.entry(line.date.clone()).or_default();
+            day.weighted_total += line.line_total;
+            day.weight += weight;
+            day.lowest = Some(day.lowest.map_or(price, |low| low.min(price)));
+            day.highest = Some(day.highest.map_or(price, |high| high.max(price)));
+            day.sale_ids.insert(line.transaction_id.clone());
+            if let Some(kg) = line.kg {
+                day.total_kg += kg;
+            }
+            day.quantity += if any_kg {
+                line.kg.unwrap_or(Decimal::ZERO)
+            } else {
+                line.quantity
+            };
+            day.total += line.line_total;
+        }
+
+        let points = days
+            .into_iter()
+            .map(|(date, day)| PriceHistoryPoint {
+                date,
+                average_price: if day.weight > Decimal::ZERO {
+                    Money::new(day.weighted_total / day.weight)
+                } else {
+                    Money::zero()
+                },
+                lowest_price: Money::new(day.lowest.unwrap_or(Decimal::ZERO)),
+                highest_price: Money::new(day.highest.unwrap_or(Decimal::ZERO)),
+                sale_count: day.sale_ids.len() as i64,
+                total_kg: Weight::new(day.total_kg).unwrap_or_default(),
+                quantity: day.quantity.normalize().to_string(),
+                total: Money::new(day.total),
+            })
+            .collect();
+
+        Ok(PriceHistory {
+            item_id,
+            item_name,
+            from: from.to_string(),
+            to: to.to_string(),
+            basis: if any_kg { "per_kg" } else { "per_unit" }.to_string(),
+            unit_id: fallback_unit
+                .as_ref()
+                .and_then(|(unit_id, _)| Uuid::parse_str(unit_id).ok()),
+            unit_name: fallback_unit.map(|(_, unit_name)| unit_name),
+            points,
+            excluded_line_count,
+            current_conversion_line_count,
+        })
+    }
+
+    fn sum_money(
+        conn: &Connection,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Money, AppError> {
+        let mut stmt = conn.prepare(sql).map_err(storage)?;
+        let rows = stmt
+            .query_map(params, |row| row.get::<_, String>(0))
+            .map_err(storage)?;
+        let mut total = Money::zero();
+        for row in rows {
+            total = total + parse_money(&row.map_err(storage)?)?;
+        }
+        Ok(total)
+    }
+
+    fn sum_weight(
+        conn: &Connection,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Weight, AppError> {
+        let mut stmt = conn.prepare(sql).map_err(storage)?;
+        let rows = stmt
+            .query_map(params, |row| row.get::<_, String>(0))
+            .map_err(storage)?;
+        let mut total = Weight::zero();
+        for row in rows {
+            total = total + parse_weight(&row.map_err(storage)?)?;
+        }
+        Ok(total)
+    }
+
     fn enrich_ledger_details(
         conn: &Connection,
         entries: &mut [LedgerEntryView],
@@ -733,7 +1557,7 @@ impl SqliteStore {
                 "sale" => {
                     let row = conn
                         .query_row(
-                            "SELECT pf.name,pf.code,pw.name,pw.code,t.note,t.status,t.revision,t.farmer_id FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
+                            "SELECT pf.name,pf.code,pw.name,pw.code,t.note,t.status,t.revision,t.farmer_id,t.total,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,t.total_kg,t.khajna_recipient_name FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id WHERE t.id=?1",
                             params![source],
                             |row| {
                                 Ok((
@@ -745,18 +1569,38 @@ impl SqliteStore {
                                     row.get::<_, String>(5)?,
                                     row.get::<_, i64>(6)?,
                                     row.get::<_, String>(7)?,
+                                    row.get::<_, String>(8)?,
+                                    row.get::<_, String>(9)?,
+                                    row.get::<_, String>(10)?,
+                                    row.get::<_, String>(11)?,
+                                    row.get::<_, String>(12)?,
+                                    row.get::<_, String>(13)?,
+                                    row.get::<_, Option<String>>(14)?,
                                 ))
                             },
                         )
                         .optional()
                         .map_err(storage)?;
+                    let mut parsed = None;
+                    if let Some(row) = &row {
+                        parsed = Some((
+                            parse_money(&row.8)?,
+                            parse_money(&row.9)?,
+                            parse_money(&row.10)?,
+                            parse_money(&row.11)?,
+                            parse_money(&row.12)?,
+                            parse_weight(&row.13)?,
+                        ));
+                    }
                     row.map(
-                        |(fname, fcode, wname, wcode, note, status, revision, farmer_id)| {
+                        |(fname, fcode, wname, wcode, note, status, revision, farmer_id, _, _, _, _, _, _, khajna_recipient_name)| {
                             let (name, code) = if farmer_id == entry.party_id.to_string() {
                                 (wname, wcode)
                             } else {
                                 (fname, fcode)
                             };
+                            let (gross, commission, farmer_net, khajna, wholesaler_total, total_kg) =
+                                parsed.unwrap_or((Money::zero(), Money::zero(), Money::zero(), Money::zero(), Money::zero(), Weight::zero()));
                             LedgerDetail {
                                 counterparty: Some(match code {
                                     Some(code) => format!("{name} ({code})"),
@@ -765,6 +1609,13 @@ impl SqliteStore {
                                 note,
                                 edited: revision > 1,
                                 cancelled: status == "voided",
+                                gross_total: Some(gross),
+                                commission_total: Some(commission),
+                                farmer_net_total: Some(farmer_net),
+                                khajna_total: Some(khajna),
+                                wholesaler_total: Some(wholesaler_total),
+                                total_kg: Some(total_kg),
+                                khajna_recipient_name,
                                 ..Default::default()
                             }
                         },
@@ -813,7 +1664,7 @@ impl SqliteStore {
             if let Some(mut detail) = detail {
                 if entry.source_type == "sale" {
                     let mut stmt = conn
-                        .prepare("SELECT item_name_snapshot,quantity,unit_name_snapshot,unit_price FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
+                        .prepare("SELECT item_name_snapshot,quantity,unit_name_snapshot,unit_price,total_kg,commission_amount FROM transaction_lines WHERE transaction_id=?1 ORDER BY rowid")
                         .map_err(storage)?;
                     let lines = stmt
                         .query_map(params![source], |row| {
@@ -822,16 +1673,21 @@ impl SqliteStore {
                                 row.get::<_, String>(1)?,
                                 row.get::<_, String>(2)?,
                                 row.get::<_, String>(3)?,
+                                row.get::<_, String>(4)?,
+                                row.get::<_, String>(5)?,
                             ))
                         })
                         .map_err(storage)?;
                     for line in lines {
-                        let (item_name, quantity, unit_name, unit_price) = line.map_err(storage)?;
+                        let (item_name, quantity, unit_name, unit_price, total_kg, commission) =
+                            line.map_err(storage)?;
                         detail.lines.push(LedgerDetailLine {
                             item_name,
                             quantity,
                             unit_name,
                             unit_price: parse_money(&unit_price)?,
+                            total_kg: parse_weight(&total_kg)?,
+                            commission_amount: parse_money(&commission)?,
                         });
                     }
                 }
@@ -1212,7 +2068,7 @@ impl Store for SqliteStore {
                 }
             }
             let mut stmt = conn
-                .prepare("SELECT id,kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id) FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name")
+                .prepare("SELECT id,kind,name,phone,address,active,revision,COALESCE(code,''),merged_into_id,EXISTS(SELECT 1 FROM party_photos WHERE party_id=parties.id),commission_basis,commission_rate FROM parties WHERE (?1 IS NULL OR kind=?1) AND (lower(name) LIKE ?2 ESCAPE '\\' OR lower(COALESCE(code,'')) LIKE ?2 ESCAPE '\\' OR COALESCE(phone,'') LIKE ?2 ESCAPE '\\' OR lower(COALESCE(address,'')) LIKE ?2 ESCAPE '\\') ORDER BY active DESC, name")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![kind.map(|k| k.as_str()), pattern], |row| {
@@ -1227,6 +2083,8 @@ impl Store for SqliteStore {
                         row.get::<_, String>(7)?,
                         row.get::<_, Option<String>>(8)?,
                         row.get::<_, i64>(9)?,
+                        row.get::<_, Option<String>>(10)?,
+                        row.get::<_, Option<String>>(11)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -1247,6 +2105,8 @@ impl Store for SqliteStore {
                     merged_into_id: row.8.as_deref().map(parse_uuid).transpose()?,
                     balance: balances.get(&id).copied().unwrap_or(Money::zero()),
                     revision: row.6,
+                    commission_basis: row.10.as_deref().and_then(ChargeBasis::parse),
+                    commission_rate: row.11,
                     has_photo: row.9 != 0,
                 });
             }
@@ -1390,12 +2250,20 @@ impl Store for SqliteStore {
     }
 
     fn set_receipt_photo(&self, kind: &str, id: Uuid, bytes: &[u8]) -> Result<(), AppError> {
-        if kind != "receipt_sale" && kind != "receipt_payment" {
+        if !matches!(
+            kind,
+            "receipt_sale" | "receipt_payment" | "operator_entry" | "khajna_payout"
+        ) {
             return Err(AppError::Validation("unknown receipt type".to_string()));
         }
         let photo = crate::photo::process_receipt_photo(bytes)?;
         self.with_conn(|conn| {
-            let table = if kind == "receipt_sale" { "transactions" } else { "payments" };
+            let table = match kind {
+                "receipt_sale" => "transactions",
+                "receipt_payment" => "payments",
+                "operator_entry" => "operator_entries",
+                _ => "khajna_payouts",
+            };
             let exists: i64 = conn
                 .query_row(
                     &format!("SELECT COUNT(*) FROM {table} WHERE id=?1"),
@@ -1487,6 +2355,8 @@ impl Store for SqliteStore {
                 name: name.to_string(),
                 active: true,
                 revision: 1,
+                commission_basis: None,
+                commission_rate: None,
             })
         })
     }
@@ -1515,13 +2385,13 @@ impl Store for SqliteStore {
             if changed == 0 {
                 return Err(AppError::NotFound(format!("item {id}")));
             }
-            let revision: i64 = tx
-                .query_row("SELECT revision FROM items WHERE id=?1", params![id.to_string()], |row| row.get(0))
+            let (revision, basis, rate): (i64, Option<String>, Option<String>) = tx
+                .query_row("SELECT revision,commission_basis,commission_rate FROM items WHERE id=?1", params![id.to_string()], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
                 .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "active": active, "revision": revision});
             Self::audit(&tx, "item", id, "updated", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
-            Ok(ItemView { id, name: name.to_string(), active, revision })
+            Ok(ItemView { id, name: name.to_string(), active, revision, commission_basis: basis.as_deref().and_then(ChargeBasis::parse), commission_rate: rate })
         })
     }
 
@@ -1529,17 +2399,17 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let pattern = like_pattern(search);
             let mut stmt = conn
-                .prepare("SELECT id,name,active,revision FROM items WHERE lower(name) LIKE ?1 ESCAPE '\\' ORDER BY active DESC,name")
+                .prepare("SELECT id,name,active,revision,commission_basis,commission_rate FROM items WHERE lower(name) LIKE ?1 ESCAPE '\\' ORDER BY active DESC,name")
                 .map_err(storage)?;
             let rows = stmt
                 .query_map(params![pattern], |row| {
-                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?, row.get::<_, i64>(3)?))
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?, row.get::<_, i64>(3)?, row.get::<_, Option<String>>(4)?, row.get::<_, Option<String>>(5)?))
                 })
                 .map_err(storage)?;
             let mut items = Vec::new();
             for row in rows {
                 let row = row.map_err(storage)?;
-                items.push(ItemView { id: parse_uuid(&row.0)?, name: row.1, active: row.2 != 0, revision: row.3 });
+                items.push(ItemView { id: parse_uuid(&row.0)?, name: row.1, active: row.2 != 0, revision: row.3, commission_basis: row.4.as_deref().and_then(ChargeBasis::parse), commission_rate: row.5 });
             }
             Ok(items)
         })
@@ -1569,7 +2439,7 @@ impl Store for SqliteStore {
             let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "revision": 1});
             Self::audit(&tx, "unit", id, "created", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
-            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true, revision: 1 })
+            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active: true, revision: 1, kg_per_unit: None })
         })
     }
 
@@ -1603,13 +2473,13 @@ impl Store for SqliteStore {
             if changed == 0 {
                 return Err(AppError::NotFound(format!("unit {id}")));
             }
-            let revision: i64 = tx
-                .query_row("SELECT revision FROM units WHERE id=?1", params![id.to_string()], |row| row.get(0))
+            let (revision, kg): (i64, Option<String>) = tx
+                .query_row("SELECT revision,kg_per_unit FROM units WHERE id=?1", params![id.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))
                 .map_err(storage)?;
             let payload = serde_json::json!({"id": id, "name": name, "symbol": symbol, "active": active, "revision": revision});
             Self::audit(&tx, "unit", id, "updated", &payload, None, self.device_id())?;
             tx.commit().map_err(storage)?;
-            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active, revision })
+            Ok(UnitView { id, name: name.to_string(), symbol: symbol.to_string(), active, revision, kg_per_unit: kg })
         })
     }
 
@@ -1617,7 +2487,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT id,name,symbol,active,revision FROM units ORDER BY active DESC,name",
+                    "SELECT id,name,symbol,active,revision,kg_per_unit FROM units ORDER BY active DESC,name",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -1628,6 +2498,7 @@ impl Store for SqliteStore {
                         row.get::<_, String>(2)?,
                         row.get::<_, i64>(3)?,
                         row.get::<_, i64>(4)?,
+                        row.get::<_, Option<String>>(5)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -1640,10 +2511,320 @@ impl Store for SqliteStore {
                     symbol: row.2,
                     active: row.3 != 0,
                     revision: row.4,
+                    kg_per_unit: row.5,
                 });
             }
             Ok(units)
         })
+    }
+
+    fn set_party_commission(
+        &self,
+        id: Uuid,
+        basis: Option<ChargeBasis>,
+        rate: Option<String>,
+    ) -> Result<PartyView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx.execute(
+                "UPDATE parties SET commission_basis=?1,commission_rate=?2,revision=revision+1,updated_at=?3 WHERE id=?4",
+                params![basis.map(|v| v.as_str()), rate, now(), id.to_string()],
+            ).map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("party {id}")));
+            }
+            let payload = serde_json::json!({"id": id, "commission_basis": basis.map(|v| v.as_str()), "commission_rate": rate});
+            Self::audit(&tx, "party", id, "commission_override_updated", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::party_view(conn, id)
+        })
+    }
+
+    fn set_item_commission(
+        &self,
+        id: Uuid,
+        basis: Option<ChargeBasis>,
+        rate: Option<String>,
+    ) -> Result<ItemView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx.execute(
+                "UPDATE items SET commission_basis=?1,commission_rate=?2,revision=revision+1,updated_at=?3 WHERE id=?4",
+                params![basis.map(|v| v.as_str()), rate, now(), id.to_string()],
+            ).map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("item {id}")));
+            }
+            let payload = serde_json::json!({"id": id, "commission_basis": basis.map(|v| v.as_str()), "commission_rate": rate});
+            Self::audit(&tx, "item", id, "commission_override_updated", &payload, None, self.device_id())?;
+            let (name, active, revision): (String, i64, i64) = tx.query_row(
+                "SELECT name,active,revision FROM items WHERE id=?1",
+                params![id.to_string()],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            ).map_err(storage)?;
+            tx.commit().map_err(storage)?;
+            Ok(ItemView { id, name, active: active != 0, revision, commission_basis: basis, commission_rate: rate })
+        })
+    }
+
+    fn set_unit_kg(&self, id: Uuid, kg_per_unit: Option<Weight>) -> Result<UnitView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let changed = tx
+                .execute(
+                    "UPDATE units SET kg_per_unit=?1,revision=revision+1,updated_at=?2 WHERE id=?3",
+                    params![kg_per_unit.map(|v| v.to_string()), now(), id.to_string()],
+                )
+                .map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("unit {id}")));
+            }
+            let payload =
+                serde_json::json!({"id": id, "kg_per_unit": kg_per_unit.map(|v| v.to_string())});
+            Self::audit(
+                &tx,
+                "unit",
+                id,
+                "kg_per_unit_updated",
+                &payload,
+                None,
+                self.device_id(),
+            )?;
+            let (name, symbol, active, revision): (String, String, i64, i64) = tx
+                .query_row(
+                    "SELECT name,symbol,active,revision FROM units WHERE id=?1",
+                    params![id.to_string()],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .map_err(storage)?;
+            tx.commit().map_err(storage)?;
+            Ok(UnitView {
+                id,
+                name,
+                symbol,
+                active: active != 0,
+                revision,
+                kg_per_unit: kg_per_unit.map(|v| v.to_string()),
+            })
+        })
+    }
+
+    fn arot_settings(&self) -> Result<ArotSettings, AppError> {
+        self.with_conn(|conn| Self::arot_settings_conn(conn))
+    }
+
+    fn update_arot_settings(&self, settings: ArotSettings) -> Result<ArotSettings, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "INSERT INTO arot_settings(id,commission_enabled,commission_basis,commission_rate,khajna_enabled,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind,revision,updated_at) VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,1,?9) ON CONFLICT(id) DO UPDATE SET commission_enabled=excluded.commission_enabled,commission_basis=excluded.commission_basis,commission_rate=excluded.commission_rate,khajna_enabled=excluded.khajna_enabled,khajna_basis=excluded.khajna_basis,khajna_rate=excluded.khajna_rate,khajna_recipient_name=excluded.khajna_recipient_name,khajna_recipient_kind=excluded.khajna_recipient_kind,revision=arot_settings.revision+1,updated_at=excluded.updated_at",
+                params![
+                    i64::from(settings.commission_enabled),
+                    settings.commission_basis.as_str(),
+                    settings.commission_rate,
+                    i64::from(settings.khajna_enabled),
+                    settings.khajna_basis.as_str(),
+                    settings.khajna_rate,
+                    settings.khajna_recipient_name,
+                    settings.khajna_recipient_kind,
+                    now()
+                ],
+            ).map_err(storage)?;
+            let payload = serde_json::to_value(&settings).unwrap_or(serde_json::Value::Null);
+            Self::audit(&tx, "arot_settings", Uuid::nil(), "updated", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::arot_settings_conn(conn)
+        })
+    }
+
+    fn list_item_unit_kg(&self) -> Result<Vec<ItemUnitKg>, AppError> {
+        self.with_conn(|conn| Self::item_unit_kg_list(conn))
+    }
+
+    fn set_item_unit_kg(
+        &self,
+        item_id: Uuid,
+        unit_id: Uuid,
+        kg_per_unit: Weight,
+    ) -> Result<ItemUnitKg, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let ts = now();
+            tx.execute(
+                "INSERT INTO item_unit_kg(item_id,unit_id,kg_per_unit,revision,created_at,updated_at) VALUES(?1,?2,?3,1,?4,?4) ON CONFLICT(item_id,unit_id) DO UPDATE SET kg_per_unit=excluded.kg_per_unit,revision=item_unit_kg.revision+1,updated_at=excluded.updated_at",
+                params![item_id.to_string(), unit_id.to_string(), kg_per_unit.to_string(), ts],
+            ).map_err(storage)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO item_units(item_id,unit_id) VALUES(?1,?2)",
+                params![item_id.to_string(), unit_id.to_string()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"item_id": item_id, "unit_id": unit_id, "kg_per_unit": kg_per_unit.to_string()});
+            Self::audit(&tx, "item_unit_kg", item_id, "updated", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::item_unit_kg_list(conn)?
+                .into_iter()
+                .find(|row| row.item_id == item_id && row.unit_id == unit_id)
+                .ok_or_else(|| AppError::NotFound("kg weight".to_string()))
+        })
+    }
+
+    fn delete_item_unit_kg(&self, item_id: Uuid, unit_id: Uuid) -> Result<(), AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "DELETE FROM item_unit_kg WHERE item_id=?1 AND unit_id=?2",
+                params![item_id.to_string(), unit_id.to_string()],
+            )
+            .map_err(storage)?;
+            let payload = serde_json::json!({"item_id": item_id, "unit_id": unit_id});
+            Self::audit(
+                &tx,
+                "item_unit_kg",
+                item_id,
+                "removed",
+                &payload,
+                None,
+                self.device_id(),
+            )?;
+            tx.commit().map_err(storage)?;
+            Ok(())
+        })
+    }
+
+    fn create_operator_entry(
+        &self,
+        input: OperatorEntryInput,
+        amount: Money,
+    ) -> Result<OperatorEntry, AppError> {
+        self.with_conn(|conn| {
+            let id = Uuid::new_v4();
+            let tx = conn.transaction().map_err(storage)?;
+            let ts = now();
+            tx.execute(
+                "INSERT INTO operator_entries(id,market_id,kind,category,amount,business_date,method,reference,note,status,revision,device_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'posted',1,?10,?11,?11)",
+                params![id.to_string(), self.market_id().to_string(), input.kind, input.category, amount.to_string(), input.business_date, input.method, input.reference, input.note, self.device_id().to_string(), ts],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"id": id, "kind": input.kind, "category": input.category, "amount": amount.to_string(), "business_date": input.business_date});
+            Self::audit(&tx, "operator_entry", id, "created", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::operator_entry_view(conn, id)
+        })
+    }
+
+    fn update_operator_entry(
+        &self,
+        id: Uuid,
+        input: OperatorEntryInput,
+        amount: Money,
+        reason: &str,
+    ) -> Result<OperatorEntry, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::operator_entry_view(conn, id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("cancelled entry cannot be edited".to_string()));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "UPDATE operator_entries SET kind=?1,category=?2,amount=?3,business_date=?4,method=?5,reference=?6,note=?7,revision=revision+1,updated_at=?8 WHERE id=?9",
+                params![input.kind, input.category, amount.to_string(), input.business_date, input.method, input.reference, input.note, now(), id.to_string()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"before": serde_json::to_value(&before).unwrap_or(serde_json::Value::Null), "amount": amount.to_string(), "category": input.category});
+            Self::audit(&tx, "operator_entry", id, "edited", &payload, Some(reason), self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::operator_entry_view(conn, id)
+        })
+    }
+
+    fn void_operator_entry(&self, id: Uuid, reason: &str) -> Result<OperatorEntry, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::operator_entry_view(conn, id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("entry is already cancelled".to_string()));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "UPDATE operator_entries SET status='voided',void_reason=?1,revision=revision+1,updated_at=?2 WHERE id=?3",
+                params![reason, now(), id.to_string()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"before": serde_json::to_value(&before).unwrap_or(serde_json::Value::Null)});
+            Self::audit(&tx, "operator_entry", id, "cancelled", &payload, Some(reason), self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::operator_entry_view(conn, id)
+        })
+    }
+
+    fn list_operator_entries(&self, from: &str, to: &str) -> Result<Vec<OperatorEntry>, AppError> {
+        self.with_conn(|conn| Self::operator_entries_range(conn, from, to))
+    }
+
+    fn create_khajna_payout(
+        &self,
+        input: KhajnaPayoutInput,
+        amount: Money,
+    ) -> Result<KhajnaPayout, AppError> {
+        self.with_conn(|conn| {
+            let id = Uuid::new_v4();
+            let tx = conn.transaction().map_err(storage)?;
+            let ts = now();
+            tx.execute(
+                "INSERT INTO khajna_payouts(id,market_id,recipient_name,recipient_kind,amount,business_date,method,reference,note,status,revision,device_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'posted',1,?10,?11,?11)",
+                params![id.to_string(), self.market_id().to_string(), input.recipient_name, input.recipient_kind, amount.to_string(), input.business_date, input.method, input.reference, input.note, self.device_id().to_string(), ts],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"id": id, "recipient_name": input.recipient_name, "amount": amount.to_string(), "business_date": input.business_date});
+            Self::audit(&tx, "khajna_payout", id, "created", &payload, None, self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::khajna_payout_view(conn, id)
+        })
+    }
+
+    fn update_khajna_payout(
+        &self,
+        id: Uuid,
+        input: KhajnaPayoutInput,
+        amount: Money,
+        reason: &str,
+    ) -> Result<KhajnaPayout, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::khajna_payout_view(conn, id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("cancelled payout cannot be edited".to_string()));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "UPDATE khajna_payouts SET recipient_name=?1,recipient_kind=?2,amount=?3,business_date=?4,method=?5,reference=?6,note=?7,revision=revision+1,updated_at=?8 WHERE id=?9",
+                params![input.recipient_name, input.recipient_kind, amount.to_string(), input.business_date, input.method, input.reference, input.note, now(), id.to_string()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"before": serde_json::to_value(&before).unwrap_or(serde_json::Value::Null), "amount": amount.to_string()});
+            Self::audit(&tx, "khajna_payout", id, "edited", &payload, Some(reason), self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::khajna_payout_view(conn, id)
+        })
+    }
+
+    fn void_khajna_payout(&self, id: Uuid, reason: &str) -> Result<KhajnaPayout, AppError> {
+        self.with_conn(|conn| {
+            let before = Self::khajna_payout_view(conn, id)?;
+            if before.status == RecordStatus::Voided {
+                return Err(AppError::Conflict("payout is already cancelled".to_string()));
+            }
+            let tx = conn.transaction().map_err(storage)?;
+            tx.execute(
+                "UPDATE khajna_payouts SET status='voided',void_reason=?1,revision=revision+1,updated_at=?2 WHERE id=?3",
+                params![reason, now(), id.to_string()],
+            ).map_err(storage)?;
+            let payload = serde_json::json!({"before": serde_json::to_value(&before).unwrap_or(serde_json::Value::Null)});
+            Self::audit(&tx, "khajna_payout", id, "cancelled", &payload, Some(reason), self.device_id())?;
+            tx.commit().map_err(storage)?;
+            Self::khajna_payout_view(conn, id)
+        })
+    }
+
+    fn list_khajna_payouts(&self, from: &str, to: &str) -> Result<Vec<KhajnaPayout>, AppError> {
+        self.with_conn(|conn| Self::khajna_payouts_range(conn, from, to))
+    }
+
+    fn profit_report(&self, from: &str, to: &str) -> Result<ProfitReport, AppError> {
+        self.with_conn(|conn| Self::profit_report_conn(conn, from, to))
     }
 
     fn set_price_rule(
@@ -1802,14 +2983,14 @@ impl Store for SqliteStore {
             let tx = conn.transaction().map_err(storage)?;
             let ts = now();
             tx.execute(
-                "INSERT INTO transactions(id,market_id,business_date,farmer_id,wholesaler_id,total,status,note,revision,device_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,'posted',?7,1,?8,?9,?9)",
-                params![sale.id.to_string(), self.market_id().to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id().to_string(), ts],
+                "INSERT INTO transactions(id,market_id,business_date,farmer_id,wholesaler_id,total,status,note,revision,device_id,created_at,updated_at,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,commission_override_amount,commission_override_reason,khajna_basis,khajna_rate,khajna_recipient_name,khajna_recipient_kind) VALUES(?1,?2,?3,?4,?5,?6,'posted',?7,1,?8,?9,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
+                params![sale.id.to_string(), self.market_id().to_string(), business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, self.device_id().to_string(), ts, sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind],
             )
             .map_err(storage)?;
             for line in &sale.lines {
                 tx.execute(
-                    "INSERT INTO transaction_lines(id,transaction_id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                    params![line.id.to_string(), sale.id.to_string(), line.item_id.to_string(), line.item_name_snapshot, line.unit_id.to_string(), line.unit_name_snapshot, line.quantity.to_string(), line.unit_price.to_string(), line.line_total.to_string()],
+                    "INSERT INTO transaction_lines(id,transaction_id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total,kg_per_unit,total_kg,commission_amount,commission_basis,commission_rate,commission_source) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+                    params![line.id.to_string(), sale.id.to_string(), line.item_id.to_string(), line.item_name_snapshot, line.unit_id.to_string(), line.unit_name_snapshot, line.quantity.to_string(), line.unit_price.to_string(), line.line_total.to_string(), line.kg_per_unit.map(|v| v.to_string()), line.total_kg.to_string(), line.commission_amount.to_string(), line.commission_basis.map(|v| v.as_str()), line.commission_rate, line.commission_source],
                 )
                 .map_err(storage)?;
                 tx.execute(
@@ -1927,8 +3108,8 @@ impl Store for SqliteStore {
                 )?;
             }
             tx.execute(
-                "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7 WHERE id=?8",
-                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.id.to_string()],
+                "UPDATE transactions SET business_date=?1,farmer_id=?2,wholesaler_id=?3,total=?4,note=?5,revision=?6,updated_at=?7,total_kg=?8,commission_total=?9,farmer_net_total=?10,khajna_total=?11,wholesaler_total=?12,commission_override_amount=?13,commission_override_reason=?14,khajna_basis=?15,khajna_rate=?16,khajna_recipient_name=?17,khajna_recipient_kind=?18 WHERE id=?19",
+                params![business_date, sale.farmer_id.to_string(), sale.wholesaler_id.to_string(), sale.total.to_string(), note, revision, now(), sale.total_kg.to_string(), sale.commission_total.to_string(), sale.farmer_net_total.to_string(), sale.khajna_total.to_string(), sale.wholesaler_total.to_string(), sale.commission_override_amount.map(|v| v.to_string()), sale.commission_override_reason, sale.khajna_basis.map(|v| v.as_str()), sale.khajna_rate, sale.khajna_recipient_name, sale.khajna_recipient_kind, sale.id.to_string()],
             )
             .map_err(storage)?;
             tx.execute(
@@ -1938,8 +3119,8 @@ impl Store for SqliteStore {
             .map_err(storage)?;
             for line in &sale.lines {
                 tx.execute(
-                    "INSERT INTO transaction_lines(id,transaction_id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                    params![line.id.to_string(), sale.id.to_string(), line.item_id.to_string(), line.item_name_snapshot, line.unit_id.to_string(), line.unit_name_snapshot, line.quantity.to_string(), line.unit_price.to_string(), line.line_total.to_string()],
+                    "INSERT INTO transaction_lines(id,transaction_id,item_id,item_name_snapshot,unit_id,unit_name_snapshot,quantity,unit_price,line_total,kg_per_unit,total_kg,commission_amount,commission_basis,commission_rate,commission_source) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+                    params![line.id.to_string(), sale.id.to_string(), line.item_id.to_string(), line.item_name_snapshot, line.unit_id.to_string(), line.unit_name_snapshot, line.quantity.to_string(), line.unit_price.to_string(), line.line_total.to_string(), line.kg_per_unit.map(|v| v.to_string()), line.total_kg.to_string(), line.commission_amount.to_string(), line.commission_basis.map(|v| v.as_str()), line.commission_rate, line.commission_source],
                 )
                 .map_err(storage)?;
             }
@@ -2266,6 +3447,23 @@ impl Store for SqliteStore {
             let (payments_total, payment_count) = sum_rows(
                 "SELECT amount FROM payments WHERE party_id=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)",
             )?;
+            let (commission_total, _) = sum_rows(&format!(
+                "SELECT commission_total FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"
+            ))?;
+            let (farmer_net_total, _) = sum_rows(&format!(
+                "SELECT farmer_net_total FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"
+            ))?;
+            let (khajna_total, _) = sum_rows(&format!(
+                "SELECT khajna_total FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"
+            ))?;
+            let (wholesaler_total, _) = sum_rows(&format!(
+                "SELECT wholesaler_total FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"
+            ))?;
+            let profile_total_kg = Self::sum_weight(
+                conn,
+                &format!("SELECT total_kg FROM transactions WHERE {party_column}=?1 AND status='posted' AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)"),
+                params![party_id.to_string(), from, to],
+            )?;
             let (opening_total, _) = sum_rows(
                 "SELECT amount FROM opening_balances WHERE party_id=?1 AND (?2 IS NULL OR business_date>=?2) AND (?3 IS NULL OR business_date<=?3)",
             )?;
@@ -2390,7 +3588,7 @@ impl Store for SqliteStore {
 
             let mut stmt = conn
                 .prepare(&format!(
-                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
+                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id,l.total_kg,l.commission_amount FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.{party_column}=?1 AND t.status='posted' AND (?2 IS NULL OR t.business_date>=?2) AND (?3 IS NULL OR t.business_date<=?3)"
                 ))
                 .map_err(storage)?;
             let rows = stmt
@@ -2401,13 +3599,12 @@ impl Store for SqliteStore {
                         row.get::<_, String>(2)?,
                         row.get::<_, String>(3)?,
                         row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
                     ))
                 })
                 .map_err(storage)?;
-            let mut grouped: std::collections::BTreeMap<
-                (String, String),
-                (Decimal, Money, std::collections::HashSet<String>),
-            > = std::collections::BTreeMap::new();
+            let mut grouped: ItemActivityGroup = std::collections::BTreeMap::new();
             for row in rows {
                 let row = row.map_err(storage)?;
                 let quantity = Decimal::from_str(&row.2).map_err(storage)?;
@@ -2415,20 +3612,26 @@ impl Store for SqliteStore {
                     Decimal::ZERO,
                     Money::zero(),
                     std::collections::HashSet::new(),
+                    Weight::zero(),
+                    Money::zero(),
                 ));
                 entry.0 += quantity;
                 entry.1 = entry.1 + parse_money(&row.3)?;
                 entry.2.insert(row.4);
+                entry.3 = entry.3 + parse_weight(&row.5)?;
+                entry.4 = entry.4 + parse_money(&row.6)?;
             }
             drop(stmt);
             let item_summary = grouped
                 .into_iter()
-                .map(|((item_name, unit_name), (quantity, total, sale_ids))| ItemActivity {
+                .map(|((item_name, unit_name), (quantity, total, sale_ids, total_kg, commission_total))| ItemActivity {
                     item_name,
                     unit_name,
                     quantity: quantity.normalize().to_string(),
                     total,
                     sale_count: sale_ids.len() as i64,
+                    total_kg,
+                    commission_total,
                 })
                 .collect();
 
@@ -2464,6 +3667,11 @@ impl Store for SqliteStore {
             Ok(PartyProfile {
                 totals: ProfileTotals {
                     sales_total,
+                    commission_total,
+                    farmer_net_total,
+                    khajna_total,
+                    wholesaler_total,
+                    total_kg: profile_total_kg,
                     payments_total,
                     opening_total,
                     current_balance: party.balance,
@@ -2524,6 +3732,11 @@ impl Store for SqliteStore {
                     |row| row.get(0),
                 )
                 .map_err(storage)?;
+            let commission_total = sum("SELECT commission_total FROM transactions WHERE business_date=?1 AND status='posted'")?;
+            let khajna_total = sum("SELECT khajna_total FROM transactions WHERE business_date=?1 AND status='posted'")?;
+            let total_kg = Self::sum_weight(conn, "SELECT total_kg FROM transactions WHERE business_date=?1 AND status='posted'", params![business_date])?;
+            let expenses_total = sum("SELECT amount FROM operator_entries WHERE business_date=?1 AND status='posted' AND kind='expense'")?;
+            let other_income_total = sum("SELECT amount FROM operator_entries WHERE business_date=?1 AND status='posted' AND kind='other_income'")?;
             Ok(Dashboard {
                 business_date: business_date.to_string(),
                 turnover,
@@ -2532,6 +3745,12 @@ impl Store for SqliteStore {
                 farmer_payable: balance_for("farmer")?,
                 wholesaler_outstanding: balance_for("wholesaler")?,
                 sale_count,
+                total_kg,
+                commission_total,
+                khajna_total,
+                expenses_total,
+                other_income_total,
+                net_profit: commission_total + other_income_total - expenses_total,
             })
         })
     }
@@ -2824,6 +4043,8 @@ impl Store for SqliteStore {
             }
             .to_string();
 
+            let (khajna_charged, khajna_collected, khajna_paid_out, charged_cum, paid_cum, _collected_cum) =
+                Self::khajna_totals(conn, business_date, business_date)?;
             Ok(DayClose {
                 business_date: business_date.to_string(),
                 turnover: dashboard.turnover,
@@ -2837,6 +4058,15 @@ impl Store for SqliteStore {
                 wholesaler_receipt_count,
                 cancelled_payment_count,
                 top_items,
+                total_kg: dashboard.total_kg,
+                commission_total: dashboard.commission_total,
+                khajna_charged,
+                khajna_collected,
+                khajna_paid_out,
+                khajna_owed: charged_cum - paid_cum,
+                expenses_total: dashboard.expenses_total,
+                other_income_total: dashboard.other_income_total,
+                net_profit: dashboard.net_profit,
                 due_follow_up,
                 last_backup_at,
                 backup_age_days,
@@ -2846,50 +4076,11 @@ impl Store for SqliteStore {
     }
 
     fn item_activity(&self, from: &str, to: &str) -> Result<Vec<ItemActivity>, AppError> {
-        self.with_conn(|conn| {
-            let mut stmt = conn
-                .prepare(
-                    "SELECT l.item_name_snapshot,l.unit_name_snapshot,l.quantity,l.line_total,l.transaction_id FROM transaction_lines l JOIN transactions t ON t.id=l.transaction_id WHERE t.status='posted' AND t.business_date BETWEEN ?1 AND ?2",
-                )
-                .map_err(storage)?;
-            let rows = stmt
-                .query_map(params![from, to], |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, String>(2)?,
-                        row.get::<_, String>(3)?,
-                        row.get::<_, String>(4)?,
-                    ))
-                })
-                .map_err(storage)?;
-            let mut grouped: std::collections::BTreeMap<
-                (String, String),
-                (Decimal, Money, std::collections::HashSet<String>),
-            > = std::collections::BTreeMap::new();
-            for row in rows {
-                let row = row.map_err(storage)?;
-                let quantity = Decimal::from_str(&row.2).map_err(storage)?;
-                let entry = grouped.entry((row.0, row.1)).or_insert((
-                    Decimal::ZERO,
-                    Money::zero(),
-                    std::collections::HashSet::new(),
-                ));
-                entry.0 += quantity;
-                entry.1 = entry.1 + parse_money(&row.3)?;
-                entry.2.insert(row.4);
-            }
-            Ok(grouped
-                .into_iter()
-                .map(|((item_name, unit_name), (quantity, total, sale_ids))| ItemActivity {
-                    item_name,
-                    unit_name,
-                    quantity: quantity.normalize().to_string(),
-                    total,
-                    sale_count: sale_ids.len() as i64,
-                })
-                .collect())
-        })
+        self.with_conn(|conn| Self::item_activity_conn(conn, from, to))
+    }
+
+    fn price_history(&self, item_id: Uuid, from: &str, to: &str) -> Result<PriceHistory, AppError> {
+        self.with_conn(|conn| Self::price_history_conn(conn, item_id, from, to))
     }
 
     fn auth_status(&self) -> Result<AuthStatus, AppError> {
@@ -2969,7 +4160,7 @@ impl Store for SqliteStore {
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(
-                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.id",
+                    "SELECT t.business_date,t.created_at,pf.name,pw.name,l.item_name_snapshot,l.quantity,l.unit_name_snapshot,l.unit_price,l.line_total,t.total,t.status,COALESCE(t.note,''),l.total_kg,t.total_kg,t.commission_total,t.farmer_net_total,t.khajna_total,t.wholesaler_total,COALESCE(t.khajna_recipient_name,'') FROM transactions t JOIN parties pf ON pf.id=t.farmer_id JOIN parties pw ON pw.id=t.wholesaler_id JOIN transaction_lines l ON l.transaction_id=t.id WHERE t.business_date BETWEEN ?1 AND ?2 ORDER BY t.business_date,t.created_at,t.id,l.id",
                 )
                 .map_err(storage)?;
             let rows = stmt
@@ -2987,6 +4178,13 @@ impl Store for SqliteStore {
                         row.get::<_, String>(9)?,
                         row.get::<_, String>(10)?,
                         row.get::<_, String>(11)?,
+                        row.get::<_, String>(12)?,
+                        row.get::<_, String>(13)?,
+                        row.get::<_, String>(14)?,
+                        row.get::<_, String>(15)?,
+                        row.get::<_, String>(16)?,
+                        row.get::<_, String>(17)?,
+                        row.get::<_, String>(18)?,
                     ))
                 })
                 .map_err(storage)?;
@@ -3002,11 +4200,11 @@ impl Store for SqliteStore {
                 format!("\"{}\"", guarded.replace('"', "\"\""))
             };
             let mut csv = String::from(
-                "\u{feff}business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status,note\n",
+                "\u{feff}business_date,created_at,farmer,wholesaler,item,quantity,unit,unit_price,line_total,transaction_total,status,note,line_total_kg,total_kg,commission_total,farmer_net_total,khajna_total,wholesaler_total,khajna_recipient\n",
             );
             for row in rows {
                 let row = row.map_err(storage)?;
-                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11];
+                let fields = [row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11, row.12, row.13, row.14, row.15, row.16, row.17, row.18];
                 csv.push_str(&fields.iter().map(|field| escape(field)).collect::<Vec<_>>().join(","));
                 csv.push('\n');
             }

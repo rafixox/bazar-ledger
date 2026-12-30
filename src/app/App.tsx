@@ -39,6 +39,7 @@ import { ConfirmDialog } from "../shared/ui/ConfirmDialog";
 import { PartyProfile } from "../features/profile/PartyProfile";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SyncSettings } from "../features/sync/SyncSettings";
+import { ArotSettings } from "../features/arot/ArotSettings";
 import { TextField } from "../shared/validation/Field";
 import { optionalPhone } from "../shared/validation/validation";
 import { DatePicker } from "../shared/ui/DatePicker";
@@ -156,7 +157,7 @@ export function App() {
   const [confirmDiscardSettings, setConfirmDiscardSettings] = useState(false);
   const settingsPanelRef = useModalFocus<HTMLDivElement>(() => requestCloseSettingsRef.current(), settingsOpen);
   const requestCloseSettingsRef = useRef(() => setSettingsOpen(false));
-  const [settingsTab, setSettingsTab] = useState<"appearance" | "store" | "security" | "sync" | "updates" | "shortcuts">("appearance");
+  const [settingsTab, setSettingsTab] = useState<"appearance" | "arot" | "store" | "security" | "sync" | "updates" | "shortcuts">("appearance");
   const [showSettingsPassword, setShowSettingsPassword] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [unlocked, setUnlocked] = useState(!isDesktop());
@@ -841,6 +842,7 @@ export function App() {
             dashboard={dashboard}
             diagnostics={diagnostics}
             parties={[...farmers, ...wholesalers]}
+            items={items}
             refreshKey={refreshKey}
             store={authStatus?.store}
             onOpenProfile={openProfile}
@@ -879,6 +881,7 @@ export function App() {
         <span>{t.paid}: <strong>{formatMoney(dashboard?.paid)}</strong></span>
         <span>{t.farmerPayable}: <strong className="farmer-amount">{formatMoney(dashboard?.farmer_payable)}</strong></span>
         <span>{t.wholesalerOutstanding}: <strong className="wholesaler-amount">{formatMoney(dashboard?.wholesaler_outstanding)}</strong></span>
+        <span>{t.netProfit}: <strong>{formatMoney(dashboard?.net_profit ?? "0")}</strong></span>
       </footer>
       )}
       </div>
@@ -914,7 +917,7 @@ export function App() {
               role="tablist"
               aria-label={t.settings}
               onKeyDown={(event) => {
-                const tabs = ["appearance", "store", "security", "sync", "updates", "shortcuts"] as const;
+                const tabs = ["appearance", "arot", "store", "security", "sync", "updates", "shortcuts"] as const;
                 const index = tabs.indexOf(settingsTab);
                 let next: number | null = null;
                 if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
@@ -933,6 +936,7 @@ export function App() {
             >
               {([
                 ["appearance", t.appearance, <SettingsIcon key="i" size={15} />],
+                ["arot", t.arot, <ScaleIcon key="i" size={15} />],
                 ["store", t.storeProfile, <StoreIcon key="i" size={15} />],
                 ["security", t.security, <ShieldIcon key="i" size={15} />],
                 ["sync", t.syncTab, <UploadIcon key="i" size={15} />],
@@ -1029,6 +1033,11 @@ export function App() {
             >
               {t.density}: {density === "compact" ? t.compact : t.comfortable}
             </button>
+                </section>
+              )}
+              {settingsTab === "arot" && (
+                <section className="settings-panel" id="settings-panel-arot" role="tabpanel" aria-labelledby="settings-tab-arot">
+                  <ArotSettings t={t} notify={notify} />
                 </section>
               )}
               {settingsTab === "store" && isDesktop() && (

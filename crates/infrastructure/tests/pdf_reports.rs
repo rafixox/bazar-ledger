@@ -101,6 +101,8 @@ fn daily_and_party_pdfs_embed_bangla_fonts_and_reconcile() {
                 quantity: "100".to_string(),
                 unit_price: Some("40".to_string()),
             }],
+            commission_override_amount: None,
+            commission_override_reason: None,
         })
         .expect("sale");
     service

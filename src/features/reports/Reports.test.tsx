@@ -66,6 +66,7 @@ function renderReports() {
       } as never}
       diagnostics={null}
       parties={[]}
+      items={[]}
       refreshKey={0}
       onOpenProfile={vi.fn()}
       onChanged={vi.fn(async () => {})}
@@ -79,7 +80,7 @@ afterEach(cleanup);
 describe("Reports tabs", () => {
   it("shows day close and dues first, one job at a time", async () => {
     renderReports();
-    for (const label of [t.dayClose, t.dailyReport, t.partyLedger, t.diagnostics]) {
+    for (const label of [t.dayClose, t.profit, t.priceChanges, t.dailyReport, t.partyLedger, t.diagnostics]) {
       expect(screen.getByRole("tab", { name: new RegExp(label) })).toBeTruthy();
     }
     expect(screen.queryByRole("tab", { name: new RegExp(t.backupRestore) })).toBeNull();

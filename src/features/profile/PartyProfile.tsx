@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   isDesktop,
+  type ChargeBasis,
   type Party,
   type PartyProfile as Profile,
   type StoreProfile,
@@ -47,6 +48,7 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { Tabs } from "../../shared/ui/Tabs";
 import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
+import { InputDialog } from "../../shared/ui/InputDialog";
 import { formatCount } from "../../shared/i18n/messages";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
@@ -102,6 +104,8 @@ export function PartyProfile({
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editAddress, setEditAddress] = useState("");
+  const [editCommissionBasis, setEditCommissionBasis] = useState("");
+  const [editCommissionRate, setEditCommissionRate] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
@@ -206,7 +210,9 @@ export function PartyProfile({
     profile !== null &&
     (editName !== profile.party.name ||
       editPhone !== (profile.party.phone ?? "") ||
-      editAddress !== (profile.party.address ?? ""));
+      editAddress !== (profile.party.address ?? "") ||
+      editCommissionBasis !== (profile.party.commission_basis ?? "") ||
+      editCommissionRate !== (profile.party.commission_rate ?? ""));
   const requestCloseEdit = () => {
     if (busy) return;
     if (editDirty) {
@@ -306,6 +312,8 @@ export function PartyProfile({
               setEditName(party.name);
               setEditPhone(party.phone ?? "");
               setEditAddress(party.address ?? "");
+              setEditCommissionBasis(party.commission_basis ?? "");
+              setEditCommissionRate(party.commission_rate ?? "");
               setPhotoError(undefined);
               setConfirmDiscardEdit(false);
               editValidation.reset();
@@ -317,26 +325,26 @@ export function PartyProfile({
           </button>
           <button
             type="button"
-            className={panel === "none" || panel === "payment" ? "primary" : "ghost"}
-            aria-pressed={panel === "payment"}
-            onClick={() => setPanel(panel === "payment" ? "none" : "payment")}
+            className="primary"
+            aria-haspopup="dialog"
+            onClick={() => { moneyValidation.reset(); setPanel("payment"); }}
           >
             {farmer ? t.recordPaymentFor : t.recordReceiptFor}
           </button>
           <button
             type="button"
-            className={panel === "opening" ? "ghost selected" : "ghost"}
-            aria-pressed={panel === "opening"}
-            onClick={() => setPanel(panel === "opening" ? "none" : "opening")}
+            className="ghost"
+            aria-haspopup="dialog"
+            onClick={() => { moneyValidation.reset(); setPanel("opening"); }}
           >
             {t.addOpeningBalance}
           </button>
           <span className="danger-zone">
           <button
             type="button"
-            className={panel === "merge" ? "ghost selected" : "ghost"}
-            aria-pressed={panel === "merge"}
-            onClick={() => setPanel(panel === "merge" ? "none" : "merge")}
+            className="ghost"
+            aria-haspopup="dialog"
+            onClick={() => { mergeValidation.reset(); setPanel("merge"); }}
           >
             {t.merge}
           </button>
@@ -385,10 +393,18 @@ export function PartyProfile({
         </div>
 
         {(panel === "payment" || panel === "opening") && (
-          <form
-            className="profile-form"
-            noValidate
-            ref={moneyValidation.formRef}
+          <InputDialog
+            t={t}
+            title={panel === "payment" ? (farmer ? t.recordPaymentFor : t.recordReceiptFor) : t.addOpeningBalance}
+            subtitle={`${party.name} · ${party.code}`}
+            primaryLabel={
+              panel === "payment"
+                ? `${farmer ? t.savePaymentTo : t.saveReceiptFrom} ${party.name}`
+                : `${t.saveOldDueFor} ${party.name}`
+            }
+            busy={busy}
+            formRef={moneyValidation.formRef}
+            onCancel={() => setPanel("none")}
             onSubmit={(event) => {
               event.preventDefault();
               if (!moneyValidation.attempt(moneyErrors)) return;
@@ -434,17 +450,18 @@ export function PartyProfile({
               />
             )}
             <TextField label={t.reference} field="reference" error={moneyValidation.visible(moneyErrors, t, "reference")} value={reference} onBlur={() => moneyValidation.touch("reference")} onChange={setReference} />
-            <button className="primary" type="submit">
-              {t.save}
-            </button>
-          </form>
+          </InputDialog>
         )}
 
         {panel === "merge" && (
-          <form
-            className="profile-form"
-            noValidate
-            ref={mergeValidation.formRef}
+          <InputDialog
+            t={t}
+            title={t.merge}
+            subtitle={`${party.name} · ${party.code}`}
+            primaryLabel={t.merge}
+            busy={busy}
+            formRef={mergeValidation.formRef}
+            onCancel={() => setPanel("none")}
             onSubmit={(event) => {
               event.preventDefault();
               if (!mergeValidation.attempt(mergeErrors)) return;
@@ -472,10 +489,7 @@ export function PartyProfile({
               onChange={setMergeDuplicate}
             />
             <Checkbox label={t.mergeConfirm} checked={mergeConfirmed} field="confirm" error={mergeValidation.visible(mergeErrors, t, "confirm")} onChange={setMergeConfirmed} />
-            <button type="submit" className="primary" disabled={busy}>
-              {t.merge}
-            </button>
-          </form>
+          </InputDialog>
         )}
 
         <div className="profile-filters" role="group" aria-label={t.search}>
@@ -541,6 +555,21 @@ export function PartyProfile({
               <dt>{farmer ? t.totalSold : t.totalBought}</dt>
               <dd>{formatMoney(totals.sales_total)}</dd>
             </div>
+            <div>
+              <dt>{t.totalKg}</dt>
+              <dd>{formatQuantity(totals.total_kg ?? "0")} {t.kg}</dd>
+            </div>
+            {farmer ? (
+              <>
+                <div><dt>{t.commission}</dt><dd>{formatMoney(totals.commission_total ?? "0")}</dd></div>
+                <div><dt>{t.farmerNet}</dt><dd>{formatMoney(totals.farmer_net_total ?? totals.sales_total)}</dd></div>
+              </>
+            ) : (
+              <>
+                <div><dt>{t.khajna}</dt><dd>{formatMoney(totals.khajna_total ?? "0")}</dd></div>
+                <div><dt>{t.wholesalerTotal}</dt><dd>{formatMoney(totals.wholesaler_total ?? totals.sales_total)}</dd></div>
+              </>
+            )}
             <div>
               <dt>{farmer ? t.totalPaid : t.totalReceived}</dt>
               <dd>{formatMoney(totals.payments_total)}</dd>
@@ -759,6 +788,13 @@ export function PartyProfile({
                     { ...party, name: editName.trim(), phone: editPhone.trim() || null, address: editAddress.trim() || null },
                     party.active,
                   );
+                  if (party.kind === "farmer") {
+                    await api.setPartyCommission(
+                      party.id,
+                      editCommissionBasis ? (editCommissionBasis as ChargeBasis) : null,
+                      editCommissionBasis ? editCommissionRate.trim() || "0" : null,
+                    );
+                  }
                   notify(t.editDetails);
                   setConfirmDiscardEdit(false);
                   setEditOpen(false);
@@ -813,9 +849,29 @@ export function PartyProfile({
                 })();
               }}
             />
-            <TextField label={t.name} required autoFocus field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={(value) => { setEditName(value); setConfirmDiscardEdit(false); }} />
+            <TextField label={t.name} required field="name" error={editValidation.visible(editErrors, t, "name")} value={editName} onBlur={() => editValidation.touch("name")} onChange={(value) => { setEditName(value); setConfirmDiscardEdit(false); }} />
             <TextField label={t.phone} inputMode="tel" numeric="phone" field="phone" error={editValidation.visible(editErrors, t, "phone")} value={editPhone} onBlur={() => editValidation.touch("phone")} onChange={(value) => { setEditPhone(value); setConfirmDiscardEdit(false); }} />
             <TextField label={t.villageAddress} field="address" error={editValidation.visible(editErrors, t, "address")} value={editAddress} onBlur={() => editValidation.touch("address")} onChange={(value) => { setEditAddress(value); setConfirmDiscardEdit(false); }} />
+            {party.kind === "farmer" && (
+              <>
+                <SearchableSelect
+                  label={t.commissionOverride}
+                  value={editCommissionBasis}
+                  searchable={false}
+                  clearable
+                  placeholder={t.noOverride}
+                  clearLabel={t.clear}
+                  options={[
+                    { value: "percent", label: t.basisPercent },
+                    { value: "per_kg", label: t.basisPerKg },
+                  ]}
+                  onChange={(value) => { setEditCommissionBasis(value); setConfirmDiscardEdit(false); }}
+                />
+                {editCommissionBasis && (
+                  <TextField label={t.overrideRate} field="commissionRate" numeric="quantity" value={editCommissionRate} onChange={(value) => { setEditCommissionRate(value); setConfirmDiscardEdit(false); }} />
+                )}
+              </>
+            )}
             </div>
             <div className="dialog-actions profile-edit-actions">
               {confirmDiscardEdit ? (

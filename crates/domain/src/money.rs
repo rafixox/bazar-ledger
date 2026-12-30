@@ -56,6 +56,12 @@ fn canonical_decimal(input: &str, max_fraction_digits: usize) -> Result<String, 
     Ok(text)
 }
 
+impl Default for Money {
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
 impl Money {
     pub fn new(value: Decimal) -> Self {
         Self(value.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))
@@ -130,7 +136,7 @@ impl Quantity {
         Ok(Self(rounded))
     }
     pub fn parse(input: &str) -> Result<Self, DomainError> {
-        let normalized = canonical_decimal(input, 2)?;
+        let normalized = canonical_decimal(input, 3)?;
         let value = Decimal::from_str(&normalized)
             .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
         Self::new(value)
@@ -149,5 +155,118 @@ impl Quantity {
 impl fmt::Display for Quantity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.0.normalize())
+    }
+}
+
+/// Decimal-safe kg weight. Zero is allowed for old or missing-kg
+/// snapshots; a typed conversion must be positive (checked by callers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Weight(Decimal);
+
+impl Default for Weight {
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
+impl Weight {
+    pub fn new(value: Decimal) -> Result<Self, DomainError> {
+        if value.is_sign_negative() {
+            return Err(DomainError::NonPositiveQuantity);
+        }
+        if value > Decimal::from_str(MAX_QUANTITY).unwrap_or(Decimal::MAX) {
+            return Err(DomainError::ValueTooLarge);
+        }
+        Ok(Self(value.round_dp_with_strategy(
+            3,
+            RoundingStrategy::MidpointAwayFromZero,
+        )))
+    }
+    pub fn zero() -> Self {
+        Self(Decimal::ZERO)
+    }
+    pub fn parse(input: &str) -> Result<Self, DomainError> {
+        let normalized = canonical_decimal(input, 3)?;
+        let value = Decimal::from_str(&normalized)
+            .map_err(|_| DomainError::InvalidDecimal(input.to_string()))?;
+        Self::new(value)
+    }
+    pub fn positive(input: &str) -> Result<Self, DomainError> {
+        let value = Self::parse(input)?;
+        if value.0 <= Decimal::ZERO {
+            return Err(DomainError::NonPositiveQuantity);
+        }
+        Ok(value)
+    }
+    pub fn from_quantity(quantity: Quantity, kg_per_unit: Weight) -> Result<Self, DomainError> {
+        let product = quantity
+            .decimal()
+            .checked_mul(kg_per_unit.0)
+            .ok_or(DomainError::ValueTooLarge)?;
+        Self::new(product)
+    }
+    pub fn decimal(self) -> Decimal {
+        self.0
+    }
+    pub fn is_positive(self) -> bool {
+        self.0 > Decimal::ZERO
+    }
+    pub fn is_zero(self) -> bool {
+        self.0.is_zero()
+    }
+}
+impl Add for Weight {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        Self(
+            self.0
+                .checked_add(rhs.0)
+                .unwrap_or(Decimal::MAX)
+                .round_dp_with_strategy(3, RoundingStrategy::MidpointAwayFromZero),
+        )
+    }
+}
+impl fmt::Display for Weight {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0.normalize())
+    }
+}
+
+/// How a commission or khajna charge is calculated. Rates are stored
+/// as decimal text beside the basis; percent means percent of gross,
+/// per_kg means taka per kg, fixed means one taka amount per sale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChargeBasis {
+    Percent,
+    PerKg,
+    Fixed,
+}
+impl ChargeBasis {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Percent => "percent",
+            Self::PerKg => "per_kg",
+            Self::Fixed => "fixed",
+        }
+    }
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "percent" => Some(Self::Percent),
+            "per_kg" => Some(Self::PerKg),
+            "fixed" => Some(Self::Fixed),
+            _ => None,
+        }
+    }
+    pub fn charge(self, rate: Decimal, gross: Money, total_kg: Weight) -> Money {
+        let amount = match self {
+            Self::Percent => {
+                gross.decimal().checked_mul(rate).unwrap_or(Decimal::MAX) / Decimal::from(100)
+            }
+            Self::PerKg => total_kg.decimal().checked_mul(rate).unwrap_or(Decimal::MAX),
+            Self::Fixed => rate,
+        };
+        Money::new(amount)
     }
 }

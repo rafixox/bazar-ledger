@@ -1,6 +1,34 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.7.8 text field height balance)
+Last updated: 2026-12-30 (feature/arot-profit IN_REVIEW)
+
+## 2026-12-30 price change graph (IN_REVIEW, same branch)
+
+Owner asked for a professional day-by-day price change graph.
+Reports -> Price changes tab plus a chart dialog on each Master
+data item row: searchable item selector, Today / Last 7 days /
+Last 30 days / Custom ranges, daily weighted average line with
+lowest-highest band, hover and keyboard tooltip (date, average,
+lowest, highest, sales, kg), summary (latest, vs previous day,
+vs range start in taka and percent with arrow and text, highest
+and lowest day), and a newest-first data table. Rust aggregates
+posted sales by business date, decimal-safe, cancelled excluded,
+edited sales at current values. Prices normalize per kg (saved
+kg snapshot first, then today's pack/unit kg); lines that cannot
+convert are excluded and counted, never mixed. With no kg at
+all the graph falls back to the dominant unit, clearly labelled.
+Custom SVG in the design system, lakh and Bangla digits, chosen
+date format, light/dark/custom, small Extra large, no visible
+scrollbars. Cargo 98, pnpm 175. Screenshots
+docs/screenshots/price-graph-*.png. Not merged/released.
+
+## 2026-12-30 arot profit branch (IN_REVIEW)
+
+feature/arot-profit from v0.7.8 main: cited arot plan, kg,
+commission, khajna/samity, expenses, profit, schema v11,
+defaults off/0, old 0, dhalta off, InputDialog conversions.
+Cargo 93, pnpm 169. Not merged/released; owner PR review next.
+Report: phase-reports/2026-12-30-arot-profit.md.
 
 ## 2026-12-30 v0.7.8
 

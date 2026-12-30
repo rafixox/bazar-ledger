@@ -35,24 +35,43 @@ fn entry(
 }
 
 pub fn sale_entries(sale: &Sale) -> Vec<LedgerEntry> {
-    vec![
-        entry(
+    let mut entries = vec![entry(
+        PartyKind::Farmer,
+        sale.farmer_id,
+        "sale",
+        sale.id,
+        "farmer_payable_increase",
+        sale.total,
+    )];
+    if sale.commission_total.is_positive() {
+        entries.push(entry(
             PartyKind::Farmer,
             sale.farmer_id,
             "sale",
             sale.id,
-            "farmer_payable_increase",
-            sale.total,
-        ),
-        entry(
+            "farmer_commission",
+            -sale.commission_total,
+        ));
+    }
+    entries.push(entry(
+        PartyKind::Wholesaler,
+        sale.wholesaler_id,
+        "sale",
+        sale.id,
+        "wholesaler_receivable_increase",
+        sale.total,
+    ));
+    if sale.khajna_total.is_positive() {
+        entries.push(entry(
             PartyKind::Wholesaler,
             sale.wholesaler_id,
             "sale",
             sale.id,
-            "wholesaler_receivable_increase",
-            sale.total,
-        ),
-    ]
+            "wholesaler_khajna",
+            sale.khajna_total,
+        ));
+    }
+    entries
 }
 
 pub fn payment_entry(payment: &Payment) -> LedgerEntry {

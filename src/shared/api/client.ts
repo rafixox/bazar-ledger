@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 export type PartyKind = "farmer" | "wholesaler";
 export type PaymentDirection = "paid_to_farmer" | "received_from_wholesaler";
 export type RecordStatus = "posted" | "voided";
+export type ChargeBasis = "percent" | "per_kg" | "fixed";
 
 export interface Page<T> {
   items: T[]; total: number; limit: number; offset: number;
@@ -11,6 +12,7 @@ export interface Party {
   id: string; code: string; kind: PartyKind; name: string; phone: string | null;
   address: string | null; active: boolean; merged_into_id: string | null;
   balance: string; revision: number; has_photo: boolean;
+  commission_basis?: ChargeBasis | null; commission_rate?: string | null;
 }
 export interface PartyPhoto {
   party_id: string; mime: string; width: number; height: number;
@@ -22,8 +24,90 @@ export interface DuplicateCandidate {
 export interface DuplicateCheck {
   exact: DuplicateCandidate[]; warnings: DuplicateCandidate[];
 }
-export interface Item { id: string; name: string; active: boolean; revision: number }
-export interface Unit { id: string; name: string; symbol: string; active: boolean; revision: number }
+export interface Item {
+  id: string; name: string; active: boolean; revision: number;
+  commission_basis?: ChargeBasis | null; commission_rate?: string | null;
+}
+export interface Unit {
+  id: string; name: string; symbol: string; active: boolean; revision: number;
+  kg_per_unit?: string | null;
+}
+export interface ArotSettings {
+  commission_enabled: boolean; commission_basis: ChargeBasis; commission_rate: string;
+  khajna_enabled: boolean; khajna_basis: ChargeBasis; khajna_rate: string;
+  khajna_recipient_name: string; khajna_recipient_kind: string; revision: number;
+}
+export interface ItemUnitKg {
+  item_id: string; item_name: string; unit_id: string; unit_name: string;
+  kg_per_unit: string; revision: number;
+}
+export interface SalePreviewLine {
+  item_id: string; unit_id: string; line_total: string;
+  kg_per_unit: string | null; total_kg: string; missing_kg: boolean;
+  commission_amount: string; commission_basis: ChargeBasis | null;
+  commission_rate: string | null; commission_source: string;
+}
+export interface SalePreview {
+  gross_total: string; total_kg: string; commission_total: string;
+  farmer_net_total: string; khajna_total: string; wholesaler_total: string;
+  khajna_basis: ChargeBasis | null; khajna_rate: string | null;
+  khajna_recipient_name: string | null; khajna_recipient_kind: string | null;
+  lines: SalePreviewLine[]; missing_kg_count: number; can_save: boolean;
+  warnings: string[];
+}
+export interface OperatorEntryInput {
+  kind: string; category: string; amount: string; business_date: string;
+  method: string; reference: string | null; note: string | null;
+}
+export interface OperatorEntry {
+  id: string; kind: string; category: string; amount: string;
+  business_date: string; method: string; reference: string | null;
+  note: string | null; status: RecordStatus; void_reason: string | null;
+  revision: number; created_at: string; updated_at: string; has_photo: boolean;
+}
+export interface KhajnaPayoutInput {
+  recipient_name: string; recipient_kind: string; amount: string;
+  business_date: string; method: string; reference: string | null; note: string | null;
+}
+export interface KhajnaPayout {
+  id: string; recipient_name: string; recipient_kind: string; amount: string;
+  business_date: string; method: string; reference: string | null;
+  note: string | null; status: RecordStatus; void_reason: string | null;
+  revision: number; created_at: string; updated_at: string; has_photo: boolean;
+}
+export interface ProfitReport {
+  from: string; to: string; gross_total: string; total_kg: string;
+  missing_kg_sale_count: number; commission_income: string;
+  other_income: string; expenses_total: string; net_profit: string;
+  average_commission_per_kg: string | null; average_profit_per_kg: string | null;
+  khajna_charged: string; khajna_collected: string; khajna_paid_out: string;
+  khajna_owed: string; khajna_collected_not_paid: string;
+  expense_categories: Array<{ category: string; total: string; count: number }>;
+  other_income_categories: Array<{ category: string; total: string; count: number }>;
+  top_items: ItemActivity[];
+  top_farmers: Array<{
+    party_id: string; party_name: string; party_code: string | null;
+    gross_total: string; commission_total: string; khajna_total: string;
+    total_kg: string; sale_count: number;
+  }>;
+  top_wholesalers: Array<{
+    party_id: string; party_name: string; party_code: string | null;
+    gross_total: string; commission_total: string; khajna_total: string;
+    total_kg: string; sale_count: number;
+  }>;
+  operator_entries: OperatorEntry[]; khajna_payouts: KhajnaPayout[];
+}
+export interface PriceHistoryPoint {
+  date: string; average_price: string; lowest_price: string;
+  highest_price: string; sale_count: number; total_kg: string;
+  quantity: string; total: string;
+}
+export interface PriceHistory {
+  item_id: string; item_name: string; from: string; to: string;
+  basis: "per_kg" | "per_unit"; unit_id: string | null;
+  unit_name: string | null; points: PriceHistoryPoint[];
+  excluded_line_count: number; current_conversion_line_count: number;
+}
 export interface PriceRule {
   id: string; item_id: string; unit_id: string;
   wholesaler_id: string | null; price: string;
@@ -31,11 +115,20 @@ export interface PriceRule {
 export interface SaleLine {
   id: string; item_id: string; item_name: string; unit_id: string;
   unit_name: string; quantity: string; unit_price: string; line_total: string;
+  kg_per_unit?: string | null; total_kg?: string; commission_amount?: string;
+  commission_basis?: ChargeBasis | null; commission_rate?: string | null;
+  commission_source?: string;
 }
 export interface Sale {
   id: string; farmer_id: string; farmer_name: string; farmer_code: string | null;
   wholesaler_id: string; wholesaler_name: string; wholesaler_code: string | null; business_date: string; created_at: string;
-  total: string; status: RecordStatus; revision: number;
+  total: string; total_kg?: string; commission_total?: string;
+  farmer_net_total?: string; khajna_total?: string; wholesaler_total?: string;
+  commission_override_amount?: string | null;
+  commission_override_reason?: string | null;
+  khajna_basis?: ChargeBasis | null; khajna_rate?: string | null;
+  khajna_recipient_name?: string | null; khajna_recipient_kind?: string | null;
+  status: RecordStatus; revision: number;
   note: string | null; lines: SaleLine[];
   farmer_has_photo: boolean; wholesaler_has_photo: boolean;
 }
@@ -48,11 +141,16 @@ export interface Payment {
 }
 export interface LedgerDetailLine {
   item_name: string; quantity: string; unit_name: string; unit_price: string;
+  total_kg?: string; commission_amount?: string;
 }
 export interface LedgerDetail {
   counterparty: string | null; lines: LedgerDetailLine[];
   method: string | null; reference: string | null; note: string | null;
   edited: boolean; cancelled: boolean;
+  gross_total?: string | null; commission_total?: string | null;
+  farmer_net_total?: string | null; khajna_total?: string | null;
+  wholesaler_total?: string | null; total_kg?: string | null;
+  khajna_recipient_name?: string | null;
 }
 export interface LedgerEntry {
   id: string; party_kind: PartyKind; party_id: string; source_type: string;
@@ -64,6 +162,8 @@ export interface LedgerEntry {
 export interface Dashboard {
   business_date: string; turnover: string; received: string; paid: string;
   farmer_payable: string; wholesaler_outstanding: string; sale_count: number;
+  total_kg?: string; commission_total?: string; khajna_total?: string;
+  expenses_total?: string; other_income_total?: string; net_profit?: string;
 }
 export interface DueFollowUpEntry {
   party_id: string; party_code: string; party_kind: PartyKind; party_name: string;
@@ -84,6 +184,9 @@ export interface DayClose {
   sale_count: number; cancelled_sale_count: number;
   farmer_payment_count: number; wholesaler_receipt_count: number;
   cancelled_payment_count: number; top_items: ItemActivity[];
+  total_kg?: string; commission_total?: string; khajna_charged?: string;
+  khajna_collected?: string; khajna_paid_out?: string; khajna_owed?: string;
+  expenses_total?: string; other_income_total?: string; net_profit?: string;
   due_follow_up: DueFollowUp; last_backup_at: string | null;
   backup_age_days: number | null; backup_status: string;
 }
@@ -96,6 +199,7 @@ export interface Diagnostics {
 export interface BackupCounts {
   parties: number; items: number; sales: number; payments: number; ledger_entries: number;
   farmers: number; wholesalers: number; farmer_payments: number; wholesaler_receipts: number; party_photos: number;
+  receipt_photos?: number; operator_entries?: number; khajna_payouts?: number;
 }
 export interface BackupSummary {
   counts: BackupCounts; turnover: string; received: string; paid: string;
@@ -137,10 +241,13 @@ export interface ImportResult { safety_backup_path: string; preview: BackupPrevi
 export interface AutoBackup { name: string; path: string }
 export interface ItemActivity {
   item_name: string; unit_name: string; quantity: string; total: string; sale_count: number;
+  total_kg?: string; commission_total?: string;
 }
 
 export interface ProfileTotals {
-  sales_total: string; payments_total: string; opening_total: string;
+  sales_total: string; commission_total?: string; farmer_net_total?: string;
+  khajna_total?: string; wholesaler_total?: string; total_kg?: string;
+  payments_total: string; opening_total: string;
   current_balance: string; sale_count: number; payment_count: number;
   last_activity: string | null;
 }
@@ -166,6 +273,8 @@ export interface RecordSaleInput {
     quantity: string;
     unit_price: string | null;
   }>;
+  commission_override_amount?: string | null;
+  commission_override_reason?: string | null;
 }
 
 export interface RecordPaymentInput {
@@ -309,6 +418,35 @@ export const api = {
     call<PriceRule>("set_price_rule", { input: { item_id: itemId, unit_id: unitId, wholesaler_id: wholesalerId, price } }),
   suggestedPrice: (itemId: string, unitId: string, wholesalerId: string) =>
     call<PriceRule | null>("suggested_price", { itemId, unitId, wholesalerId }),
+  setPartyCommission: (id: string, basis: ChargeBasis | null, rate: string | null) =>
+    call<Party>("set_party_commission", { id, basis, rate }),
+  setItemCommission: (id: string, basis: ChargeBasis | null, rate: string | null) =>
+    call<Item>("set_item_commission", { id, basis, rate }),
+  setUnitKg: (id: string, kgPerUnit: string | null) =>
+    call<Unit>("set_unit_kg", { id, kgPerUnit }),
+  arotSettings: () => call<ArotSettings>("arot_settings"),
+  updateArotSettings: (settings: ArotSettings) =>
+    call<ArotSettings>("update_arot_settings", { settings }),
+  listItemUnitKg: () => call<ItemUnitKg[]>("list_item_unit_kg"),
+  setItemUnitKg: (itemId: string, unitId: string, kgPerUnit: string) =>
+    call<ItemUnitKg>("set_item_unit_kg", { itemId, unitId, kgPerUnit }),
+  deleteItemUnitKg: (itemId: string, unitId: string) =>
+    call<void>("delete_item_unit_kg", { itemId, unitId }),
+  previewSale: (input: RecordSaleInput) => call<SalePreview>("preview_sale", { input }),
+  createOperatorEntry: (input: OperatorEntryInput) =>
+    call<OperatorEntry>("create_operator_entry", { input }),
+  updateOperatorEntry: (id: string, input: OperatorEntryInput, reason: string) =>
+    call<OperatorEntry>("update_operator_entry", { id, input, reason }),
+  voidOperatorEntry: (id: string, reason: string) =>
+    call<OperatorEntry>("void_operator_entry", { id, reason }),
+  createKhajnaPayout: (input: KhajnaPayoutInput) =>
+    call<KhajnaPayout>("create_khajna_payout", { input }),
+  updateKhajnaPayout: (id: string, input: KhajnaPayoutInput, reason: string) =>
+    call<KhajnaPayout>("update_khajna_payout", { id, input, reason }),
+  voidKhajnaPayout: (id: string, reason: string) =>
+    call<KhajnaPayout>("void_khajna_payout", { id, reason }),
+  profitReport: (from: string, to: string) =>
+    call<ProfitReport>("profit_report", { from, to }),
   recordSale: (input: RecordSaleInput) => call<Sale>("record_sale", { input }),
   listSales: (
     businessDate: string | null,
@@ -348,6 +486,8 @@ export const api = {
   dueFollowUp: (asOf: string) => call<DueFollowUp>("due_follow_up", { asOf }),
   dayClose: (businessDate: string) => call<DayClose>("day_close", { businessDate }),
   itemActivity: (from: string, to: string) => call<ItemActivity[]>("item_activity", { from, to }),
+  priceHistory: (itemId: string, from: string, to: string) =>
+    call<PriceHistory>("price_history", { itemId, from, to }),
   diagnostics: () => call<Diagnostics>("diagnostics"),
   backupToFile: () => call<BackupFileResult | null>("backup_to_file", { locale: dialogLocale() }),
   previewImportFile: () => call<BackupPreview | null>("preview_import_file", { locale: dialogLocale() }),

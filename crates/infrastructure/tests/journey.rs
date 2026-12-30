@@ -18,6 +18,8 @@ fn sale(farmer: Uuid, wholesaler: Uuid, item: Uuid, unit: Uuid, price: &str) -> 
             quantity: "10".to_string(),
             unit_price: Some(price.to_string()),
         }],
+        commission_override_amount: None,
+        commission_override_reason: None,
     }
 }
 

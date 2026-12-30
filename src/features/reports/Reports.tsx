@@ -5,6 +5,7 @@ import {
   type Dashboard,
   type DayClose,
   type Diagnostics,
+  type Item,
   type ItemActivity,
   type LedgerEntry,
   type Party,
@@ -39,6 +40,8 @@ import { Pagination, clampPage } from "../../shared/ui/Pagination";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { EmptyState } from "../../shared/ui/Section";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
+import { ProfitPanel } from "../arot/ProfitPanel";
+import { PriceHistoryPanel } from "./PriceHistoryPanel";
 import { Tabs, tabId, tabPanelId } from "../../shared/ui/Tabs";
 export { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
 
@@ -51,6 +54,7 @@ interface Props {
   dashboard: Dashboard | null;
   diagnostics: Diagnostics | null;
   parties: Party[];
+  items: Item[];
   refreshKey: number;
   onOpenProfile: (partyId: string) => void;
   onRecordMoney?: ((partyId: string, kind: PartyKind) => void) | undefined;
@@ -60,7 +64,7 @@ interface Props {
 }
 
 
-export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, notify }: Props) {
+export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, diagnostics, parties, items, refreshKey, onOpenProfile, onRecordMoney, store, onChanged, notify }: Props) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [activity, setActivity] = useState<ItemActivity[]>([]);
@@ -73,7 +77,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
   const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const [activityPage, setActivityPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [tab, setTab] = useState<"closing" | "daily" | "party" | "diagnostics">("closing");
+  const [tab, setTab] = useState<"closing" | "profit" | "prices" | "daily" | "party" | "diagnostics">("closing");
   const [dayClose, setDayClose] = useState<DayClose | null>(null);
   const [dayCloseError, setDayCloseError] = useState(false);
   const [dueKind, setDueKind] = useState<"all" | PartyKind>("all");
@@ -140,6 +144,8 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
 
   const tabs = [
     { id: "closing" as const, label: t.dayClose, icon: <WalletIcon size={16} /> },
+    { id: "profit" as const, label: t.profit, icon: <ChartIcon size={16} /> },
+    { id: "prices" as const, label: t.priceChanges, icon: <ChartIcon size={16} /> },
     { id: "daily" as const, label: t.dailyReport, icon: <ChartIcon size={16} /> },
     { id: "party" as const, label: t.partyLedger, icon: <BookIcon size={16} /> },
     { id: "diagnostics" as const, label: t.diagnostics, icon: <ShieldIcon size={16} /> },
@@ -178,6 +184,14 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
               <div><dt>{t.recordedPaid}</dt><dd>{formatMoney(dayClose.paid)}</dd><small>{formatCount(dayClose.farmer_payment_count)} {t.farmerPayments}</small></div>
               <div><dt>{t.farmerPayable}</dt><dd>{formatMoney(dayClose.farmer_payable)}</dd><small>{formatCount(dayClose.due_follow_up.farmer_due_count)} {t.duePeople}</small></div>
               <div><dt>{t.wholesalerOutstanding}</dt><dd>{formatMoney(dayClose.wholesaler_outstanding)}</dd><small>{formatCount(dayClose.due_follow_up.wholesaler_due_count)} {t.duePeople}</small></div>
+            </dl>
+            <dl className="stats">
+              <div><dt>{t.totalKg}</dt><dd>{formatQuantity(dayClose.total_kg ?? "0")} {t.kg}</dd></div>
+              <div><dt>{t.commissionIncome}</dt><dd>{formatMoney(dayClose.commission_total ?? "0")}</dd></div>
+              <div><dt>{t.expenses}</dt><dd>{formatMoney(dayClose.expenses_total ?? "0")}</dd></div>
+              <div><dt>{t.netProfit}</dt><dd>{formatMoney(dayClose.net_profit ?? "0")}</dd></div>
+              <div><dt>{t.khajnaCharged}</dt><dd>{formatMoney(dayClose.khajna_charged ?? "0")}</dd></div>
+              <div><dt>{t.khajnaOwed}</dt><dd>{formatMoney(dayClose.khajna_owed ?? "0")}</dd></div>
             </dl>
             <div className={`backup-line${dayClose.backup_status === "recent" ? "" : " backup-line-warn"}`} role="status">
               {dayClose.backup_status === "recent" ? <ShieldIcon size={16} /> : <AlertIcon size={16} />}
@@ -305,6 +319,18 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
             </section>
           </>
         )}
+      </div>
+      )}
+
+      {tab === "profit" && (
+      <div className="report-tab" role="tabpanel" id={tabPanelId("profit")} aria-labelledby={tabId("profit")}>
+        <ProfitPanel t={t} locale={locale} dateFormat={dateFormat} refreshKey={refreshKey} onChanged={onChanged} notify={notify} />
+      </div>
+      )}
+
+      {tab === "prices" && (
+      <div className="report-tab" role="tabpanel" id={tabPanelId("prices")} aria-labelledby={tabId("prices")}>
+        <PriceHistoryPanel t={t} locale={locale} dateFormat={dateFormat} items={items} refreshKey={refreshKey} notify={notify} />
       </div>
       )}
 

@@ -1,4 +1,6 @@
-use bazar_domain::{Money, PartyKind, PaymentDirection, Quantity, RecordStatus};
+use bazar_domain::{
+    ChargeBasis, Money, PartyKind, PaymentDirection, Quantity, RecordStatus, Weight,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -22,6 +24,10 @@ pub struct PartyView {
     pub merged_into_id: Option<Uuid>,
     pub balance: Money,
     pub revision: i64,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
     /// True when a stored avatar exists. Photo bytes are never part of
     /// party lists; fetch one party photo on demand.
     #[serde(default)]
@@ -73,6 +79,10 @@ pub struct ItemView {
     pub name: String,
     pub active: bool,
     pub revision: i64,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,6 +92,8 @@ pub struct UnitView {
     pub symbol: String,
     pub active: bool,
     pub revision: i64,
+    #[serde(default)]
+    pub kg_per_unit: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,6 +128,10 @@ pub struct RecordSale {
     pub business_date: String,
     pub note: Option<String>,
     pub lines: Vec<SaleLineInput>,
+    #[serde(default)]
+    pub commission_override_amount: Option<String>,
+    #[serde(default)]
+    pub commission_override_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,6 +144,18 @@ pub struct SaleLineView {
     pub quantity: Quantity,
     pub unit_price: Money,
     pub line_total: Money,
+    #[serde(default)]
+    pub kg_per_unit: Option<Weight>,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_amount: Money,
+    #[serde(default)]
+    pub commission_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub commission_rate: Option<String>,
+    #[serde(default)]
+    pub commission_source: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -142,6 +170,28 @@ pub struct SaleView {
     pub business_date: String,
     pub created_at: String,
     pub total: Money,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_total: Money,
+    #[serde(default)]
+    pub farmer_net_total: Money,
+    #[serde(default)]
+    pub khajna_total: Money,
+    #[serde(default)]
+    pub wholesaler_total: Money,
+    #[serde(default)]
+    pub commission_override_amount: Option<Money>,
+    #[serde(default)]
+    pub commission_override_reason: Option<String>,
+    #[serde(default)]
+    pub khajna_basis: Option<ChargeBasis>,
+    #[serde(default)]
+    pub khajna_rate: Option<String>,
+    #[serde(default)]
+    pub khajna_recipient_name: Option<String>,
+    #[serde(default)]
+    pub khajna_recipient_kind: Option<String>,
     pub status: RecordStatus,
     pub revision: i64,
     pub note: Option<String>,
@@ -188,6 +238,10 @@ pub struct LedgerDetailLine {
     pub quantity: String,
     pub unit_name: String,
     pub unit_price: Money,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_amount: Money,
 }
 
 /// Real detail behind a ledger movement (audit 2026-12-28): a party
@@ -202,6 +256,20 @@ pub struct LedgerDetail {
     pub note: Option<String>,
     pub edited: bool,
     pub cancelled: bool,
+    #[serde(default)]
+    pub gross_total: Option<Money>,
+    #[serde(default)]
+    pub commission_total: Option<Money>,
+    #[serde(default)]
+    pub farmer_net_total: Option<Money>,
+    #[serde(default)]
+    pub khajna_total: Option<Money>,
+    #[serde(default)]
+    pub wholesaler_total: Option<Money>,
+    #[serde(default)]
+    pub total_kg: Option<Weight>,
+    #[serde(default)]
+    pub khajna_recipient_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,6 +298,18 @@ pub struct Dashboard {
     pub farmer_payable: Money,
     pub wholesaler_outstanding: Money,
     pub sale_count: i64,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_total: Money,
+    #[serde(default)]
+    pub khajna_total: Money,
+    #[serde(default)]
+    pub expenses_total: Money,
+    #[serde(default)]
+    pub other_income_total: Money,
+    #[serde(default)]
+    pub net_profit: Money,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -278,6 +358,24 @@ pub struct DayClose {
     pub wholesaler_receipt_count: i64,
     pub cancelled_payment_count: i64,
     pub top_items: Vec<ItemActivity>,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_total: Money,
+    #[serde(default)]
+    pub khajna_charged: Money,
+    #[serde(default)]
+    pub khajna_collected: Money,
+    #[serde(default)]
+    pub khajna_paid_out: Money,
+    #[serde(default)]
+    pub khajna_owed: Money,
+    #[serde(default)]
+    pub expenses_total: Money,
+    #[serde(default)]
+    pub other_income_total: Money,
+    #[serde(default)]
+    pub net_profit: Money,
     pub due_follow_up: DueFollowUp,
     pub last_backup_at: Option<String>,
     pub backup_age_days: Option<i64>,
@@ -302,11 +400,25 @@ pub struct ItemActivity {
     pub quantity: String,
     pub total: Money,
     pub sale_count: i64,
+    #[serde(default)]
+    pub total_kg: Weight,
+    #[serde(default)]
+    pub commission_total: Money,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProfileTotals {
     pub sales_total: Money,
+    #[serde(default)]
+    pub commission_total: Money,
+    #[serde(default)]
+    pub farmer_net_total: Money,
+    #[serde(default)]
+    pub khajna_total: Money,
+    #[serde(default)]
+    pub wholesaler_total: Money,
+    #[serde(default)]
+    pub total_kg: Weight,
     pub payments_total: Money,
     pub opening_total: Money,
     pub current_balance: Money,
@@ -393,4 +505,215 @@ pub struct SetupResult {
     /// Never serialized to the UI.
     #[serde(skip)]
     pub session_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArotSettings {
+    pub commission_enabled: bool,
+    pub commission_basis: ChargeBasis,
+    pub commission_rate: String,
+    pub khajna_enabled: bool,
+    pub khajna_basis: ChargeBasis,
+    pub khajna_rate: String,
+    pub khajna_recipient_name: String,
+    pub khajna_recipient_kind: String,
+    pub revision: i64,
+}
+impl Default for ArotSettings {
+    fn default() -> Self {
+        Self {
+            commission_enabled: false,
+            commission_basis: ChargeBasis::Percent,
+            commission_rate: "0".to_string(),
+            khajna_enabled: false,
+            khajna_basis: ChargeBasis::Percent,
+            khajna_rate: "0".to_string(),
+            khajna_recipient_name: String::new(),
+            khajna_recipient_kind: "samity".to_string(),
+            revision: 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ItemUnitKg {
+    pub item_id: Uuid,
+    pub item_name: String,
+    pub unit_id: Uuid,
+    pub unit_name: String,
+    pub kg_per_unit: String,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SalePreviewLine {
+    pub item_id: Uuid,
+    pub unit_id: Uuid,
+    pub line_total: Money,
+    pub kg_per_unit: Option<Weight>,
+    pub total_kg: Weight,
+    pub missing_kg: bool,
+    pub commission_amount: Money,
+    pub commission_basis: Option<ChargeBasis>,
+    pub commission_rate: Option<String>,
+    pub commission_source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SalePreview {
+    pub gross_total: Money,
+    pub total_kg: Weight,
+    pub commission_total: Money,
+    pub farmer_net_total: Money,
+    pub khajna_total: Money,
+    pub wholesaler_total: Money,
+    pub khajna_basis: Option<ChargeBasis>,
+    pub khajna_rate: Option<String>,
+    pub khajna_recipient_name: Option<String>,
+    pub khajna_recipient_kind: Option<String>,
+    pub lines: Vec<SalePreviewLine>,
+    pub missing_kg_count: i64,
+    pub can_save: bool,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OperatorEntryInput {
+    pub kind: String,
+    pub category: String,
+    pub amount: String,
+    pub business_date: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OperatorEntry {
+    pub id: Uuid,
+    pub kind: String,
+    pub category: String,
+    pub amount: Money,
+    pub business_date: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub note: Option<String>,
+    pub status: RecordStatus,
+    pub void_reason: Option<String>,
+    pub revision: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default)]
+    pub has_photo: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KhajnaPayoutInput {
+    pub recipient_name: String,
+    pub recipient_kind: String,
+    pub amount: String,
+    pub business_date: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KhajnaPayout {
+    pub id: Uuid,
+    pub recipient_name: String,
+    pub recipient_kind: String,
+    pub amount: Money,
+    pub business_date: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub note: Option<String>,
+    pub status: RecordStatus,
+    pub void_reason: Option<String>,
+    pub revision: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default)]
+    pub has_photo: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfitCategoryTotal {
+    pub category: String,
+    pub total: Money,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfitPartyTotal {
+    pub party_id: Uuid,
+    pub party_name: String,
+    pub party_code: Option<String>,
+    pub gross_total: Money,
+    pub commission_total: Money,
+    pub khajna_total: Money,
+    pub total_kg: Weight,
+    pub sale_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfitReport {
+    pub from: String,
+    pub to: String,
+    pub gross_total: Money,
+    pub total_kg: Weight,
+    pub missing_kg_sale_count: i64,
+    pub commission_income: Money,
+    pub other_income: Money,
+    pub expenses_total: Money,
+    pub net_profit: Money,
+    pub average_commission_per_kg: Option<Money>,
+    pub average_profit_per_kg: Option<Money>,
+    pub khajna_charged: Money,
+    pub khajna_collected: Money,
+    pub khajna_paid_out: Money,
+    pub khajna_owed: Money,
+    pub khajna_collected_not_paid: Money,
+    pub expense_categories: Vec<ProfitCategoryTotal>,
+    pub other_income_categories: Vec<ProfitCategoryTotal>,
+    pub top_items: Vec<ItemActivity>,
+    pub top_farmers: Vec<ProfitPartyTotal>,
+    pub top_wholesalers: Vec<ProfitPartyTotal>,
+    pub operator_entries: Vec<OperatorEntry>,
+    pub khajna_payouts: Vec<KhajnaPayout>,
+}
+
+/// One business day of an item price graph. Prices are per kg when
+/// `basis` is `per_kg`, otherwise per the named unit; units are
+/// never mixed into one series.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriceHistoryPoint {
+    pub date: String,
+    pub average_price: Money,
+    pub lowest_price: Money,
+    pub highest_price: Money,
+    pub sale_count: i64,
+    pub total_kg: Weight,
+    pub quantity: String,
+    pub total: Money,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriceHistory {
+    pub item_id: Uuid,
+    pub item_name: String,
+    pub from: String,
+    pub to: String,
+    /// "per_kg" or "per_unit".
+    pub basis: String,
+    pub unit_id: Option<Uuid>,
+    pub unit_name: Option<String>,
+    pub points: Vec<PriceHistoryPoint>,
+    /// Sale lines in range left out because they could not be
+    /// converted to the graph basis (missing kg weight, or another
+    /// unit when no kg conversion exists).
+    pub excluded_line_count: i64,
+    /// Lines converted with today's kg setting because the sale has
+    /// no saved kg snapshot (sales from before schema v11).
+    pub current_conversion_line_count: i64,
 }

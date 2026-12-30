@@ -1,7 +1,22 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.7.8: text field height balance)
+Last updated: 2026-12-30 (feature/arot-profit IN_REVIEW; v0.7.8 main published)
 ## Latest (2026-12-30)
+
+Branch `feature/arot-profit` IN_REVIEW (not merged/released):
+arot profit system plus the price change graph (Reports ->
+Price changes, Master item chart dialog; per-kg normalization
+with excluded-line note, dominant-unit fallback labelled,
+daily average/min/max/sales/kg, summary changes). Cargo 98,
+pnpm 175. Arot profit system with cited plan docs/AROT_PROFIT_PLAN.md, no
+government rate embedded, commission/khajna defaults off/0, old
+sales 0, dhalta off, schema v11, profit report, expenses/payouts,
+and shared InputDialog for old due/record/join/expense/payout so
+pages no longer jump. Cargo 93, pnpm 169. Report:
+phase-reports/2026-12-30-arot-profit.md. Owner PR review pending.
+v0.7.8 remains published latest on main (updater latest.json
+0.7.8, 11 signed platforms).
+
 
 v0.7.8 text fields a little taller for UI balance: shared
 `--field-h` 42px (36px compact, text-size scaled) across every

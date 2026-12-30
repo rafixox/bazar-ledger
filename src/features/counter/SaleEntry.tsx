@@ -5,6 +5,7 @@ import {
   type Party,
   type PartyKind,
   type Sale,
+  type SalePreview,
   type Unit,
 } from "../../shared/api/client";
 import {
@@ -110,6 +111,10 @@ export function SaleEntry({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemoveLine, setConfirmRemoveLine] = useState<number | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
+  const [manualCommission, setManualCommission] = useState("");
+  const [manualReason, setManualReason] = useState("");
+  const [preview, setPreview] = useState<SalePreview | null>(null);
+  const [previewError, setPreviewError] = useState("");
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
   const validation = useValidation([
@@ -122,11 +127,17 @@ export function SaleEntry({
       `unitPrice-${line.id}`,
     ]),
     "note",
+    "manualCommission",
+    "manualReason",
   ]);
   const errors: FieldErrors = {
     farmer: requiredSelect(farmerId, "valSelectFarmer"),
     wholesaler: requiredSelect(wholesalerId, "valSelectWholesaler"),
     note: maxLength(note, 500, "valNoteTooLong"),
+    manualReason:
+      manualCommission.trim() && !manualReason.trim()
+        ? "valManualReasonRequired"
+        : undefined,
   };
   for (const line of lines) {
     errors[`item-${line.id}`] = requiredSelect(line.itemId, "valSelectItem");
@@ -189,6 +200,8 @@ export function SaleEntry({
       setFarmerId(editing.farmer_id);
       setWholesalerId(editing.wholesaler_id);
       setNote(editing.note ?? "");
+      setManualCommission(editing.commission_override_amount ?? "");
+      setManualReason(editing.commission_override_reason ?? "");
       setLines(
         editing.lines.map((line) =>
           newLine({
@@ -232,6 +245,50 @@ export function SaleEntry({
       ? sum + quantity * price
       : sum;
   }, 0);
+
+  useEffect(() => {
+    const ready =
+      farmerId &&
+      wholesalerId &&
+      lines.every((line) => line.itemId && line.unitId && line.quantity && line.unitPrice);
+    if (!ready) {
+      setPreview(null);
+      setPreviewError("");
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void api
+        .previewSale({
+          farmer_id: farmerId,
+          wholesaler_id: wholesalerId,
+          business_date: date,
+          note: note.trim() || null,
+          lines: lines.map((line) => ({
+            item_id: line.itemId,
+            unit_id: line.unitId,
+            quantity: line.quantity,
+            unit_price: line.unitPrice.trim() || null,
+          })),
+          commission_override_amount: manualCommission.trim() || null,
+          commission_override_reason: manualReason.trim() || null,
+        })
+        .then((result) => {
+          if (!live) return;
+          setPreview(result);
+          setPreviewError("");
+        })
+        .catch((error: unknown) => {
+          if (!live) return;
+          setPreview(null);
+          setPreviewError(errorText(error, t));
+        });
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [farmerId, wholesalerId, lines, date, note, manualCommission, manualReason, t]);
 
   async function suggestPrice(line: LineDraft, forWholesalerId: string) {
     if (!line.itemId || !line.unitId || !forWholesalerId || line.manualPrice) return;
@@ -311,6 +368,8 @@ export function SaleEntry({
           quantity: line.quantity,
           unit_price: line.unitPrice.trim() || null,
         })),
+        commission_override_amount: manualCommission.trim() || null,
+        commission_override_reason: manualReason.trim() || null,
       };
       const sale = editing
         ? await api.editSale(editing.id, input, reason ?? "")
@@ -322,6 +381,9 @@ export function SaleEntry({
       });
       setLines([kept]);
       setNote("");
+      setManualCommission("");
+      setManualReason("");
+      setPreview(null);
       setServerField(undefined);
       validation.reset();
       setEditReasonOpen(false);
@@ -350,6 +412,8 @@ export function SaleEntry({
       (farmerId !== editing.farmer_id ||
         wholesalerId !== editing.wholesaler_id ||
         note !== (editing.note ?? "") ||
+        manualCommission !== (editing.commission_override_amount ?? "") ||
+        manualReason !== (editing.commission_override_reason ?? "") ||
         lines.length !== editing.lines.length ||
         lines.some((line, index) => {
           const original = editing.lines[index];
@@ -517,6 +581,13 @@ export function SaleEntry({
                 })
               }
             />
+            {preview?.lines[index] && (
+              <p className="hint line-kg">
+                {preview.lines[index]?.missing_kg
+                  ? t.missingKgWarning
+                  : `${t.totalKg}: ${formatQuantity(preview.lines[index]?.total_kg)} ${t.kg}`}
+              </p>
+            )}
             {lines.length > 1 && (
               <button
                 type="button"
@@ -548,6 +619,37 @@ export function SaleEntry({
           onBlur={() => validation.touch("note")}
           onChange={setNote}
         />
+        <div className="manual-commission">
+          <TextField
+            label={t.manualCommission}
+            field="manualCommission"
+            numeric="money"
+            value={manualCommission}
+            onChange={setManualCommission}
+          />
+          <TextField
+            label={t.manualCommissionReason}
+            field="manualReason"
+            value={manualReason}
+            error={fieldError("manualReason")}
+            onBlur={() => validation.touch("manualReason")}
+            onChange={setManualReason}
+          />
+        </div>
+        {previewError && <p className="notice error" role="alert">{previewError}</p>}
+        {preview && (
+          <dl className="sale-preview" aria-label={t.newSale}>
+            <div><dt>{t.grossTotal}</dt><dd>{formatMoney(preview.gross_total)}</dd></div>
+            <div><dt>{t.totalKg}</dt><dd>{formatQuantity(preview.total_kg)} {t.kg}</dd></div>
+            <div><dt>{t.commission}</dt><dd>{formatMoney(preview.commission_total)}</dd></div>
+            <div><dt>{t.farmerNet}</dt><dd>{formatMoney(preview.farmer_net_total)}</dd></div>
+            <div><dt>{t.khajna}{preview.khajna_recipient_name ? ` (${preview.khajna_recipient_name})` : ""}</dt><dd>{formatMoney(preview.khajna_total)}</dd></div>
+            <div><dt>{t.wholesalerTotal}</dt><dd>{formatMoney(preview.wholesaler_total)}</dd></div>
+          </dl>
+        )}
+        {preview && preview.missing_kg_count > 0 && (
+          <p className="hint">{t.missingKgWarning}</p>
+        )}
         <div className="sale-footer">
           <div className="total-row">
             <span>{t.total}</span>

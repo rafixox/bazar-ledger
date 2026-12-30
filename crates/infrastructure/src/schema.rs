@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -320,4 +320,145 @@ CREATE TABLE IF NOT EXISTS receipt_photos (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (kind, target_id)
 );
+"#;
+
+/// Arot profit (owner brief 2026-12-30, review branch): kg conversion,
+/// farmer commission, wholesaler khajna owed to a named recipient,
+/// operator expenses/other income, and khajna payouts. Every rate
+/// defaults off/0 and every old sale backfills to 0 kg/0 charge, with
+/// farmer net and wholesaler total equal to the old gross total.
+/// Dhalta is deliberately absent: no extra-weight deduction exists.
+pub const MIGRATION_V11_COLUMNS: &[(&str, &str, &str)] = &[
+    ("units", "kg_per_unit", "TEXT"),
+    (
+        "items",
+        "commission_basis",
+        "TEXT CHECK (commission_basis IS NULL OR commission_basis IN ('percent','per_kg'))",
+    ),
+    ("items", "commission_rate", "TEXT"),
+    (
+        "parties",
+        "commission_basis",
+        "TEXT CHECK (commission_basis IS NULL OR commission_basis IN ('percent','per_kg'))",
+    ),
+    ("parties", "commission_rate", "TEXT"),
+    ("transactions", "total_kg", "TEXT NOT NULL DEFAULT '0'"),
+    (
+        "transactions",
+        "commission_total",
+        "TEXT NOT NULL DEFAULT '0.00'",
+    ),
+    (
+        "transactions",
+        "farmer_net_total",
+        "TEXT NOT NULL DEFAULT '0.00'",
+    ),
+    (
+        "transactions",
+        "khajna_total",
+        "TEXT NOT NULL DEFAULT '0.00'",
+    ),
+    (
+        "transactions",
+        "wholesaler_total",
+        "TEXT NOT NULL DEFAULT '0.00'",
+    ),
+    ("transactions", "commission_override_amount", "TEXT"),
+    ("transactions", "commission_override_reason", "TEXT"),
+    ("transactions", "khajna_basis", "TEXT"),
+    ("transactions", "khajna_rate", "TEXT"),
+    ("transactions", "khajna_recipient_name", "TEXT"),
+    ("transactions", "khajna_recipient_kind", "TEXT"),
+    ("transaction_lines", "kg_per_unit", "TEXT"),
+    ("transaction_lines", "total_kg", "TEXT NOT NULL DEFAULT '0'"),
+    (
+        "transaction_lines",
+        "commission_amount",
+        "TEXT NOT NULL DEFAULT '0.00'",
+    ),
+    ("transaction_lines", "commission_basis", "TEXT"),
+    ("transaction_lines", "commission_rate", "TEXT"),
+    (
+        "transaction_lines",
+        "commission_source",
+        "TEXT NOT NULL DEFAULT 'none'",
+    ),
+];
+
+pub const MIGRATION_V11: &str = r#"
+CREATE TABLE IF NOT EXISTS item_unit_kg (
+    item_id TEXT NOT NULL REFERENCES items(id),
+    unit_id TEXT NOT NULL REFERENCES units(id),
+    kg_per_unit TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, unit_id)
+);
+CREATE TABLE IF NOT EXISTS arot_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    commission_enabled INTEGER NOT NULL DEFAULT 0,
+    commission_basis TEXT NOT NULL DEFAULT 'percent' CHECK (commission_basis IN ('percent','per_kg')),
+    commission_rate TEXT NOT NULL DEFAULT '0',
+    khajna_enabled INTEGER NOT NULL DEFAULT 0,
+    khajna_basis TEXT NOT NULL DEFAULT 'percent' CHECK (khajna_basis IN ('percent','per_kg','fixed')),
+    khajna_rate TEXT NOT NULL DEFAULT '0',
+    khajna_recipient_name TEXT NOT NULL DEFAULT '',
+    khajna_recipient_kind TEXT NOT NULL DEFAULT 'samity',
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+INSERT OR IGNORE INTO arot_settings(id) VALUES(1);
+UPDATE transactions SET farmer_net_total=total, wholesaler_total=total WHERE commission_total='0.00' AND khajna_total='0.00';
+CREATE TABLE IF NOT EXISTS operator_entries (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    kind TEXT NOT NULL CHECK (kind IN ('expense','other_income')),
+    category TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    method TEXT NOT NULL DEFAULT 'cash',
+    reference TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted','voided')),
+    void_reason TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_operator_entries_date ON operator_entries(business_date, kind, status);
+CREATE TABLE IF NOT EXISTS khajna_payouts (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    recipient_name TEXT NOT NULL,
+    recipient_kind TEXT NOT NULL DEFAULT 'samity',
+    amount TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    method TEXT NOT NULL DEFAULT 'cash',
+    reference TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted','voided')),
+    void_reason TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_khajna_payouts_date ON khajna_payouts(business_date, status);
+CREATE TABLE IF NOT EXISTS receipt_photos_v11 (
+    kind TEXT NOT NULL CHECK (kind IN ('receipt_sale','receipt_payment','operator_entry','khajna_payout')),
+    target_id TEXT NOT NULL,
+    mime TEXT NOT NULL CHECK (mime = 'image/jpeg'),
+    width INTEGER NOT NULL CHECK (width BETWEEN 1 AND 1200),
+    height INTEGER NOT NULL CHECK (height BETWEEN 1 AND 1200),
+    byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND 256000),
+    sha256 TEXT NOT NULL,
+    data BLOB NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (kind, target_id)
+);
+INSERT OR IGNORE INTO receipt_photos_v11 SELECT * FROM receipt_photos;
+DROP TABLE receipt_photos;
+ALTER TABLE receipt_photos_v11 RENAME TO receipt_photos;
 "#;

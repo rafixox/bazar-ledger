@@ -195,6 +195,14 @@ struct Labels {
     outstanding_due: &'static str,
     advance_received: &'static str,
     settled_balance: &'static str,
+    commission: &'static str,
+    farmer_net: &'static str,
+    khajna: &'static str,
+    wholesaler_total: &'static str,
+    total_kg: &'static str,
+    expenses: &'static str,
+    other_income: &'static str,
+    net_profit: &'static str,
 }
 
 fn labels(bn: bool) -> Labels {
@@ -263,6 +271,14 @@ fn labels(bn: bool) -> Labels {
             outstanding_due: "বকেয়া",
             advance_received: "অগ্রিম পাওয়া",
             settled_balance: "পরিশোধিত",
+            commission: "কমিশন",
+            farmer_net: "কৃষকের নিট পাওনা",
+            khajna: "খাজনা",
+            wholesaler_total: "পাইকারের মোট",
+            total_kg: "মোট কেজি",
+            expenses: "খরচ",
+            other_income: "অন্য আয়",
+            net_profit: "নিট লাভ",
         }
     } else {
         Labels {
@@ -329,6 +345,14 @@ fn labels(bn: bool) -> Labels {
             outstanding_due: "Outstanding due",
             advance_received: "Advance received",
             settled_balance: "Settled",
+            commission: "Commission",
+            farmer_net: "Farmer net",
+            khajna: "Khajna",
+            wholesaler_total: "Wholesaler total",
+            total_kg: "Total kg",
+            expenses: "Expenses",
+            other_income: "Other income",
+            net_profit: "Net profit",
         }
     }
 }
@@ -1455,21 +1479,45 @@ pub fn daily_summary_pdf(
             .iter()
             .copied()
             .map(|sale| {
-                let items = sale
+                let mut item_lines = sale
                     .lines
                     .iter()
                     .map(|line| {
+                        let kg = if line.total_kg.is_positive() {
+                            format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
+                        } else {
+                            String::new()
+                        };
                         format!(
-                            "{} {} {} × {} = {}",
+                            "{} {} {} × {} = {}{}",
                             line.item_name,
                             plain_number(&line.quantity.to_string(), bn),
                             line.unit_name,
                             money(line.unit_price, bn),
-                            money(line.line_total, bn)
+                            money(line.line_total, bn),
+                            kg
                         )
                     })
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                    .collect::<Vec<_>>();
+                if sale.commission_total.is_positive() {
+                    item_lines.push(format!(
+                        "{} {} - {} {}",
+                        labels.commission,
+                        money(sale.commission_total, bn),
+                        labels.farmer_net,
+                        money(sale.farmer_net_total, bn)
+                    ));
+                }
+                if sale.khajna_total.is_positive() {
+                    item_lines.push(format!(
+                        "{} {} - {} {}",
+                        labels.khajna,
+                        money(sale.khajna_total, bn),
+                        labels.wholesaler_total,
+                        money(sale.wholesaler_total, bn)
+                    ));
+                }
+                let items = item_lines.join("\n");
                 let status = match sale.status {
                     RecordStatus::Posted => Cell::muted(labels.saved),
                     RecordStatus::Voided => Cell::red(labels.cancelled),
@@ -1615,6 +1663,36 @@ pub fn daily_summary_pdf(
                 false,
             ),
             (
+                labels.total_kg.to_string(),
+                plain_number(&dashboard.total_kg.to_string(), bn),
+                false,
+            ),
+            (
+                labels.commission.to_string(),
+                money(dashboard.commission_total, bn),
+                false,
+            ),
+            (
+                labels.khajna.to_string(),
+                money(dashboard.khajna_total, bn),
+                false,
+            ),
+            (
+                labels.expenses.to_string(),
+                money(dashboard.expenses_total, bn),
+                false,
+            ),
+            (
+                labels.other_income.to_string(),
+                money(dashboard.other_income_total, bn),
+                false,
+            ),
+            (
+                labels.net_profit.to_string(),
+                money(dashboard.net_profit, bn),
+                false,
+            ),
+            (
                 labels.total_sales.to_string(),
                 money(dashboard.turnover, bn),
                 true,
@@ -1639,6 +1717,10 @@ fn movement_label(movement: &str, bn: bool) -> String {
         ("farmer_payment", false) => "Paid to farmer",
         ("wholesaler_receipt", true) => "পাইকারের কাছ থেকে পাওয়া",
         ("wholesaler_receipt", false) => "Received from wholesaler",
+        ("farmer_commission", true) => "কমিশন",
+        ("farmer_commission", false) => "Commission",
+        ("wholesaler_khajna", true) => "খাজনা",
+        ("wholesaler_khajna", false) => "Khajna",
         ("opening_balance", true) => "পুরনো বাকি",
         ("opening_balance", false) => "Old due (before app)",
         ("opening_balance_void", true) => "পুরনো বাকি বাতিল",
@@ -1683,13 +1765,53 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
         }
     }
     for line in &detail.lines {
+        let kg = if line.total_kg.is_positive() {
+            format!(" ({} kg)", plain_number(&line.total_kg.to_string(), bn))
+        } else {
+            String::new()
+        };
         parts.push(format!(
-            "{} {} {} × {}",
+            "{} {} {} × {}{}",
             line.item_name,
             plain_number(&line.quantity, bn),
             line.unit_name,
-            money(line.unit_price, bn)
+            money(line.unit_price, bn),
+            kg
         ));
+    }
+    if let (Some(gross), Some(commission), Some(net)) = (
+        detail.gross_total,
+        detail.commission_total,
+        detail.farmer_net_total,
+    ) {
+        if commission.is_positive() {
+            parts.push(format!(
+                "{} {} - {} {} = {} {}",
+                labels.total,
+                money(gross, bn),
+                labels.commission,
+                money(commission, bn),
+                labels.farmer_net,
+                money(net, bn)
+            ));
+        }
+    }
+    if let (Some(khajna), Some(total)) = (detail.khajna_total, detail.wholesaler_total) {
+        if khajna.is_positive() {
+            let recipient = detail
+                .khajna_recipient_name
+                .as_deref()
+                .map(|name| format!(" ({name})"))
+                .unwrap_or_default();
+            parts.push(format!(
+                "{}{} {} - {} {}",
+                labels.khajna,
+                recipient,
+                money(khajna, bn),
+                labels.wholesaler_total,
+                money(total, bn)
+            ));
+        }
     }
     if let Some(note) = &detail.note {
         if !note.trim().is_empty() {

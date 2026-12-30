@@ -27,6 +27,10 @@ pub const SYNC_TABLES: &[&str] = &[
     "payments",
     "opening_balances",
     "ledger_entries",
+    "arot_settings",
+    "item_unit_kg",
+    "operator_entries",
+    "khajna_payouts",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -109,9 +113,10 @@ fn read_table(
             };
             map.insert(column.clone(), json);
         }
-        let id = match map.get("id").and_then(|value| value.as_str()) {
-            Some(id) => id.to_string(),
-            None => format!(
+        let id = match map.get("id") {
+            Some(serde_json::Value::String(id)) => id.clone(),
+            Some(serde_json::Value::Number(number)) => number.to_string(),
+            _ => format!(
                 "{}:{}",
                 map.get("item_id")
                     .and_then(|v| v.as_str())
@@ -308,7 +313,7 @@ pub fn merge_snapshot(conn: &Connection, remote: &DeviceSnapshot) -> Result<Merg
                 continue;
             }
             let remote_row = &remap(remote_row);
-            let id = &if *table == "item_units" {
+            let id = &if *table == "item_units" || *table == "item_unit_kg" {
                 format!(
                     "{}:{}",
                     remote_row
@@ -364,15 +369,34 @@ pub fn merge_snapshot(conn: &Connection, remote: &DeviceSnapshot) -> Result<Merg
             }
         }
         // Remote deletions: master data only, local unchanged.
-        if ["units", "items", "item_units", "price_rules"].contains(table) {
+        if [
+            "units",
+            "items",
+            "item_units",
+            "price_rules",
+            "item_unit_kg",
+        ]
+        .contains(table)
+        {
             for (id, local_row) in &local {
                 if remote_rows.contains_key(id) {
                     continue;
                 }
                 let local_hash = row_hash(local_row);
                 if base.get(&(table.to_string(), id.clone())) == Some(&local_hash) {
-                    conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])
+                    if *table == "item_units" || *table == "item_unit_kg" {
+                        let mut parts = id.splitn(2, ':');
+                        let item_id = parts.next().unwrap_or_default();
+                        let unit_id = parts.next().unwrap_or_default();
+                        conn.execute(
+                            &format!("DELETE FROM {table} WHERE item_id=?1 AND unit_id=?2"),
+                            params![item_id, unit_id],
+                        )
                         .map_err(storage)?;
+                    } else {
+                        conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])
+                            .map_err(storage)?;
+                    }
                     conn.execute(
                         "DELETE FROM device_sync_baseline WHERE entity_type=?1 AND entity_id=?2",
                         params![table, id],

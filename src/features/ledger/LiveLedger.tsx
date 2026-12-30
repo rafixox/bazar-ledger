@@ -189,6 +189,13 @@ export function LiveLedger({
                         </span>
                       </span>
                     ))}
+                    {(Number(sale.total_kg ?? 0) > 0 || Number(sale.commission_total ?? 0) > 0 || Number(sale.khajna_total ?? 0) > 0) && (
+                      <small className="ledger-note">
+                        {Number(sale.total_kg ?? 0) > 0 ? `${formatQuantity(sale.total_kg ?? "0")} ${t.kg} · ` : ""}
+                        {Number(sale.commission_total ?? 0) > 0 ? `${t.commission} ${formatMoney(sale.commission_total ?? "0")} · ${t.farmerNet} ${formatMoney(sale.farmer_net_total ?? sale.total)} · ` : ""}
+                        {Number(sale.khajna_total ?? 0) > 0 ? `${t.khajna} ${formatMoney(sale.khajna_total ?? "0")} · ${t.wholesalerTotal} ${formatMoney(sale.wholesaler_total ?? sale.total)}` : ""}
+                      </small>
+                    )}
                     {sale.note && <small className="ledger-note">{sale.note}</small>}
                   </td>
                   <td className="num cell-total" data-label={t.total}>

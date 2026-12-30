@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api,
   isDesktop,
+  type ChargeBasis,
   type Item,
+  type ItemUnitKg,
   type Party,
   type PartyKind,
   type PriceRule,
   type Unit,
 } from "../../shared/api/client";
-import { errorText, formatMoney, localizeDigits, type Locale, type MessageKey } from "../../shared/i18n/messages";
+import { errorText, formatMoney, formatQuantity, localizeDigits, type Locale, type MessageKey } from "../../shared/i18n/messages";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import { partyBalanceLabel, partyOption } from "../../shared/party/partyBalance";
 import { PartyIdentity } from "../../shared/party/PartyAvatar";
@@ -24,6 +26,7 @@ import {
   AlertIcon,
   BookIcon,
   BoxIcon,
+  ChartIcon,
   LeafIcon,
   PencilIcon,
   PlusIcon,
@@ -35,6 +38,7 @@ import {
   XIcon,
 } from "../../shared/ui/icons";
 import { Enrollment } from "./Enrollment";
+import { PriceHistoryPanel } from "../reports/PriceHistoryPanel";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
@@ -63,22 +67,30 @@ interface Props {
   onOpenProfile: (partyId: string) => void;
 }
 
-type Tab = "farmer" | "wholesaler" | "item" | "unit" | "rule";
-type Dialog = "enroll" | "item" | "unit" | "rule" | "merge" | null;
+type Tab = "farmer" | "wholesaler" | "item" | "unit" | "kg" | "rule";
+type Dialog = "enroll" | "item" | "unit" | "kg" | "rule" | "merge" | null;
 
 export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholesalers, items, units, priceRules, refreshKey, onChanged, notify, partyKind, onPartyKindChange: setPartyKind, onOpenProfile }: Props) {
   const [tab, setTab] = useState<Tab>(partyKind);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [priceItemDialog, setPriceItemDialog] = useState<Item | null>(null);
   const [mergePrimary, setMergePrimary] = useState("");
   const [mergeDuplicate, setMergeDuplicate] = useState("");
   const [mergeConfirmed, setMergeConfirmed] = useState(false);
   const [itemName, setItemName] = useState("");
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [itemActive, setItemActive] = useState(true);
+  const [itemCommissionBasis, setItemCommissionBasis] = useState("");
+  const [itemCommissionRate, setItemCommissionRate] = useState("");
   const [unitName, setUnitName] = useState("");
   const [unitSymbol, setUnitSymbol] = useState("");
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [unitActive, setUnitActive] = useState(true);
+  const [unitKg, setUnitKg] = useState("");
+  const [kgWeights, setKgWeights] = useState<ItemUnitKg[]>([]);
+  const [kgItem, setKgItem] = useState("");
+  const [kgUnit, setKgUnit] = useState("");
+  const [kgValue, setKgValue] = useState("");
   const [priceItem, setPriceItem] = useState("");
   const [priceUnit, setPriceUnit] = useState("");
   const [priceWholesaler, setPriceWholesaler] = useState("");
@@ -105,12 +117,15 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
       setEditingItem(null);
       setItemName(name ?? "");
       setItemActive(true);
+      setItemCommissionBasis("");
+      setItemCommissionRate("");
       setDialog("item");
     } else if (field === "unit") {
       setEditingUnit(null);
       setUnitName(name ?? "");
       setUnitSymbol("");
       setUnitActive(true);
+      setUnitKg("");
       setDialog("unit");
     } else {
       setEnrollName(name ?? "");
@@ -121,8 +136,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
 
   const [confirmDiscardDialog, setConfirmDiscardDialog] = useState(false);
   function dialogDirty() {
-    if (dialog === "item") return editingItem ? itemName !== editingItem.name || itemActive !== editingItem.active : itemName.trim().length > 0;
-    if (dialog === "unit") return editingUnit ? unitName !== editingUnit.name || unitSymbol !== editingUnit.symbol || unitActive !== editingUnit.active : unitName.trim().length > 0 || unitSymbol.trim().length > 0;
+    if (dialog === "item") return editingItem ? itemName !== editingItem.name || itemActive !== editingItem.active || itemCommissionBasis !== (editingItem.commission_basis ?? "") || itemCommissionRate !== (editingItem.commission_rate ?? "") : itemName.trim().length > 0 || itemCommissionBasis !== "" || itemCommissionRate.trim().length > 0;
+    if (dialog === "unit") return editingUnit ? unitName !== editingUnit.name || unitSymbol !== editingUnit.symbol || unitActive !== editingUnit.active || unitKg !== (editingUnit.kg_per_unit ?? "") : unitName.trim().length > 0 || unitSymbol.trim().length > 0 || unitKg.trim().length > 0;
+    if (dialog === "kg") return Boolean(kgItem || kgUnit || kgValue.trim());
     if (dialog === "rule") return Boolean(priceItem || priceUnit || priceWholesaler || price.trim());
     if (dialog === "merge") return Boolean(mergePrimary || mergeDuplicate || mergeConfirmed);
     return false;
@@ -200,8 +216,18 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
       });
   }, [partyKind, debounced, showInactive, partyPage, partyPageSize, refreshKey, notify, t]);
 
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let live = true;
+    void api.listItemUnitKg().then((rows) => {
+      if (live) setKgWeights(rows);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [refreshKey]);
+
   const { busy, run: runBusy } = useBusy();
   const dialogPanelRef = useModalFocus<HTMLDivElement>(() => { if (!busy) closeDialog(); }, dialog !== null);
+  const priceDialogRef = useModalFocus<HTMLDivElement>(() => setPriceItemDialog(null), priceItemDialog !== null);
   async function run(action: () => Promise<unknown>, message: string) {
     await runBusy(async () => {
       try {
@@ -272,6 +298,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
     { id: "wholesaler", label: t.wholesalers, icon: <StoreIcon size={16} /> },
     { id: "item", label: t.items, icon: <BoxIcon size={16} /> },
     { id: "unit", label: t.units, icon: <BookIcon size={16} /> },
+    { id: "kg", label: t.kgWeights, icon: <BookIcon size={16} /> },
     { id: "rule", label: t.priceRules, icon: <TagIcon size={16} /> },
   ];
   const primaryLabel =
@@ -283,7 +310,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           ? t.addItem
           : tab === "unit"
             ? t.addUnit
-            : t.addPriceRule;
+            : tab === "kg"
+              ? t.addKgWeight
+              : t.addPriceRule;
   const tabHelp = tab === "rule" ? t.priceRulesHelp : tab === "item" || tab === "unit" ? t.itemsUnitsHelp : "";
 
   function openPrimary() {
@@ -294,13 +323,21 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
       setEditingItem(null);
       setItemName("");
       setItemActive(true);
+      setItemCommissionBasis("");
+      setItemCommissionRate("");
       setDialog("item");
     } else if (tab === "unit") {
       setEditingUnit(null);
       setUnitName("");
       setUnitSymbol("");
       setUnitActive(true);
+      setUnitKg("");
       setDialog("unit");
+    } else if (tab === "kg") {
+      setKgItem("");
+      setKgUnit("");
+      setKgValue("");
+      setDialog("kg");
     } else setDialog("rule");
   }
 
@@ -317,9 +354,11 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           ? editingUnit
             ? t.editUnit
             : t.addUnit
-          : dialog === "rule"
-            ? t.addPriceRule
-            : t.mergeParties;
+          : dialog === "kg"
+            ? t.addKgWeight
+            : dialog === "rule"
+              ? t.addPriceRule
+              : t.mergeParties;
 
   return (
     <section className="panel master-panel" aria-label={t.masterData}>
@@ -465,9 +504,18 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   </span>
                   <span className="master-row-text">
                     {item.name}{" "}
-                    <span className="master-row-meta">{item.active ? t.active : t.inactive}</span>
+                    <span className="master-row-meta">{item.active ? t.active : t.inactive}{item.commission_basis ? ` · ${t.commission} ${formatQuantity(item.commission_rate ?? "0")}${item.commission_basis === "percent" ? "%" : ` ${t.kg}`}` : ""}</span>
                   </span>
                 </span>
+                <button
+                  type="button"
+                  className="ghost icon-only"
+                  aria-label={`${t.priceChanges}: ${item.name}`}
+                  title={t.priceChanges}
+                  onClick={() => setPriceItemDialog(item)}
+                >
+                  <ChartIcon size={14} />
+                </button>
                 <button
                   type="button"
                   className="ghost icon-only"
@@ -477,6 +525,8 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     setEditingItem(item);
                     setItemName(item.name);
                     setItemActive(item.active);
+                    setItemCommissionBasis(item.commission_basis ?? "");
+                    setItemCommissionRate(item.commission_rate ?? "");
                     setDialog("item");
                   }}
                 >
@@ -519,7 +569,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <span className="master-row-text">
                     {unit.name}{" "}
                     <span className="master-row-meta">
-                      {unit.symbol} · {unit.active ? t.active : t.inactive}
+                      {unit.symbol} · {unit.active ? t.active : t.inactive}{unit.kg_per_unit ? ` · ${formatQuantity(unit.kg_per_unit)} ${t.kg}` : ""}
                     </span>
                   </span>
                 </span>
@@ -533,6 +583,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                     setUnitName(unit.name);
                     setUnitSymbol(unit.symbol);
                     setUnitActive(unit.active);
+                    setUnitKg(unit.kg_per_unit ?? "");
                     setDialog("unit");
                   }}
                 >
@@ -560,6 +611,49 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
               setUnitPage(0);
             }}
           />
+        </>
+      )}
+
+      {tab === "kg" && (
+        <>
+          <ul className="rows compact-rows master-list">
+            {kgWeights
+              .filter((row) => `${row.item_name} ${row.unit_name}`.toLowerCase().includes(needle))
+              .map((row) => (
+                <li key={`${row.item_id}-${row.unit_id}`}>
+                  <span className="master-row-main">
+                    <span className="master-row-icon"><BookIcon size={16} /></span>
+                    <span className="master-row-text">
+                      {row.item_name} / {row.unit_name}{" "}
+                      <span className="master-row-meta">{formatQuantity(row.kg_per_unit)} {t.kg}</span>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="ghost danger icon-only"
+                    aria-label={t.removeKgWeight}
+                    title={t.removeKgWeight}
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirmAction({
+                        title: t.removeKgWeight,
+                        body: `${row.item_name} / ${row.unit_name} · ${formatQuantity(row.kg_per_unit)} ${t.kg}`,
+                        confirmLabel: t.removeKgWeight,
+                        action: async () => {
+                          await api.deleteItemUnitKg(row.item_id, row.unit_id);
+                          setKgWeights(await api.listItemUnitKg());
+                        },
+                      })
+                    }
+                  >
+                    <TrashIcon size={14} />
+                  </button>
+                </li>
+              ))}
+          </ul>
+          {kgWeights.length === 0 && (
+            <EmptyState icon={<BookIcon size={18} />} text={t.noKgWeights} actionLabel={t.addKgWeight} onAction={openPrimary} />
+          )}
         </>
       )}
 
@@ -713,9 +807,17 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const saveItem = () => run(async () => {
                     if (editing) {
                       await api.updateItem(editing.id, name, active);
+                      await api.setItemCommission(
+                        editing.id,
+                        itemCommissionBasis ? (itemCommissionBasis as ChargeBasis) : null,
+                        itemCommissionBasis ? itemCommissionRate.trim() || "0" : null,
+                      );
                       setDialog(null);
                     } else {
                       const item = await api.createItem(name);
+                      if (itemCommissionBasis) {
+                        await api.setItemCommission(item.id, itemCommissionBasis as ChargeBasis, itemCommissionRate.trim() || "0");
+                      }
                       if (pendingRuleField === "item") {
                         setPriceItem(item.id);
                         setPendingRuleField(null);
@@ -745,6 +847,22 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   onBlur={() => itemValidation.touch("name")}
                   onChange={setItemName}
                 />
+                <SearchableSelect
+                  label={t.commissionOverride}
+                  value={itemCommissionBasis}
+                  searchable={false}
+                  clearable
+                  placeholder={t.noOverride}
+                  clearLabel={t.clear}
+                  options={[
+                    { value: "percent", label: t.basisPercent },
+                    { value: "per_kg", label: t.basisPerKg },
+                  ]}
+                  onChange={setItemCommissionBasis}
+                />
+                {itemCommissionBasis && (
+                  <TextField label={t.overrideRate} field="itemCommissionRate" numeric="quantity" value={itemCommissionRate} onChange={setItemCommissionRate} />
+                )}
                 {editingItem && (
                   <Checkbox label={t.active} checked={itemActive} onChange={setItemActive} />
                 )}
@@ -774,9 +892,11 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   const saveUnit = () => run(async () => {
                     if (editing) {
                       await api.updateUnit(editing.id, name, symbol, active);
+                      await api.setUnitKg(editing.id, unitKg.trim() || null);
                       setDialog(null);
                     } else {
                       const unit = await api.createUnit(name, symbol);
+                      if (unitKg.trim()) await api.setUnitKg(unit.id, unitKg.trim());
                       if (pendingRuleField === "unit") {
                         setPriceUnit(unit.id);
                         setPendingRuleField(null);
@@ -816,6 +936,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   onBlur={() => unitValidation.touch("symbol")}
                   onChange={setUnitSymbol}
                 />
+                <TextField label={t.kgPerUnit} field="unitKg" numeric="quantity" value={unitKg} onChange={setUnitKg} />
                 {editingUnit && (
                   <Checkbox label={t.active} checked={unitActive} onChange={setUnitActive} />
                 )}
@@ -826,6 +947,52 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <button className="primary" type="submit" disabled={busy}>
                     {editingUnit ? t.edit : t.addUnit}
                   </button>
+                </div>
+              </form>
+            )}
+
+            {dialog === "kg" && (
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!kgItem || !kgUnit || !kgValue.trim()) {
+                    notify(t.valCheckFields, true);
+                    return;
+                  }
+                  void run(async () => {
+                    await api.setItemUnitKg(kgItem, kgUnit, kgValue.trim());
+                    setKgWeights(await api.listItemUnitKg());
+                    setDialog(null);
+                  }, t.saveKgWeight);
+                }}
+              >
+                <SearchableSelect
+                  label={t.item}
+                  emptyText={t.noItemsPicker}
+                  noMatchText={t.noMatch}
+                  value={kgItem}
+                  required
+                  placeholder={t.search}
+                  options={items.filter((item) => item.active).map((item) => ({ value: item.id, label: item.name }))}
+                  field="kgItem"
+                  onChange={setKgItem}
+                />
+                <SearchableSelect
+                  label={t.unit}
+                  emptyText={t.noUnitsPicker}
+                  noMatchText={t.noMatch}
+                  value={kgUnit}
+                  required
+                  placeholder={t.search}
+                  options={units.filter((unit) => unit.active).map((unit) => ({ value: unit.id, code: unit.symbol, label: unit.name }))}
+                  field="kgUnit"
+                  onChange={setKgUnit}
+                />
+                <TextField label={t.kgPerPack} field="kgValue" numeric="quantity" required value={kgValue} onChange={setKgValue} />
+                <div className="dialog-actions">
+                  <button type="button" className="ghost" onClick={() => closeDialog()}>{t.cancel}</button>
+                  <button className="primary" type="submit" disabled={busy}>{t.saveKgWeight}</button>
                 </div>
               </form>
             )}
@@ -1036,6 +1203,45 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
           }}
         />
       )}
+      {priceItemDialog && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setPriceItemDialog(null)}
+        >
+          <div
+            ref={priceDialogRef}
+            tabIndex={-1}
+            className="modal-panel price-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${t.priceChanges}: ${priceItemDialog.name}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-head">
+              <h2>{t.priceChanges}: {priceItemDialog.name}</h2>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                onClick={() => setPriceItemDialog(null)}
+              >
+                <XIcon />
+              </button>
+            </div>
+            <PriceHistoryPanel
+              t={t}
+              locale={locale ?? "en"}
+              dateFormat={dateFormat}
+              items={items}
+              fixedItem={{ id: priceItemDialog.id, name: priceItemDialog.name }}
+              refreshKey={refreshKey}
+              notify={notify}
+            />
+          </div>
+        </div>
+      )}
+
     </section>
   );
 }

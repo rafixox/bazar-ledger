@@ -387,3 +387,23 @@ For each substantial task, add or link a detail section:
   counter-field-balance.png, login-field-balance.png,
   dialog-field-balance.png, payments-small-extra-field-balance.png.
   Cargo 87, pnpm 165.
+
+- [ ] TASK-470 `IN_REVIEW` - Arot profit system on
+  feature/arot-profit: cited research, kg/commission/khajna/samity,
+  expenses/profit, defaults off/0, old records 0, dhalta off,
+  schema v11, plus shared InputDialog for old due/record/join/
+  expense/payout. Evidence:
+  phase-reports/2026-12-30-arot-profit.md. Cargo 93, pnpm 169.
+  Not merged, not released; owner PR review pending.
+
+- [ ] TASK-471 `IN_REVIEW` - Price change graph on
+  feature/arot-profit: Reports Price changes tab and Master item
+  chart dialog, item selector, Today/7/30/Custom, daily weighted
+  average with min/max band, tooltip and table with sales and kg,
+  per-kg normalization (snapshot then current kg), excluded lines
+  counted never mixed, dominant-unit fallback labelled, summary
+  latest/previous/range-start/highest/lowest. Evidence:
+  docs/screenshots/price-graph-english-light.png,
+  price-graph-bangla-dark.png, price-graph-small-extra.png,
+  price-graph-selector.png, price-graph-tooltip.png.
+  Cargo 98, pnpm 175. Not merged, not released.

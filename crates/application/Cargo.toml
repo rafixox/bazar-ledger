@@ -12,6 +12,7 @@ bazar-domain = { path = "../domain" }
 serde.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
+rust_decimal.workspace = true
 
 [lints]
 workspace = true

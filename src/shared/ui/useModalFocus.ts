@@ -56,7 +56,7 @@ export function useModalFocus<T extends HTMLElement>(onClose: () => void, active
       if (
         previouslyFocused &&
         document.contains(previouslyFocused) &&
-        (current === document.body || (panel && panel.contains(current)))
+        (current === document.body || !document.contains(current) || (panel && panel.contains(current)))
       ) {
         previouslyFocused.focus();
       }

@@ -135,3 +135,14 @@ when no existing duplicate groups would break migration; older databases
 with duplicates still open, and the index is retried on later opens after
 the duplicates are merged. Migration backfills codes and normalized
 fields and takes the usual pre-migration backup first.
+
+## 10. Schema v11 arot profit (2026-12-30, review branch)
+
+Backup-before-migration applies. New: `units.kg_per_unit`,
+item/party commission override columns, `item_unit_kg`,
+`arot_settings` singleton (defaults off/0), transaction and line
+kg/commission/khajna snapshots (old rows backfill 0, farmer net and
+wholesaler total equal old gross), `operator_entries`,
+`khajna_payouts`, and receipt photo kinds `operator_entry` and
+`khajna_payout`. Kilogram unit seeds 1 kg; bag/crate/maund/palla
+conversions are never guessed.

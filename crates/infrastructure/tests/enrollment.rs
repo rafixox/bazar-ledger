@@ -226,7 +226,7 @@ fn inactive_duplicate_can_be_reactivated_and_codes_are_never_reused() {
     )
     .expect("next farmer");
     assert_eq!(next.code, "F-0002", "deactivated codes are never reused");
-    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 10);
+    assert_eq!(store.diagnostics().expect("diagnostics").schema_version, 11);
 }
 
 #[test]
@@ -283,6 +283,8 @@ fn merge_repoints_everything_and_preserves_totals_and_audit() {
                     quantity: quantity.to_string(),
                     unit_price: Some(price.to_string()),
                 }],
+                commission_override_amount: None,
+                commission_override_reason: None,
             })
             .expect("sale");
     }

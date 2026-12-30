@@ -376,7 +376,7 @@ pub async fn sync_upload(
         let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
         let plain_name = format!("bazar-ledger-{stamp}.bazarledger");
         let temp = data_dir.join("sync-upload.bazarledger");
-        store.export_backup_file(&temp).map_err(map_error)?;
+        store.export_cloud_backup_file(&temp).map_err(map_error)?;
         let plain = std::fs::read(&temp).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&temp);
         let (file_name, bytes, encrypted) = if config.encrypt {
