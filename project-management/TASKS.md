@@ -387,3 +387,11 @@ For each substantial task, add or link a detail section:
   counter-field-balance.png, login-field-balance.png,
   dialog-field-balance.png, payments-small-extra-field-balance.png.
   Cargo 87, pnpm 165.
+
+- [ ] TASK-470 `IN_REVIEW` - Arot profit system on
+  feature/arot-profit: cited research, kg/commission/khajna/samity,
+  expenses/profit, defaults off/0, old records 0, dhalta off,
+  schema v11, plus shared InputDialog for old due/record/join/
+  expense/payout. Evidence:
+  phase-reports/2026-12-30-arot-profit.md. Cargo 93, pnpm 169.
+  Not merged, not released; owner PR review pending.

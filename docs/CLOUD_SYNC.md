@@ -63,3 +63,11 @@ before replace, conflict warning, optional encryption, newest 10.
   `https://cloud.example.com/remote.php/dav/files/you/BazarLedger`),
   username, and an app password. The folder is created if missing
   and the connection is tested before saving. HTTPS required.
+
+## Arot sync
+
+Device snapshots include `arot_settings`, `item_unit_kg`,
+`operator_entries`, and `khajna_payouts` with the same three-way
+merge and conflict inbox. Photos and login credentials never sync:
+device snapshots exclude photo/auth tables, and cloud backup upload
+strips photos, sessions, and app users from the uploaded copy only.

@@ -143,3 +143,27 @@ Tests and diagnostics must verify:
 - Party balance equals opening balance plus signed ledger movements.
 - Report totals reconcile with source records.
 - Importing a backup replaces data atomically after validation; a corrupt file changes nothing.
+
+## 13. Arot commission, khajna, and profit (review branch)
+
+See `docs/AROT_PROFIT_PLAN.md` for cited research. Defaults are off/0;
+old sales stay 0 kg, 0 commission, 0 khajna. Dhalta is off: no extra
+kg or money is deducted.
+
+- Farmer net = gross − commission. Ledger: `+gross`, `−commission`.
+- Wholesaler total = gross + khajna. Ledger: `+gross`, `+khajna`.
+- Commission precedence: manual amount with reason, farmer override,
+  item override, global setting, otherwise 0. Basis: percent or
+  taka per kg. Commission never exceeds gross.
+- Kg precedence: item+unit pack override, unit default, missing.
+  Per-kg charges block saving when kg is missing. Sale lines store
+  kg and commission snapshots; later rate changes do not rewrite them.
+- Khajna basis: percent, taka per kg, or fixed. Recipient is named
+  (samity, market committee, ijaradar, local authority, other).
+  Khajna charged/collected is owed onward, never operator profit.
+  Collected allocates wholesaler receipts FIFO, khajna before gross
+  inside one sale. Still owed = cumulative charged − cumulative paid.
+- Profit = commission income + other operator income − expenses.
+  Expenses and payouts are separate audited records with optional
+  photos; cancelling keeps the record visible as cancelled.
+- Money wording stays recorded money, not cash in hand.

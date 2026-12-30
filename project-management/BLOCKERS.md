@@ -11,6 +11,7 @@ Status: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `DEFERRED`.
 - Question: Does the operator receive money from wholesalers and pay farmers, or do the parties settle directly while the operator only records it?
 - Why it matters: Determines cash movement, payment screens, and whether the system tracks operator cash-in-hand.
 - Safe interim approach: Keep farmer payments and wholesaler receipts as separate explicit events. Do not assume automatic settlement.
+- Branch note 2026-12-30: feature/arot-profit implements configurable commission/khajna defaults off/0 with cited research (docs/AROT_PROFIT_PLAN.md); exact rate/payer/recipient remain owner decisions, PR IN_REVIEW, not merged.
 - Branch note 2026-12-28: Day close shows recorded received and paid only. It does not claim cash in hand.
 - Owner answer:
 - Decision reference:

@@ -11,6 +11,14 @@
 7. `docs/ARCHITECTURE.md`, `docs/ACCOUNTING_RULES.md`, `docs/DECISIONS.md`,
    `docs/BACKUP_FORMAT.md`
 
+
+## Immediate (2026-12-30)
+
+TASK-470 arot profit PR is IN_REVIEW on feature/arot-profit.
+Do not merge or release without Sebastian's review. He decides
+rates/payer, khajna recipient/liability, retained share, dhalta
+recording. v0.7.8 main is published latest; Mac retest pending.
+
 ## Product shape (do not regress)
 
 Standalone local desktop app (DEC-007): no server, no hosted DB, no sync, no

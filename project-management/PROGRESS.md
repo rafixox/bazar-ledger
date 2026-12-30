@@ -1,6 +1,14 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.7.8 text field height balance)
+Last updated: 2026-12-30 (feature/arot-profit IN_REVIEW)
+
+## 2026-12-30 arot profit branch (IN_REVIEW)
+
+feature/arot-profit from v0.7.8 main: cited arot plan, kg,
+commission, khajna/samity, expenses, profit, schema v11,
+defaults off/0, old 0, dhalta off, InputDialog conversions.
+Cargo 93, pnpm 169. Not merged/released; owner PR review next.
+Report: phase-reports/2026-12-30-arot-profit.md.
 
 ## 2026-12-30 v0.7.8
 

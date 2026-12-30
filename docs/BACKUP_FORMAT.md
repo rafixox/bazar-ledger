@@ -61,3 +61,13 @@ automatic daily backups (`auto-YYYY-MM-DD.db`, 7 retained, in the app
 data `backups/` folder) can be previewed and imported through the same
 flow. They carry no manifest/checksum, so integrity and schema checks
 still apply.
+
+## Arot data in backups
+
+Local backups include arot settings, kg weights, snapshots, operator
+entries, khajna payouts, and their photos; preview counts include
+receipt/operator/payout photos, operator entries, and khajna payouts.
+Old backups migrate to schema v11 with rates off/0 and old sales at
+0 kg/0 charge. Cloud copies strip party photos, receipt/operator/
+payout photos, sessions, and app users (password/recovery hashes)
+before upload; local backup files keep photos and login.

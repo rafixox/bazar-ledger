@@ -1,5 +1,15 @@
 # Change Log
 
+## 2026-12-30 - arot profit (review branch, not released)
+
+- Branch feature/arot-profit: kg conversion, farmer commission
+  (gross - commission = farmer net), wholesaler khajna
+  (gross + khajna, owed to named samity/recipient, never profit),
+  expenses/other income, net profit report, schema v11, defaults
+  off/0, old sales 0, dhalta off. Shared InputDialog converts
+  old due/record/join/expense/payout inline forms to dialogs.
+  Report: phase-reports/2026-12-30-arot-profit.md.
+
 ## 2026-12-30 - v0.7.8 text field height balance
 
 - Text fields a little taller for UI balance: shared `--field-h`
