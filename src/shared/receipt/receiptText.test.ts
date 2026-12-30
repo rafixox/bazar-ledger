@@ -122,7 +122,7 @@ describe("receipt text", () => {
     expect(text).toContain("Abdul Karim (F-0001)");
     expect(text).toContain("Akter Enterprise (W-0001)");
     expect(text).toContain("Potato: 10 Bag");
-    expect(text).toContain("Total: ৳4,000.00");
+    expect(text).toContain("Gross total: ৳4,000.00");
     expect(text).toContain("Saved");
   });
 

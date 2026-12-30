@@ -6,7 +6,7 @@ import { WirelessPhotoDialog } from "./WirelessPhotoDialog";
 
 interface Props {
   t: Record<MessageKey, string>;
-  kind: "receipt_sale" | "receipt_payment";
+  kind: "receipt_sale" | "receipt_payment" | "operator_entry" | "khajna_payout";
   targetId: string;
   notify: (message: string, error?: boolean) => void;
   onClose: () => void;

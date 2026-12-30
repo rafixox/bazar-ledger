@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface Props {
   t: Record<MessageKey, string>;
-  kind: "party" | "receipt_sale" | "receipt_payment";
+  kind: "party" | "receipt_sale" | "receipt_payment" | "operator_entry" | "khajna_payout";
   targetId: string;
   onAccepted: () => void;
   onClose: () => void;
