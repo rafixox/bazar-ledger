@@ -6,7 +6,7 @@ import { FieldError } from "../validation/Field";
 import { formatCount, formatMoney, type MessageKey } from "../i18n/messages";
 import {
   PRESET_COLORS,
-  generatePalette,
+  DEFAULT_COLOR, generatePalette,
   hexToHsl,
   hslToHex,
   parseHex,
@@ -92,8 +92,8 @@ function Slider({
 export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [draft, setDraft] = useState<Hsl>(() => hexToHsl(customColor ?? "#176b3a"));
-  const [hexText, setHexText] = useState(customColor ?? "#176b3a");
+  const [draft, setDraft] = useState<Hsl>(() => hexToHsl(customColor ?? DEFAULT_COLOR));
+  const [hexText, setHexText] = useState(customColor ?? DEFAULT_COLOR);
   const [hexError, setHexError] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -184,7 +184,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
       <div className="theme-drawer-row">
         <span
           className="theme-current-swatch"
-          style={{ background: customColor ?? "#176b3a" }}
+          style={{ background: customColor ?? DEFAULT_COLOR }}
           aria-hidden="true"
         />
         <span className="theme-current-label">
@@ -197,7 +197,7 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
           className="ghost theme-change-button"
           aria-haspopup="dialog"
           onClick={() => {
-            setDraftColor(customColor ?? "#176b3a");
+            setDraftColor(customColor ?? DEFAULT_COLOR);
             setOpen(true);
           }}
         >

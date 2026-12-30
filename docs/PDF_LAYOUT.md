@@ -58,7 +58,7 @@ fills, large padding, or large empty page areas.
   Every page carries store name, app version, and Page X of Y.
 - White page, ink text, thin hairline rules, and a double rule above
   and below grand totals. The single brand green is used only for the
-  small monochrome balance logo and one header rule.
+  small abstract ব logo in deep violet and one header rule.
 - Compact header: logo, store name, owner, phone, and address in tight
   lines; document title in the app language; sale date or period;
   generated date and time with AM/PM in the user preferences.

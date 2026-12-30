@@ -1,7 +1,10 @@
 # Custom theme
 
-The default look is unchanged. Custom color is a user option in drawer
-Settings, under Theme, so a market can match the app to its own branding.
+The default color is Bazar Violet from the approved logo: deep violet
+`#3e2a78` on light surfaces and `#d6cdf5` on dark. Users who already
+picked a custom color keep it. Custom color remains a user option in
+Settings, Appearance, so a market can match the app to its own
+branding. Reset returns to Bazar Violet.
 
 ## How the palette is generated
 

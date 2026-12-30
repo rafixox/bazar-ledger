@@ -14,12 +14,15 @@ export interface GeneratedPalette {
   vars: Record<string, string>;
 }
 
+export const DEFAULT_COLOR = "#3e2a78";
+export const DEFAULT_DARK_COLOR = "#d6cdf5";
+
 export const PRESET_COLORS = [
-  { name: "Ledger Green", hex: "#176b3a" },
+  { name: "Bazar Violet", hex: "#3e2a78" },
   { name: "Indigo", hex: "#3457d5" },
   { name: "Teal", hex: "#0f766e" },
   { name: "Burgundy", hex: "#8e2a3c" },
-  { name: "Amber", hex: "#b45309" },
+  { name: "Rose", hex: "#9f1239" },
   { name: "Slate Blue", hex: "#3d5a80" },
   { name: "Plum", hex: "#6d28a8" },
   { name: "Brick", hex: "#9c3a1c" },
@@ -38,7 +41,7 @@ export function parseHex(value: string): string | null {
 }
 
 export function hexToHsl(hex: string): Hsl {
-  const parsed = parseHex(hex) ?? "#176b3a";
+  const parsed = parseHex(hex) ?? "#3e2a78";
   const r = parseInt(parsed.slice(1, 3), 16) / 255;
   const g = parseInt(parsed.slice(3, 5), 16) / 255;
   const b = parseInt(parsed.slice(5, 7), 16) / 255;
@@ -115,7 +118,7 @@ function semanticHue(primaryHue: number, family: [number, number], preferred: nu
 }
 
 export function generatePalette(primaryHex: string, mode: PaletteMode): GeneratedPalette {
-  const primary = parseHex(primaryHex) ?? "#176b3a";
+  const primary = parseHex(primaryHex) ?? "#3e2a78";
   const base = hexToHsl(primary);
   const monochrome = base.s < 10;
   const hue = base.h;

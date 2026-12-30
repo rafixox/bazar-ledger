@@ -123,7 +123,8 @@ docs/PDF_LAYOUT.md.
 
 ## DEC-010 - Hand-made identity, no AI look (2026-12-26)
 
-The logo is a hand-drawn vector (balance scale over an open ledger book,
+The logo is the Bengali letter ব reduced to three strokes (superseded
+2026-12-30 by the approved violet mark; earlier balance scale over an open ledger book,
 `docs/branding/`), interface icons are one hand-drawn SVG set
 (`src/shared/ui/icons.tsx`), and there are no emojis or stock/AI images in
 the app. Copy is plain and concrete, without em dashes in user-facing

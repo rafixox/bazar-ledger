@@ -1,4 +1,4 @@
-import { generatePalette, parseHex, type PaletteMode } from "./palette";
+import { DEFAULT_COLOR, DEFAULT_DARK_COLOR, generatePalette, parseHex, type PaletteMode } from "./palette";
 
 export type ThemePreference = "light" | "dark" | "system";
 
@@ -18,17 +18,30 @@ export function applyTheme(preference: ThemePreference, customColor?: string | n
   root.dataset.themePreference = preference;
   localStorage.setItem("bazar-ledger-theme", preference);
   const parsed = customColor ? parseHex(customColor) : null;
-  if (parsed) {
-    const palette = generatePalette(parsed, resolved);
-    for (const [name, value] of Object.entries(palette.vars)) {
-      root.style.setProperty(name, value);
+  const palette = generatePalette(parsed ?? DEFAULT_COLOR, resolved);
+  const vars = { ...palette.vars };
+  if (!parsed) {
+    // The approved logo colours are the exact default accents. Generated
+    // surfaces and semantics keep both modes readable.
+    if (resolved === "light") {
+      vars["--accent"] = DEFAULT_COLOR;
+      vars["--selected"] = DEFAULT_COLOR;
+      vars["--accent-text"] = "#ffffff";
+    } else {
+      vars["--accent"] = DEFAULT_DARK_COLOR;
+      vars["--selected"] = DEFAULT_DARK_COLOR;
+      vars["--accent-text"] = "#24164d";
+      vars["--accent-hover"] = "#e6def9";
+      vars["--accent-active"] = "#f2eefc";
     }
+  }
+  for (const [name, value] of Object.entries(vars)) {
+    root.style.setProperty(name, value);
+  }
+  if (parsed) {
     root.dataset.customColor = parsed;
     localStorage.setItem(CUSTOM_COLOR_KEY, parsed);
   } else {
-    for (const name of Object.keys(generatePalette("#176b3a", resolved).vars)) {
-      root.style.removeProperty(name);
-    }
     delete root.dataset.customColor;
     localStorage.removeItem(CUSTOM_COLOR_KEY);
   }

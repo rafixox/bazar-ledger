@@ -376,8 +376,8 @@ fn closed_page(bn: bool) -> String {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-body{{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f4f6f4;color:#17211a}}
-h1{{font-size:22px;margin:0 0 8px}} p{{color:#55645a;line-height:1.5}}
+body{{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f4f3f7;color:#1d1929}}
+h1{{font-size:22px;margin:0 0 8px}} p{{color:#584e74;line-height:1.5}}
 </style></head><body>
 <h1>{title}</h1><p>{message}</p>
 </body></html>"#,
@@ -412,19 +412,19 @@ fn phone_page(bn: bool, kind: &str) -> String {
     };
     let closed = closed_message(bn);
     format!(
-        r#"<!doctype html>
+        r##"<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-body{{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f4f6f4;color:#17211a}}
-h1{{font-size:22px;margin:0 0 6px}} p{{color:#55645a;margin:0 0 18px;line-height:1.5}}
-button,label.btn{{display:block;width:100%;box-sizing:border-box;padding:16px;margin:10px 0;border:0;border-radius:4px;background:#176b3a;color:#fff;font-size:18px;font-weight:700;text-align:center}}
-button.secondary{{background:#fff;color:#17211a;border:1px solid #b9c4bb}}
-canvas{{width:100%;border-radius:4px;background:#dde5dd;display:none}}
+body{{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f4f3f7;color:#1d1929}}
+h1{{font-size:22px;margin:0 0 6px}} p{{color:#584e74;margin:0 0 18px;line-height:1.5}}
+button,label.btn{{display:block;width:100%;box-sizing:border-box;padding:16px;margin:10px 0;border:0;border-radius:4px;background:#3e2a78;color:#fff;font-size:18px;font-weight:700;text-align:center}}
+button.secondary{{background:#fff;color:#1d1929;border:1px solid #c7c1d7}}
+canvas{{width:100%;border-radius:4px;background:#e8e6ef;display:none}}
 input{{display:none}}
 </style></head><body>
-<h1 id="title">{title}</h1><p id="hint">{hint}</p>
+<svg width="44" height="44" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="4" fill="#3e2a78"/><g transform="translate(16.8 16.8) scale(0.65)" fill="#fff"><rect x="18" y="20" width="60" height="10"/><rect x="66" y="20" width="10" height="60"/><circle cx="42" cy="56" r="19" fill="none" stroke="#fff" stroke-width="10"/></g></svg><h1 id="title">{title}</h1><p id="hint">{hint}</p>
 <div id="controls">
 <label class="btn" id="take" for="file">{take}</label>
 <input id="file" type="file" accept="image/jpeg,image/png,image/webp" capture="{capture}">
@@ -498,7 +498,7 @@ send.addEventListener('click',()=>{{
     }}catch(e){{if(!sessionClosed){{send.disabled=false;done.textContent='!';done.style.display='block';}}}}
   }},'image/jpeg',0.88);
 }});
-</script></body></html>"#,
+</script></body></html>"##,
         lang = if bn { "bn" } else { "en" },
         capture = if square { "user" } else { "environment" },
         square = square,

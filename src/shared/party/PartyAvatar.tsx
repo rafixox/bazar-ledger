@@ -34,7 +34,7 @@ function loadPhoto(partyId: string): Promise<string | null> {
 }
 
 const COLORS = [
-  "#176b3a", "#7a3b2e", "#2e5a7a", "#6b3a7a",
+  "#3e2a78", "#7a3b2e", "#2e5a7a", "#6b3a7a",
   "#7a6b2e", "#2e7a6b", "#7a2e4f", "#3a4a7a",
 ];
 

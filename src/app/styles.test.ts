@@ -63,9 +63,9 @@ describe("selected state contrast", () => {
 
   it("keeps text and shortcut readable on the selected tint, light and dark", () => {
     const themes = [
-      { surface: "#ffffff", accent: "#176b3a", text: "#17211a", muted: "#5b6a60" },
-      { surface: "#1a211c", accent: "#62c98a", text: "#edf3ee", muted: "#a9b8ad" },
-      // Custom green primary on both surfaces.
+      { surface: "#fcfcfd", accent: "#3e2a78", text: "#1d1929", muted: "#584e74" },
+      { surface: "#211f28", accent: "#d6cdf5", text: "#ebe9f1", muted: "#b1aac5" },
+      // Custom violet primary on both surfaces.
       { surface: "#ffffff", accent: "#1e7d46", text: "#17211a", muted: "#5b6a60" },
       { surface: "#1a211c", accent: "#4cc38a", text: "#edf3ee", muted: "#a9b8ad" },
     ];

@@ -20,10 +20,10 @@ const PAGE_H: f32 = 841.89;
 const MARGIN: f32 = 32.0;
 const CONTENT_W: f32 = PAGE_W - MARGIN * 2.0;
 const CONTENT_BOTTOM: f32 = 800.0;
-const GREEN: (u8, u8, u8) = (20, 83, 45);
-const INK: (u8, u8, u8) = (23, 33, 26);
-const MUTED: (u8, u8, u8) = (82, 92, 86);
-const LINE: (u8, u8, u8) = (205, 211, 205);
+const VIOLET: (u8, u8, u8) = (62, 42, 120);
+const INK: (u8, u8, u8) = (29, 25, 41);
+const MUTED: (u8, u8, u8) = (88, 78, 116);
+const LINE: (u8, u8, u8) = (199, 193, 215);
 const RED: (u8, u8, u8) = (156, 58, 28);
 
 const PLEX_REGULAR: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf");
@@ -814,7 +814,7 @@ impl Builder {
             meta_y += 10.0;
         }
         self.y = cursor.max(meta_y).max(self.y + 29.0) + 3.0;
-        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, GREEN, 1.0);
+        self.line(MARGIN, self.y, PAGE_W - MARGIN, self.y, VIOLET, 1.0);
         self.y += 8.0;
     }
 
@@ -1324,89 +1324,32 @@ fn render(pages: Vec<Vec<Op>>, title: &str, options: &PdfOptions) -> Vec<u8> {
     document.finish().expect("PDF document must serialize")
 }
 
-/// The hand-drawn balance mark as a small monochrome print drawing.
+/// The abstract ব mark: matra bar, stem, and bowl ring, one stroke.
 fn draw_logo(surface: &mut krilla::surface::Surface<'_>, x: f32, y: f32, size: f32) {
-    let s = size / 512.0;
+    let s = size / 96.0;
     let px = |value: f32| x + value * s;
     let py = |value: f32| y + value * s;
+    surface.set_stroke(None);
+    surface.set_fill(Some(fill(VIOLET)));
+    for (rx, ry, rw, rh) in [(18.0, 20.0, 60.0, 10.0), (66.0, 20.0, 10.0, 60.0)] {
+        let mut rect = PathBuilder::new();
+        rect.move_to(px(rx), py(ry));
+        rect.line_to(px(rx + rw), py(ry));
+        rect.line_to(px(rx + rw), py(ry + rh));
+        rect.line_to(px(rx), py(ry + rh));
+        rect.close();
+        if let Some(path) = rect.finish() {
+            surface.draw_path(&path);
+        }
+    }
     surface.set_fill(None);
     surface.set_stroke(Some(Stroke {
-        paint: rgb::Color::new(GREEN.0, GREEN.1, GREEN.2).into(),
-        width: 24.0 * s,
+        paint: rgb::Color::new(VIOLET.0, VIOLET.1, VIOLET.2).into(),
+        width: 10.0 * s,
         ..Default::default()
     }));
-    let mut lines = PathBuilder::new();
-    lines.move_to(px(92.0), py(150.0));
-    lines.line_to(px(420.0), py(150.0));
-    lines.move_to(px(256.0), py(104.0));
-    lines.line_to(px(256.0), py(402.0));
-    lines.move_to(px(92.0), py(150.0));
-    lines.line_to(px(48.0), py(258.0));
-    lines.move_to(px(92.0), py(150.0));
-    lines.line_to(px(136.0), py(258.0));
-    lines.move_to(px(420.0), py(150.0));
-    lines.line_to(px(376.0), py(258.0));
-    lines.move_to(px(420.0), py(150.0));
-    lines.line_to(px(464.0), py(258.0));
-    lines.move_to(px(48.0), py(258.0));
-    lines.cubic_to(
-        px(58.0),
-        py(322.0),
-        px(126.0),
-        py(322.0),
-        px(136.0),
-        py(258.0),
-    );
-    lines.move_to(px(376.0), py(258.0));
-    lines.cubic_to(
-        px(386.0),
-        py(322.0),
-        px(454.0),
-        py(322.0),
-        px(464.0),
-        py(258.0),
-    );
-    lines.move_to(px(112.0), py(402.0));
-    lines.cubic_to(
-        px(170.0),
-        py(372.0),
-        px(218.0),
-        py(374.0),
-        px(256.0),
-        py(402.0),
-    );
-    lines.cubic_to(
-        px(294.0),
-        py(374.0),
-        px(342.0),
-        py(372.0),
-        px(400.0),
-        py(402.0),
-    );
-    lines.move_to(px(112.0), py(448.0));
-    lines.cubic_to(
-        px(170.0),
-        py(418.0),
-        px(218.0),
-        py(420.0),
-        px(256.0),
-        py(448.0),
-    );
-    lines.cubic_to(
-        px(294.0),
-        py(420.0),
-        px(342.0),
-        py(418.0),
-        px(400.0),
-        py(448.0),
-    );
-    if let Some(path) = lines.finish() {
-        surface.draw_path(&path);
-    }
-    surface.set_stroke(None);
-    surface.set_fill(Some(fill(GREEN)));
     let mut circle = PathBuilder::new();
-    let (cx, cy, radius) = (px(256.0), py(82.0), 24.0 * s);
+    let (cx, cy, radius) = (px(42.0), py(56.0), 19.0 * s);
     let k = 0.5523 * radius;
     circle.move_to(cx + radius, cy);
     circle.cubic_to(cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius);
@@ -1729,14 +1672,14 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
     };
     let mut parts = vec![base];
     if let Some(counterparty) = &detail.counterparty {
-        parts[0] = format!("{} · {}", parts[0], counterparty);
+        parts[0] = format!("{} - {}", parts[0], counterparty);
     }
     if let Some(method) = &detail.method {
-        parts[0] = format!("{} · {}", parts[0], method_label(method, labels));
+        parts[0] = format!("{} - {}", parts[0], method_label(method, labels));
     }
     if let Some(reference) = &detail.reference {
         if !reference.trim().is_empty() {
-            parts[0] = format!("{} · {} {}", parts[0], labels.reference, reference);
+            parts[0] = format!("{} - {} {}", parts[0], labels.reference, reference);
         }
     }
     for line in &detail.lines {
@@ -1765,7 +1708,7 @@ fn movement_detail(entry: &LedgerEntryView, labels: &Labels, bn: bool) -> String
         marks.push(labels.cancelled);
     }
     if !marks.is_empty() {
-        parts.push(marks.join(" · "));
+        parts.push(marks.join(" - "));
     }
     parts.join("\n")
 }
