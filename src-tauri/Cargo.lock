@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "bazar-ledger"
-version = "0.7.5"
+version = "0.7.6"
 dependencies = [
  "bazar-application",
  "bazar-domain",
