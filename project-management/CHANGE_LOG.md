@@ -1,5 +1,14 @@
 # Change Log
 
+## 2026-12-30 - v0.8.2 stale version label fix
+
+- Settings, drawer, and App health no longer show v0.6.0 on a new
+  install. Diagnostics, backup manifest, and PDF default version now
+  come from the same workspace version as package, Tauri, and the
+  desktop crate; the frontend fallback is built from package.json.
+  A guard test fails if any version source differs. The updater
+  comparison already used the real installed version.
+
 ## 2026-12-30 - commission per product or full sale
 
 - Settings, Arot: Commission calculation choice. Per product charges

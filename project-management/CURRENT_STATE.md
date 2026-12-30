@@ -1,7 +1,22 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.8.1 commission modes release)
+Last updated: 2026-12-30 (v0.8.2 stale version label fix)
 ## Latest (2026-12-30)
+
+v0.8.2 stale displayed version fix (TASK-473, DONE): owner Mac
+screenshot showed Settings, App updates "latest version (v0.6.0)" on
+the new v0.8.1 app. Root cause: diagnostics, backup manifest, and PDF
+default read `CARGO_PKG_VERSION` in the infrastructure crate, still
+0.6.0, while package/Tauri/desktop were 0.8.1. The updater comparison
+already used the real Tauri version; only labels/metadata were stale.
+Workspace crates now inherit one root `[workspace.package]` version,
+frontend fallback is built from package.json, and
+`src/app/version.test.ts` fails if package, Tauri, desktop crate,
+workspace, or frontend versions differ. Cargo 102, pnpm 180.
+Screenshot: docs/screenshots/settings-app-updates-v082.png.
+Report: phase-reports/2026-12-30-version-source.md. Owner Mac retest:
+update to v0.8.2 and confirm Settings/drawer/App health show v0.8.2.
+
 
 v0.8.1 commission calculation choice (TASK-472, DONE):
 Settings, Arot Per product (item rate, then farmer, then default, line

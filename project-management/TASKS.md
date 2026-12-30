@@ -418,3 +418,14 @@ For each substantial task, add or link a detail section:
   profit/profile/item totals reconcile. Evidence:
   phase-reports/2026-12-30-commission-modes.md,
   docs/screenshots/commission-*.png. Cargo 102, pnpm 177. Released in v0.8.1; owner Mac retest pending.
+
+- [x] TASK-473 `DONE` - Stale displayed version fix: owner screenshot
+  showed Settings, App updates "latest version (v0.6.0)" on v0.8.1.
+  Infrastructure crate version had stayed 0.6.0, so diagnostics,
+  backup manifest, and PDF default were stale; login and updater
+  comparison already used the real Tauri version. Workspace crates
+  inherit one root version, frontend fallback comes from
+  package.json, guard test compares package/Tauri/desktop/workspace/
+  frontend. Evidence: phase-reports/2026-12-30-version-source.md,
+  docs/screenshots/settings-app-updates-v082.png. Cargo 102,
+  pnpm 180. Released in v0.8.2; owner Mac retest pending.

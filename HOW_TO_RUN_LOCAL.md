@@ -218,8 +218,10 @@ Full detail is in `docs/UPDATER.md`. Short version for an agent:
 
 - The app checks `https://github.com/rafixox/bazar-ledger/releases/latest/download/latest.json`
   and only installs an update when the user clicks Update now.
-- To publish: bump the version in `src-tauri/tauri.conf.json`,
-  `package.json`, and the Cargo package versions so they match,
+- To publish: bump the same version in `package.json`,
+  `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and the root
+  `Cargo.toml` `[workspace.package]` version (workspace crates inherit
+  it), then run `pnpm test src/app/version.test.ts`,
   commit, push a tag like `v0.2.0`, wait for the Release workflow to
   create the draft release, check the assets and `latest.json`, then
   publish the draft.

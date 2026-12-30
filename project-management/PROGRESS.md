@@ -1,6 +1,21 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.8.1 commission modes)
+Last updated: 2026-12-30 (v0.8.2 stale version label fix)
+
+## 2026-12-30 stale displayed version fix (v0.8.2)
+
+Owner screenshot: Settings, App updates said latest version v0.6.0
+while the installed app was v0.8.1 with Arot and commission mode.
+Audit of every `CARGO_PKG_VERSION`: infrastructure diagnostics,
+backup manifest, and PDF default were stale 0.6.0; desktop PDF and
+cloud manifest were real; login and updater comparison already used
+the real Tauri version. Fix: one workspace version inherited by
+domain/application/infrastructure, package/Tauri/desktop bumped to
+0.8.2, frontend fallback from package.json instead of hardcoded
+0.2.3/0.3.0, guard test compares every source. Cargo fmt/clippy/test
+102, pnpm lint/test 180/build, Tauri cargo check green. Screenshot
+docs/screenshots/settings-app-updates-v082.png shows v0.8.2.
+Report: phase-reports/2026-12-30-version-source.md.
 
 ## 2026-12-30 commission per product or full sale (v0.8.1)
 

@@ -21,6 +21,7 @@ import {
   todayIso,
   type Locale,
 } from "../shared/i18n/messages";
+import { APP_VERSION } from "../shared/appVersion";
 import { CustomTheme } from "../shared/theme/CustomTheme";
 import { UpdateSettings } from "../shared/update/UpdateSettings";
 import {
@@ -587,7 +588,7 @@ export function App() {
                 className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
                 aria-hidden="true"
               />
-              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{localizeDigits(diagnostics?.app_version ?? "0.2.3")}
+              {t.database}: {diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v{localizeDigits(diagnostics?.app_version ?? APP_VERSION)}
             </p>
           </div>
         ) : (
@@ -605,7 +606,7 @@ export function App() {
             <span
               className={`status-dot ${diagnostics ? (diagnostics.database_healthy ? "ok" : "bad") : "unknown"}`}
               role="img"
-              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${localizeDigits(diagnostics?.app_version ?? "0.2.3")}`}
+              title={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable} · v${localizeDigits(diagnostics?.app_version ?? APP_VERSION)}`}
               aria-label={`${t.database}: ${diagnostics ? (diagnostics.database_healthy ? t.healthy : t.unavailable) : t.unavailable}`}
             />
           </div>
@@ -1135,7 +1136,7 @@ export function App() {
               )}
               {settingsTab === "updates" && (
                 <section className="settings-panel" id="settings-panel-updates" role="tabpanel" aria-labelledby="settings-tab-updates">
-                  <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? "0.3.0"} visible={settingsOpen} onAvailableChange={setUpdateWaiting} />
+                  <UpdateSettings t={t} currentVersion={diagnostics?.app_version ?? APP_VERSION} visible={settingsOpen} onAvailableChange={setUpdateWaiting} />
                 </section>
               )}
               {settingsTab === "shortcuts" && (

@@ -14,9 +14,13 @@
 
 ## Immediate (2026-12-30)
 
-TASK-472 commission calculation choice (Per product or Full sale)
-released in v0.8.1. Sebastian Mac retest pending. He sets commission mode/rates and bazar khajna
-rates/recipient in Settings -> Arot; defaults off/0, mode per product.
+TASK-473 stale displayed version fix released in v0.8.2. Sebastian
+Mac retest: update in-app, open Settings -> App updates and confirm
+v0.8.2, check drawer status and Reports/App health version. His
+v0.8.1 install was already new; only the label was stale. Then
+TASK-472 commission modes retest: he sets commission mode/rates and
+bazar khajna rates/recipient in Settings -> Arot; defaults off/0,
+mode per product.
 
 ## Product shape (do not regress)
 

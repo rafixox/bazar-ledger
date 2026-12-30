@@ -65,8 +65,11 @@ updates are still signature-checked by the updater key.
 
 ## Publishing a release
 
-1. Bump the version in `src-tauri/tauri.conf.json`, `package.json`,
-   and the Cargo workspace package versions. Keep them the same.
+1. Bump the same version in `package.json`,
+   `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and the root
+   `Cargo.toml` `[workspace.package]` version. The domain, application,
+   and infrastructure crates inherit that workspace version. Run
+   `pnpm test src/app/version.test.ts`; it fails if any version differs.
 2. Commit, then push a tag like `v0.2.0`.
 3. The Release workflow builds Linux, macOS, and Windows installers,
    signs the updater bundles, and creates a draft GitHub release with
