@@ -51,3 +51,13 @@ breakpoints, card fallback only in the 35rem block, no 760px
 window card rule, and the maximized-panel rule.
 
 Owner Mac retest pending.
+
+Release evidence: commit 4b6decc, CI 53267150614 success,
+release workflow 53267328812 success, v0.8.7 published Latest,
+updater latest.json 0.8.7 with 11 platforms, 11 signed.
+Cargo workspace, clippy, fmt green; frontend lint, typecheck,
+198 tests, build, Tauri check green. Mac DMG 22,404,278 bytes
+SHA-256 0d86e304dae5f2564bf2c48ff3a2e23a60d2cea4392a3e904495ae83c345c85d;
+Windows setup 7,500,050 bytes SHA-256
+5677f973b9e1f12b40c3a9dbb4f1739221ae885e3c977ac277eba0591891ea85.
+Both OS-unsigned (BLK-012).
