@@ -10,7 +10,15 @@ sync two ways decimal-safe, Add updates summary/farmer net, unadded
 changes block Save sale, applied percent recalculates on line
 change and applied amount stays fixed. Cargo 107, frontend 204.
 Report: phase-reports/2027-01-02-inline-commission.md.
-Released in v0.8.8; owner Mac retest pending.
+Released in v0.8.8 (commit 45a5d22; CI 53277326916 success;
+Release 53277549548 success on attempt 2 after macOS queue
+cancelled once and failed jobs reran; published Latest
+2027-01-02T09:46:23Z; updater latest.json 0.8.8, 11 platforms,
+11 signed; Mac DMG 22,406,988 bytes SHA-256
+bc66463d79068e154cd35fa258d3b749a0b13b1d0e16dd1de384917a567d7756;
+Windows setup 7,508,723 bytes SHA-256
+18a6820b0e5bf56621a027edd65b22281c54fe7fe24c625da00180e3b96a5ad9;
+both OS-unsigned, BLK-012). Owner Mac retest pending.
 
 ## Previous (2027-01-02)
 

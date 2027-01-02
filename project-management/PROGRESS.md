@@ -9,8 +9,11 @@ with Add commission, Settings prefill, per-kg equivalent percent,
 two-way decimal sync, bounds, zero, pending guard, line-change
 recalculation, Bangla digits, screenshots EN/Bangla dark/small
 Extra. Cargo 107, frontend 204. Report:
-phase-reports/2027-01-02-inline-commission.md. Owner Mac retest
-pending.
+phase-reports/2027-01-02-inline-commission.md. Commit 45a5d22;
+CI 53277326916 success; Release 53277549548 success attempt 2
+(macOS queue cancelled once, failed jobs reran); v0.8.8 published
+Latest 2027-01-02T09:46:23Z; updater 0.8.8, 11 platforms, 11
+signed. Owner Mac retest pending.
 
 ## 2027-01-02 ledger panel density (v0.8.7)
 

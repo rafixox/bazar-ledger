@@ -515,4 +515,7 @@ For each substantial task, add or link a detail section:
   Cargo 107, frontend 204, screenshots
   docs/screenshots/commission-inline-*.png. Evidence:
   phase-reports/2027-01-02-inline-commission.md. Released in
-  v0.8.8; owner Mac retest pending.
+  v0.8.8 (commit 45a5d22; CI 53277326916 success; Release
+  53277549548 success attempt 2 after macOS queue cancel/rerun;
+  published Latest; updater 0.8.8, 11 signed); owner Mac retest
+  pending.

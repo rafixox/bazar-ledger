@@ -39,4 +39,18 @@ amount.
   docs/screenshots/commission-inline-english.png,
   commission-inline-bangla-dark.png,
   commission-inline-small-extra.png.
-- Owner Mac retest pending after release.
+- Commit 45a5d22 pushed to main; tag v0.8.8 pushed.
+- CI 53277326916 completed success.
+- Release 53277549548: Linux and Windows succeeded first attempt;
+  macOS queue cancelled after 15 minutes; failed jobs reran and
+  attempt 2 completed success (macOS, Linux, Windows).
+- GitHub release v0.8.8 published Latest 2027-01-02T09:46:23Z:
+  https://github.com/rafixox/bazar-ledger/releases/tag/v0.8.8
+- Public updater latest.json verified: version 0.8.8, 11
+  platforms, 11 signed entries.
+- Mac DMG downloaded: 22,406,988 bytes, SHA-256
+  bc66463d79068e154cd35fa258d3b749a0b13b1d0e16dd1de384917a567d7756.
+- Windows setup downloaded: 7,508,723 bytes, SHA-256
+  18a6820b0e5bf56621a027edd65b22281c54fe7fe24c625da00180e3b96a5ad9.
+- Both installers OS-unsigned; BLK-012 unchanged.
+- Owner Mac retest pending.
