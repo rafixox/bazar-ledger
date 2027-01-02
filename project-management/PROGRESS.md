@@ -1,6 +1,16 @@
 # Project Progress
 
-Last updated: 2027-01-02 (v0.8.7 ledger panel density)
+Last updated: 2027-01-02 (v0.8.8 inline commission)
+
+## 2027-01-02 inline commission (v0.8.8)
+
+TASK-480 DONE: no commission dialog; inline percent/amount fields
+with Add commission, Settings prefill, per-kg equivalent percent,
+two-way decimal sync, bounds, zero, pending guard, line-change
+recalculation, Bangla digits, screenshots EN/Bangla dark/small
+Extra. Cargo 107, frontend 204. Report:
+phase-reports/2027-01-02-inline-commission.md. Owner Mac retest
+pending.
 
 ## 2027-01-02 ledger panel density (v0.8.7)
 

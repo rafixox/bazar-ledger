@@ -1,5 +1,12 @@
 # Change Log
 
+## 2027-01-02 - v0.8.8 inline commission
+
+- No commission dialog. New sale percent and amount fields update
+  each other live beside Add commission; Settings rate prefills,
+  per-kg shows equivalent percent, unadded changes are marked and
+  block Save sale.
+
 ## 2026-12-30 - v0.8.5 PDF compactness CI fix
 
 - Party ledger PDFs no longer balloon around midday: the date

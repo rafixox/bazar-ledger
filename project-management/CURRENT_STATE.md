@@ -1,7 +1,18 @@
 # Current Project State
 
-Last updated: 2027-01-02 (v0.8.7 ledger panel density)
+Last updated: 2027-01-02 (v0.8.8 inline commission)
 ## Latest (2027-01-02)
+
+Inline commission (TASK-480): Adjust dialog removed. New sale shows
+Commission (%) and Commission amount fields plus Add commission;
+Settings percent prefills, per-kg shows equivalent percent, fields
+sync two ways decimal-safe, Add updates summary/farmer net, unadded
+changes block Save sale, applied percent recalculates on line
+change and applied amount stays fixed. Cargo 107, frontend 204.
+Report: phase-reports/2027-01-02-inline-commission.md.
+Released in v0.8.8; owner Mac retest pending.
+
+## Previous (2027-01-02)
 
 Ledger panel density (TASK-479): owner screenshot showed huge
 stacked ledger cards at normal width. Card fallback moved from an

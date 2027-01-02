@@ -7,6 +7,7 @@ import {
   type PartyKind,
   type Sale,
   type SaleDraft,
+  type ArotSettings,
   type SalePreview,
   type Unit,
 } from "../../shared/api/client";
@@ -33,8 +34,15 @@ import {
   type TimeFormatPreference,
 } from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
-import { commissionDetailLabel } from "../../shared/arot/commission";
-import { InputDialog } from "../../shared/ui/InputDialog";
+import {
+  commissionAmountFromPercent,
+  commissionDetailLabel,
+  commissionExceedsGross,
+  commissionPercentExceeds100,
+  commissionPercentFromAmount,
+  grossFromSaleLines,
+  normalizeCommissionAmount,
+} from "../../shared/arot/commission";
 import { TextField } from "../../shared/validation/Field";
 import { useValidation } from "../../shared/validation/useValidation";
 import {
@@ -102,6 +110,9 @@ function draftSnapshot(values: {
   date: string;
   note: string;
   manualCommission: string;
+  commissionPercent: string;
+  commissionAmount: string;
+  commissionPending: boolean;
   lines: Array<{ itemId: string; unitId: string; quantity: string; unitPrice: string; manualPrice: boolean }>;
 }): string {
   return JSON.stringify(values);
@@ -147,8 +158,12 @@ export function SaleEntry({
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const [manualCommission, setManualCommission] = useState("");
   const [manualReason, setManualReason] = useState("");
-  const [adjustOpen, setAdjustOpen] = useState(false);
-  const [adjustAmount, setAdjustAmount] = useState("");
+  const [arotSettings, setArotSettings] = useState<ArotSettings | null>(null);
+  const [commissionPercent, setCommissionPercent] = useState("");
+  const [commissionAmount, setCommissionAmount] = useState("");
+  const [commissionIntent, setCommissionIntent] = useState<"percent" | "amount" | null>(null);
+  const [commissionTouched, setCommissionTouched] = useState(false);
+  const [commissionPending, setCommissionPending] = useState(false);
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const [drafts, setDrafts] = useState<SaleDraft[]>([]);
@@ -161,8 +176,6 @@ export function SaleEntry({
   const [pendingResume, setPendingResume] = useState<SaleDraft | null>(null);
   const [discardDraftTarget, setDiscardDraftTarget] = useState<SaleDraft | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
-  const [adjustError, setAdjustError] = useState("");
-  const [adjustSaving, setAdjustSaving] = useState(false);
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
   const validation = useValidation([
@@ -175,7 +188,8 @@ export function SaleEntry({
       `unitPrice-${line.id}`,
     ]),
     "note",
-    "manualCommission",
+    "commissionPercent",
+    "commissionAmount",
   ]);
   const errors: FieldErrors = {
     farmer: requiredSelect(farmerId, "valSelectFarmer"),
@@ -247,6 +261,12 @@ export function SaleEntry({
       setNote(editing.note ?? "");
       setManualCommission(editing.commission_override_amount ?? "");
       setManualReason(editing.commission_override_reason ?? "");
+      const editingAmount = editing.commission_override_amount ?? editing.commission_total ?? "0";
+      setCommissionAmount(normalizeCommissionAmount(editingAmount));
+      setCommissionPercent(commissionPercentFromAmount(editing.total, editingAmount));
+      setCommissionIntent(editing.commission_override_amount ? "amount" : null);
+      setCommissionTouched(false);
+      setCommissionPending(false);
       setLines(
         editing.lines.map((line) =>
           newLine({
@@ -292,12 +312,32 @@ export function SaleEntry({
   }, 0);
 
 
+  const grossExact = grossFromSaleLines(lines);
+  const grossForCommission =
+    parseDecimalInput(grossExact) > 0 ? grossExact : preview?.gross_total ?? editing?.total ?? "0.00";
+  if (commissionPercent.trim() && commissionPercentExceeds100(commissionPercent)) {
+    errors.commissionPercent = "errCommissionPercentTooMuch";
+  }
+  if (
+    commissionAmount.trim() &&
+    parseDecimalInput(grossForCommission) > 0 &&
+    commissionExceedsGross(grossForCommission, commissionAmount)
+  ) {
+    errors.commissionAmount = "errCommissionTooMuch";
+  }
+  if (commissionPending && !errors.commissionAmount) {
+    errors.commissionAmount = "commissionPressAdd";
+  }
+
   const currentSnapshot = draftSnapshot({
     farmerId,
     wholesalerId,
     date,
     note,
     manualCommission,
+    commissionPercent,
+    commissionAmount,
+    commissionPending,
     lines: lines.map((line) => ({
       itemId: line.itemId,
       unitId: line.unitId,
@@ -311,6 +351,7 @@ export function SaleEntry({
     !wholesalerId &&
     !note.trim() &&
     !manualCommission.trim() &&
+    !commissionTouched &&
     lines.every((line) => !line.itemId && !line.unitId && !line.quantity.trim() && !line.unitPrice.trim());
   const formDirty = !editing && !formEmpty && currentSnapshot !== draftBaseline;
 
@@ -329,12 +370,215 @@ export function SaleEntry({
     // discard, and sale refresh the list after their own changes.
   }, [refreshKey]);
 
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let live = true;
+    void api
+      .arotSettings()
+      .then((settings) => {
+        if (live) setArotSettings(settings);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [refreshKey]);
+
+  // Inline commission two-way sync. Untouched fields follow the
+  // Settings/preview commission; typed fields update each other;
+  // an applied percent recalculates when lines change, while an
+  // applied amount stays fixed and its percent equivalent updates.
+  useEffect(() => {
+    const gross = grossForCommission;
+    const hasGross = parseDecimalInput(gross) > 0;
+    if (manualCommission.trim() && !commissionPending) {
+      if (commissionIntent === "percent" && hasGross && commissionPercent.trim()) {
+        const amount = commissionAmountFromPercent(gross, commissionPercent);
+        if (amount && amount !== commissionAmount) setCommissionAmount(amount);
+        if (amount && amount !== manualCommission) setManualCommission(amount);
+      } else if (commissionIntent === "amount" && hasGross) {
+        const percent = commissionPercentFromAmount(gross, manualCommission);
+        if (percent !== commissionPercent) setCommissionPercent(percent);
+      }
+      return;
+    }
+    if (commissionTouched || commissionPending) {
+      if (!hasGross) return;
+      if (commissionIntent === "percent" && commissionPercent.trim()) {
+        const amount = commissionAmountFromPercent(gross, commissionPercent);
+        if (amount !== commissionAmount) setCommissionAmount(amount);
+      } else if (commissionIntent === "amount" && commissionAmount.trim()) {
+        const percent = commissionPercentFromAmount(gross, commissionAmount);
+        if (percent !== commissionPercent) setCommissionPercent(percent);
+      }
+      return;
+    }
+    if (preview) {
+      const amount = normalizeCommissionAmount(preview.commission_total);
+      const percent =
+        preview.commission_mode === "full_sale" && preview.commission_basis === "percent" && preview.commission_rate
+          ? preview.commission_rate
+          : commissionPercentFromAmount(preview.gross_total, amount);
+      if (amount !== commissionAmount) setCommissionAmount(amount);
+      if (percent !== commissionPercent) setCommissionPercent(percent);
+      return;
+    }
+    if (!arotSettings || editing) return;
+    if (!arotSettings.commission_enabled) {
+      if (commissionPercent !== "0") setCommissionPercent("0");
+      if (commissionAmount !== "0.00") setCommissionAmount("0.00");
+    } else if (arotSettings.commission_basis === "percent") {
+      if (commissionPercent !== arotSettings.commission_rate) {
+        setCommissionPercent(arotSettings.commission_rate);
+      }
+      const amount = hasGross
+        ? commissionAmountFromPercent(gross, arotSettings.commission_rate)
+        : "0.00";
+      if (amount !== commissionAmount) setCommissionAmount(amount);
+    } else if (commissionPercent || commissionAmount) {
+      // Per-kg needs the preview amount before an equivalent percent
+      // can be shown; never guess it from gross alone.
+      setCommissionPercent("");
+      setCommissionAmount("");
+    }
+  }, [
+    arotSettings,
+    commissionAmount,
+    commissionIntent,
+    commissionPending,
+    commissionPercent,
+    commissionTouched,
+    editing,
+    grossForCommission,
+    manualCommission,
+    preview,
+  ]);
+
+  function commissionBaselineAmount(): string {
+    if (manualCommission.trim()) return normalizeCommissionAmount(manualCommission);
+    if (preview) return normalizeCommissionAmount(preview.commission_total);
+    if (arotSettings?.commission_enabled && arotSettings.commission_basis === "percent") {
+      return commissionAmountFromPercent(grossForCommission, arotSettings.commission_rate);
+    }
+    return "0.00";
+  }
+
+  function changeCommissionPercent(value: string) {
+    setCommissionTouched(true);
+    setCommissionIntent("percent");
+    setCommissionPercent(value);
+    validation.touch("commissionPercent");
+    if (!value.trim()) {
+      setCommissionAmount("");
+      setCommissionPending(true);
+      return;
+    }
+    const amount = parseDecimalInput(grossForCommission) > 0
+      ? commissionAmountFromPercent(grossForCommission, value)
+      : "";
+    setCommissionAmount(amount);
+    setCommissionPending(!amount || amount !== commissionBaselineAmount());
+  }
+
+  function changeCommissionAmount(value: string) {
+    setCommissionTouched(true);
+    setCommissionIntent("amount");
+    setCommissionAmount(value);
+    validation.touch("commissionAmount");
+    if (!value.trim()) {
+      setCommissionPercent("");
+      setCommissionPending(true);
+      return;
+    }
+    const percent = parseDecimalInput(grossForCommission) > 0
+      ? commissionPercentFromAmount(grossForCommission, value)
+      : "";
+    setCommissionPercent(percent);
+    setCommissionPending(normalizeCommissionAmount(value) !== commissionBaselineAmount());
+  }
+
+  function validateCommissionFields(): boolean {
+    validation.touch("commissionPercent");
+    validation.touch("commissionAmount");
+    if (parseDecimalInput(grossForCommission) <= 0) {
+      notify(t.errCommissionNeedsSale, true);
+      focusField(lines[0] ? `quantity-${lines[0].id}` : "farmer");
+      return false;
+    }
+    if (!commissionPercent.trim() && !commissionAmount.trim()) {
+      notify(t.errCommissionEnter, true);
+      focusField("commissionPercent");
+      return false;
+    }
+    if (commissionPercentExceeds100(commissionPercent)) {
+      notify(t.errCommissionPercentTooMuch, true);
+      focusField("commissionPercent");
+      return false;
+    }
+    if (commissionExceedsGross(grossForCommission, commissionAmount)) {
+      notify(t.errCommissionTooMuch, true);
+      focusField("commissionAmount");
+      return false;
+    }
+    return true;
+  }
+
+  function addCommission() {
+    if (!validateCommissionFields()) {
+      reportActionResult("failure");
+      return;
+    }
+    const amount = normalizeCommissionAmount(commissionAmount || "0");
+    const percent = commissionPercent || commissionPercentFromAmount(grossForCommission, amount);
+    setCommissionAmount(amount);
+    setCommissionPercent(percent);
+    setManualCommission(amount);
+    if (!editing) setManualReason("");
+    setCommissionIntent(
+      commissionIntent ??
+        (arotSettings?.commission_enabled && arotSettings.commission_basis === "percent"
+          ? "percent"
+          : "amount"),
+    );
+    setCommissionTouched(true);
+    setCommissionPending(false);
+    reportActionResult("success");
+    notify(
+      fill(t.commissionAdded, {
+        amount: formatMoney(amount),
+        percent: formatQuantity(percent || "0"),
+      }),
+    );
+  }
+
+  function useSettingsCommission() {
+    setManualCommission("");
+    if (!editing) setManualReason("");
+    setCommissionIntent(null);
+    setCommissionTouched(false);
+    setCommissionPending(false);
+    setPreview(null);
+    setPreviewError("");
+    notify(t.changesSaved, false, undefined, { actionResult: false });
+  }
+
   function clearSaleForm() {
     setFarmerId("");
     setWholesalerId("");
     setNote("");
     setManualCommission("");
     setManualReason("");
+    setCommissionIntent(null);
+    setCommissionTouched(false);
+    setCommissionPending(false);
+    setCommissionPercent(
+      arotSettings?.commission_enabled && arotSettings.commission_basis === "percent"
+        ? arotSettings.commission_rate
+        : arotSettings?.commission_enabled
+          ? ""
+          : "0",
+    );
+    setCommissionAmount("0.00");
     setLines([newLine()]);
     setPreview(null);
     setPreviewError("");
@@ -356,6 +600,10 @@ export function SaleEntry({
       notify(t.desktopRequired, true);
       return false;
     }
+    if (commissionPending && !validateCommissionFields()) return false;
+    const draftManualCommission = commissionPending
+      ? normalizeCommissionAmount(commissionAmount || "0")
+      : manualCommission.trim();
     setSavingDraft(true);
     try {
       const saved = await api.saveSaleDraft({
@@ -364,7 +612,7 @@ export function SaleEntry({
         wholesaler_id: wholesalerId || null,
         business_date: date,
         note: note.trim(),
-        manual_commission: manualCommission.trim(),
+        manual_commission: draftManualCommission,
         lines: lines.map((line) => ({
           item_id: line.itemId || null,
           unit_id: line.unitId || null,
@@ -373,9 +621,32 @@ export function SaleEntry({
           manual_price: line.manualPrice,
         })),
       });
+      if (commissionPending) {
+        setManualCommission(draftManualCommission);
+        setCommissionAmount(draftManualCommission);
+        setCommissionPending(false);
+      }
       setDraftId(saved.id);
       setDraftSavedAt(saved.updated_at);
-      setDraftBaseline(currentSnapshot);
+      setDraftBaseline(
+        draftSnapshot({
+          farmerId,
+          wholesalerId,
+          date,
+          note,
+          manualCommission: draftManualCommission,
+          commissionPercent,
+          commissionAmount: draftManualCommission || commissionAmount,
+          commissionPending: false,
+          lines: lines.map((line) => ({
+            itemId: line.itemId,
+            unitId: line.unitId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            manualPrice: line.manualPrice,
+          })),
+        }),
+      );
       await refreshDrafts();
       notify(
         `${draftId ? t.draftUpdated : t.draftSaved} · ${formatDisplayTime(saved.updated_at, locale, timeFormat)}`,
@@ -419,6 +690,17 @@ export function SaleEntry({
     setNote(draft.note);
     setManualCommission(draft.manual_commission);
     setManualReason("");
+    setCommissionAmount(
+      draft.manual_commission ? normalizeCommissionAmount(draft.manual_commission) : "",
+    );
+    setCommissionPercent(
+      draft.manual_commission
+        ? commissionPercentFromAmount(draft.total, draft.manual_commission)
+        : "",
+    );
+    setCommissionIntent(draft.manual_commission ? "amount" : null);
+    setCommissionTouched(Boolean(draft.manual_commission));
+    setCommissionPending(false);
     setLines(resumedLines);
     setDraftId(draft.id);
     setDraftSavedAt(draft.updated_at);
@@ -429,6 +711,13 @@ export function SaleEntry({
         date: draft.business_date,
         note: draft.note,
         manualCommission: draft.manual_commission,
+        commissionPercent: draft.manual_commission
+          ? commissionPercentFromAmount(draft.total, draft.manual_commission)
+          : "",
+        commissionAmount: draft.manual_commission
+          ? normalizeCommissionAmount(draft.manual_commission)
+          : "",
+        commissionPending: false,
         lines: resumedLines.map((line) => ({
           itemId: line.itemId,
           unitId: line.unitId,
@@ -647,6 +936,17 @@ export function SaleEntry({
       setNote("");
       setManualCommission("");
       setManualReason("");
+      setCommissionIntent(null);
+      setCommissionTouched(false);
+      setCommissionPending(false);
+      setCommissionPercent(
+        arotSettings?.commission_enabled && arotSettings.commission_basis === "percent"
+          ? arotSettings.commission_rate
+          : arotSettings?.commission_enabled
+            ? ""
+            : "0",
+      );
+      setCommissionAmount("0.00");
       setPreview(null);
       setServerField(undefined);
       validation.reset();
@@ -676,6 +976,7 @@ export function SaleEntry({
       (farmerId !== editing.farmer_id ||
         wholesalerId !== editing.wholesaler_id ||
         note !== (editing.note ?? "") ||
+        commissionPending ||
         manualCommission !== (editing.commission_override_amount ?? "") ||
         manualReason !== (editing.commission_override_reason ?? "") ||
         lines.length !== editing.lines.length ||
@@ -890,20 +1191,71 @@ export function SaleEntry({
         {editing?.commission_mode === "full_sale" && (
           <p className="hint">{t.commissionFullSale} · {t.commissionItemRatesIgnored}</p>
         )}
-        <div className="adjust-commission-row">
-          <button
+        <div
+          className="inline-commission"
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              (event.target as HTMLElement).closest('[data-field="commissionPercent"], [data-field="commissionAmount"]')
+            ) {
+              event.preventDefault();
+              event.currentTarget
+                .querySelector<HTMLButtonElement>("[data-add-commission]")
+                ?.click();
+            }
+          }}
+        >
+          <TextField
+            label={t.commissionPercent}
+            field="commissionPercent"
+            numeric="quantity"
+            error={fieldError("commissionPercent")}
+            value={commissionPercent}
+            onBlur={() => validation.touch("commissionPercent")}
+            onChange={changeCommissionPercent}
+          />
+          <TextField
+            label={t.commissionAmount}
+            field="commissionAmount"
+            numeric="money"
+            error={fieldError("commissionAmount")}
+            value={commissionAmount}
+            onBlur={() => validation.touch("commissionAmount")}
+            onChange={changeCommissionAmount}
+          />
+          <ActionButton
             type="button"
-            className="ghost"
-            onClick={() => {
-              setAdjustAmount(manualCommission);
-              setAdjustError("");
-              setAdjustOpen(true);
-            }}
+            className="ghost inline-commission-add"
+            data-add-commission="true"
+            onClick={addCommission}
           >
-            {t.adjustCommission}
-          </button>
+            {t.addCommission}
+          </ActionButton>
+          <p className="hint inline-commission-hint" role="status">
+            {commissionPending
+              ? t.commissionSummaryAfterAdd
+              : manualCommission.trim()
+                ? fill(t.commissionApplied, {
+                    amount: formatMoney(manualCommission),
+                    percent: formatQuantity(commissionPercent || "0"),
+                  })
+                : arotSettings && !arotSettings.commission_enabled
+                  ? t.commissionSettingsOff
+                  : arotSettings?.commission_basis === "per_kg"
+                    ? fill(t.commissionSettingsPerKg, {
+                        rate: formatMoney(arotSettings.commission_rate),
+                      })
+                    : arotSettings?.commission_basis === "percent"
+                      ? fill(t.commissionSettingsPercent, {
+                          rate: formatQuantity(arotSettings.commission_rate),
+                        })
+                      : t.commissionEquivalent}
+            {manualReason ? ` · ${manualReason}` : ""}
+          </p>
           {manualCommission.trim() && (
-            <span className="hint">{t.commission}: {formatMoney(manualCommission)}{manualReason ? ` · ${manualReason}` : ""}</span>
+            <button type="button" className="ghost inline-commission-clear" onClick={useSettingsCommission}>
+              {t.commissionUseSettings}
+            </button>
           )}
         </div>
         {previewError && <p className="notice error" role="alert">{previewError}</p>}
@@ -1287,76 +1639,6 @@ export function SaleEntry({
           onCancel={() => setDiscardDraftTarget(null)}
           onConfirm={() => void discardDraft(discardDraftTarget)}
         />
-      )}
-      {adjustOpen && (
-        <InputDialog
-          t={t}
-          title={t.adjustCommission}
-          subtitle={t.adjustCommissionHelp}
-          primaryLabel={t.saveAdjustment}
-          busy={adjustSaving}
-          onCancel={() => setAdjustOpen(false)}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const amount = parseDecimalInput(adjustAmount);
-            const gross = preview ? parseDecimalInput(preview.gross_total) : total;
-            if (adjustAmount.trim() && (!Number.isFinite(amount) || amount < 0)) {
-              setAdjustError(t.errManualCommissionNegative);
-              reportActionResult("failure");
-              return;
-            }
-            if (adjustAmount.trim() && Number.isFinite(gross) && gross > 0 && amount > gross) {
-              setAdjustError(t.errCommissionTooMuch);
-              reportActionResult("failure");
-              return;
-            }
-            setAdjustError("");
-            if (!adjustAmount.trim()) {
-              setManualCommission("");
-              setManualReason("");
-            } else {
-              setManualCommission(adjustAmount.trim());
-              // Amount only: no reason asked. A historical reason on an
-              // edited sale stays as saved; new adjustments carry none.
-              if (!editing) setManualReason("");
-            }
-            // The adjustment is applied now; keep the dialog briefly
-            // so the primary button check/Done state is visible.
-            setAdjustSaving(true);
-            reportActionResult("success");
-            window.setTimeout(() => {
-              setAdjustSaving(false);
-              setAdjustOpen(false);
-            }, 650);
-          }}
-        >
-          <TextField
-            label={t.manualCommission}
-            field="adjustAmount"
-            numeric="money"
-            autoFocus
-            value={adjustAmount}
-            error={adjustError || undefined}
-            onChange={(value) => { setAdjustAmount(value); setAdjustError(""); }}
-          />
-          {manualCommission.trim() && (
-            <button
-              type="button"
-              className="ghost"
-              disabled={adjustSaving}
-              onClick={() => {
-                setManualCommission("");
-                setManualReason("");
-                setAdjustAmount("");
-                setAdjustError("");
-                setAdjustOpen(false);
-                notify(t.changesSaved, false, undefined, { actionResult: false });
-              }}
-            >
-              {t.clearAdjustment}
-            </button>
-          )}
-        </InputDialog>
       )}
       {editReasonOpen && editing && (
         <ReasonDialog

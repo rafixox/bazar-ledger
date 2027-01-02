@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { messages } from "../../shared/i18n/messages";
+import { messages, setMoneyLocale } from "../../shared/i18n/messages";
 import { api } from "../../shared/api/client";
 import { SaleEntry } from "./SaleEntry";
 
@@ -10,15 +10,27 @@ vi.mock("../../shared/api/client", () => ({
   isDesktop: () => true,
   api: {
     suggestedPrice: vi.fn(async () => null),
-    previewSale: vi.fn(async (input: { commission_mode?: string | null }) => ({
+    arotSettings: vi.fn(async () => ({
+      commission_mode: "per_product",
+      commission_enabled: true,
+      commission_basis: "percent",
+      commission_rate: "5",
+      khajna_enabled: false,
+      khajna_basis: "percent",
+      khajna_rate: "0",
+      khajna_recipient_name: "",
+      khajna_recipient_kind: "samity",
+      revision: 1,
+    })),
+    previewSale: vi.fn(async (input: { commission_mode?: string | null; commission_override_amount?: string | null }) => ({
       gross_total: "4000.00",
       total_kg: "500",
       commission_mode: input.commission_mode ?? "per_product",
       commission_basis: input.commission_mode === "full_sale" ? "percent" : null,
       commission_rate: input.commission_mode === "full_sale" ? "5" : null,
       commission_source: input.commission_mode === "full_sale" ? "global" : "per_product",
-      commission_total: input.commission_mode === "full_sale" ? "200.00" : "1000.00",
-      farmer_net_total: input.commission_mode === "full_sale" ? "3800.00" : "3000.00",
+      commission_total: input.commission_override_amount ?? (input.commission_mode === "full_sale" ? "200.00" : "1000.00"),
+      farmer_net_total: String(4000 - Number(input.commission_override_amount ?? (input.commission_mode === "full_sale" ? "200" : "1000"))),
       khajna_total: "0.00",
       wholesaler_total: "4000.00",
       khajna_basis: null,
@@ -56,6 +68,7 @@ vi.mock("../../shared/api/client", () => ({
 
 afterEach(() => {
   cleanup();
+  setMoneyLocale("en");
 });
 
 const wholesaler = {
@@ -173,7 +186,7 @@ describe("SaleEntry", () => {
     expect(screen.getByText("Select a unit")).toBeTruthy();
   });
 
-  it("counter stays clean: mode in Settings, manual commission only in Adjust dialog", async () => {
+  it("inline commission fields, no dialog, amount edits percent and Add applies", async () => {
     const editing = {
       id: "sale-1",
       farmer_id: farmer.id,
@@ -224,29 +237,33 @@ describe("SaleEntry", () => {
         onCancelEdit={vi.fn()}
       />,
     );
-    // No commission mode selector and no manual fields on the counter.
+    // No commission mode selector and no Adjust dialog on the counter.
     expect(screen.queryByLabelText(/Commission calculation/)).toBeNull();
-    expect(screen.queryByLabelText(/Manual commission/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Adjust commission" })).toBeNull();
+    expect(screen.getByLabelText(/Commission \(%\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/Commission amount/)).toBeTruthy();
     await vi.waitFor(() =>
       expect(screen.getByText(/Commission \(Per product\)/)).toBeTruthy(),
     );
     expect(screen.getAllByText(/Commission \(Per product\)/).length).toBe(1);
-    // Quiet Adjust opens a dialog; amount only, no reason field.
-    fireEvent.click(screen.getByRole("button", { name: "Adjust commission" }));
-    expect(screen.getByRole("dialog", { name: "Adjust commission" })).toBeTruthy();
-    expect(screen.queryByLabelText(/Reason/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "800" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
-    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    // Per-product preview 1000 on gross 4000 prefills equivalent 25%.
     await vi.waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull(),
+      expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("1000.00"),
     );
+    expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("25");
+    expect(screen.queryByLabelText(/Reason/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Commission amount/), { target: { value: "800" } });
+    expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("20");
+    expect(screen.getByText(/not added yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add commission" }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull();
     await vi.waitFor(() =>
       expect(vi.mocked(api.previewSale)).toHaveBeenCalledWith(
         expect.objectContaining({
           editing_sale_id: "sale-1",
           commission_mode: null,
-          commission_override_amount: "800",
+          commission_override_amount: "800.00",
           commission_override_reason: null,
         }),
       ),
@@ -469,21 +486,116 @@ describe("SaleEntry drafts and actions", () => {
     await vi.waitFor(() => expect(api.deleteSaleDraft).toHaveBeenCalledWith("draft-1"));
   });
 
-  it("Adjust commission rejects above gross and accepts 400 on 1517.82", async () => {
+  it("inline commission: Settings percent prefills, two-way sync, bounds, Add 400", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    const notify = vi.fn();
+    renderDraftCounter(notify);
+    // Settings percent 5 prefills before the sale is typed.
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("5"),
+    );
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "12.34" } });
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "123" } });
+    // 5% of 1517.82 = 75.89.
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("75.89"),
+    );
+    // Percent edits amount.
+    fireEvent.change(screen.getByLabelText(/Commission \(%\)/), { target: { value: "10" } });
+    expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("151.78");
+    // Amount edits percent.
+    fireEvent.change(screen.getByLabelText(/Commission amount/), { target: { value: "400" } });
+    expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("26.354");
+    // Above gross rejected under the field, no dialog.
+    fireEvent.change(screen.getByLabelText(/Commission amount/), { target: { value: "1517.83" } });
+    await user.click(screen.getByRole("button", { name: "Add commission" }));
+    expect(await screen.findByText(/Commission cannot be more than the sale total/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Commission amount/), { target: { value: "400" } });
+    await user.click(await screen.findByRole("button", { name: "Add commission" }, { timeout: 3000 }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("Commission added"));
+    expect(screen.getByText(/Added commission: ৳400.00/)).toBeTruthy();
+    // Amount intent stays fixed when lines change; percent equivalent updates.
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "24.68" } });
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("13.177"),
+    );
+    expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("400.00");
+  });
+
+  it("percent intent recalculates on line change; zero allowed; pending blocks save", async () => {
     const user = userEvent.setup();
     vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
     renderDraftCounter();
-    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "12.34" } });
-    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "123" } });
-    await user.click(screen.getByRole("button", { name: "Adjust commission" }));
-    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "1517.83" } });
-    await user.click(screen.getByRole("button", { name: "Save adjustment" }));
-    expect(await screen.findByText(/Commission cannot be more than the sale total/)).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Adjust commission" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "400" } });
-    await user.click(await screen.findByRole("button", { name: "Save adjustment" }, { timeout: 3000 }));
-    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
-    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull());
-    expect(screen.getByText(/Commission: ৳400.00/)).toBeTruthy();
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/Commission \(%\)/) as HTMLInputElement).value).toBe("5"),
+    );
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText(/Commission \(%\)/), { target: { value: "10" } });
+    expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("100.00");
+    // Pending changed commission blocks Save sale with a plain message.
+    await user.click(screen.getByRole("button", { name: "Save sale" }));
+    expect(screen.getAllByText(/Press Add commission/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Add commission" }));
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "20" } });
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("200.00"),
+    );
+    // Zero commission is a real choice.
+    fireEvent.change(screen.getByLabelText(/Commission \(%\)/), { target: { value: "0" } });
+    expect((screen.getByLabelText(/Commission amount/) as HTMLInputElement).value).toBe("0.00");
+    await user.click(await screen.findByRole("button", { name: "Add commission" }, { timeout: 3000 }));
+    expect(screen.getByText(/Added commission: ৳0.00/)).toBeTruthy();
+  });
+
+
+  it("Bangla digits type and display in both commission fields", async () => {
+    setMoneyLocale("bn");
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    render(
+      <SaleEntry
+        t={messages("bn")}
+        locale="bn"
+        date="2027-01-02"
+        farmers={[farmer]}
+        wholesalers={[wholesaler]}
+        items={[item]}
+        units={[unit]}
+        onSaved={vi.fn(async () => undefined)}
+        notify={vi.fn()}
+        editing={null}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect((screen.getByLabelText(/কমিশন \(%\)/) as HTMLInputElement).value).toBe("৫"),
+    );
+    fireEvent.change(screen.getByLabelText(/^পরিমাণ/), { target: { value: "১২.৩৪" } });
+    fireEvent.change(screen.getByLabelText(/একক মূল্য/), { target: { value: "১২৩" } });
+    fireEvent.change(screen.getByLabelText(/কমিশন \(%\)/), { target: { value: "১০" } });
+    expect((screen.getByLabelText(/কমিশনের পরিমাণ/) as HTMLInputElement).value).toBe("১৫১.৭৮");
+    expect(screen.getByRole("button", { name: "কমিশন যোগ করুন" })).toBeTruthy();
+  });
+
+  it("per-kg Settings explains equivalent percent; full-sale editing prefills amount", async () => {
+    vi.mocked(api.arotSettings).mockResolvedValueOnce({
+      commission_mode: "full_sale",
+      commission_enabled: true,
+      commission_basis: "per_kg",
+      commission_rate: "2",
+      khajna_enabled: false,
+      khajna_basis: "percent",
+      khajna_rate: "0",
+      khajna_recipient_name: "",
+      khajna_recipient_kind: "samity",
+      revision: 1,
+    });
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    renderDraftCounter();
+    expect(await screen.findByText(/Settings rate ৳2.00 per kg/)).toBeTruthy();
+    expect(screen.getByText(/same commission as a percent/)).toBeTruthy();
   });
 });

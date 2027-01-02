@@ -220,7 +220,10 @@ Settings has an Arot tab (commission/khajna rates, recipient,
 equations, dhalta-off note). Master data has unit kg, item commission
 override, and a Kg weights tab. New sale shows live line kg and a
 Rust preview: gross, total kg, commission, farmer net, khajna with
-recipient, wholesaler total, plus manual commission with reason.
+recipient, wholesaler total, plus inline commission percent and
+amount fields with Add commission (no dialog, no reason field;
+percent prefills from Settings, per-kg shows equivalent percent,
+fields update each other, unadded changes are marked plainly).
 Reports has a Profit tab; day close and footer show net profit and
 khajna owed. Same tokens: fields 42px, primary 44px, secondary 38px,
 compact 36/37/32px, dense table controls 34px, radius max 4px, no

@@ -228,3 +228,13 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   window-width card rule above 560px. A maximized counter or ledger
   stays maximized in the stacked layout; only split mode stacks
   both panels.
+- Inline commission fields (owner, 2027-01-02): New sale has no
+  Adjust commission dialog. Show commission percent and commission
+  amount text fields inline with an Add commission button. Percent
+  prefills from Settings (per-kg Settings shows the equivalent
+  percent for the sale), percent and amount update each other live
+  with decimal-safe math, Add applies to summary/farmer net, changed
+  but unadded values are marked plainly and block Save sale, an
+  applied percent recalculates when lines change, and an applied
+  amount stays fixed while its percent equivalent updates. No reason
+  field; audit stays automatic.

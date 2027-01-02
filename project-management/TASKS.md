@@ -504,3 +504,15 @@ For each substantial task, add or link a detail section:
   ledger-cards-narrow-panel-bangla.png.
   Evidence: phase-reports/2027-01-02-ledger-panel-density.md.
   Released in v0.8.7; owner Mac retest pending.
+
+- [x] TASK-480 `DONE` - Owner feedback 2027-01-02: no dialog for
+  commission. New sale inline Commission (%) and Commission amount
+  fields with Add commission; Settings percent prefills, per-kg
+  equivalent percent explained, two-way decimal-safe sync, Add
+  updates summary/farmer net, zero/bounds validation, unadded
+  changes block Save sale, applied percent recalculates on line
+  change, applied amount stays fixed, Bangla digits, no reason.
+  Cargo 107, frontend 204, screenshots
+  docs/screenshots/commission-inline-*.png. Evidence:
+  phase-reports/2027-01-02-inline-commission.md. Released in
+  v0.8.8; owner Mac retest pending.

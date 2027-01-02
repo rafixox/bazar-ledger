@@ -142,3 +142,10 @@ table, not huge cards; maximize ledger at about 900px wide shows
 dense rows; drag the split divider narrower and wider, columns
 compact before cards appear; cards only when the ledger panel is
 very narrow; Bangla/English, dark, Extra large text.
+
+## v0.8.8 owner retest
+
+Update in-app; New sale commission percent prefills from Settings,
+type percent and amount both ways, press Add commission, check
+summary and farmer net; change quantity after adding; try amount
+above gross and zero; Bangla, dark, small Extra large.

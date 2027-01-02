@@ -1,7 +1,7 @@
 {
   "name": "bazar-ledger",
   "private": true,
-  "version": "0.8.7",
+  "version": "0.8.8",
   "packageManager": "pnpm@10.15.0",
   "type": "module",
   "scripts": {
