@@ -461,14 +461,17 @@ For each substantial task, add or link a detail section:
   ledger with commission: 7 pages to 3. Evidence:
   phase-reports/2026-12-30-pdf-compact-ci.md. Released in v0.8.5.
 
-- [ ] TASK-477 `IN_PROGRESS` - Owner feedback 2027-01-02: primary
+- [x] TASK-477 `DONE` - Owner feedback 2027-01-02: primary
   button success/failure animation, snackbar top right taller/wider,
   proper localized messages with no raw validation leak, and manual
   commission 400 on gross 1517.82 (Full sale 5 percent, missing kg)
-  investigation. Screenshots, full tests, CI, patch release, and
-  updater verification required before DONE.
+  investigation. Cargo 107, frontend 195, screenshots in
+  docs/screenshots, CI 53252671782 success, release workflow
+  53252822740 success, v0.8.6 published Latest, updater
+  latest.json 0.8.6 with 11 platforms, 11 signed. Owner Mac
+  retest pending.
 
-- [ ] TASK-478 `IN_PROGRESS` - Sale drafts: Save sale primary,
+- [x] TASK-478 `DONE` - Sale drafts: Save sale primary,
   Save draft secondary, quiet Cancel with exact unsaved-discard
   confirmation (empty form silent). Multiple drafts persist in the
   local database across restart and lock, never touch ledger,
@@ -477,3 +480,6 @@ For each substantial task, add or link a detail section:
   discard confirm, stale parties/items/prices revalidate with a
   plain warning, edit-sale stays separate. Bangla/English, keyboard,
   small Extra large, button animation and top-right snackbar apply.
+
+  Released in v0.8.6 with TASK-477 evidence above; owner Mac
+  retest pending.

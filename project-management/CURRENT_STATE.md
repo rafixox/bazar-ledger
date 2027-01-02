@@ -1,7 +1,23 @@
 # Current Project State
 
-Last updated: 2026-12-30 (v0.8.5 PDF compactness CI fix)
-## Latest (2026-12-30)
+Last updated: 2027-01-02 (v0.8.6 button feedback, snackbar, drafts)
+## Latest (2027-01-02)
+
+Button feedback, top-right snackbar, proper messages, sale drafts
+(TASK-477/TASK-478): shared ActionButton Done/Try again, snackbar
+stack top right taller/wider, localized messages with no raw
+validation leak. Commission error root cause was stale preview
+error plus fixed-position inline notice plus double error prefix;
+Rust bounds proven below/equal/above gross, both modes and bases,
+manual 400 on gross 1517.82 saves. Sale drafts schema v13 persist
+locally across restart/lock, no ledger/balance/report/profit
+effect, list dialog, resume/discard confirmations, stale warning.
+Local backups include drafts, cloud strips them. Cargo 107,
+frontend 195. Report:
+phase-reports/2027-01-02-button-snackbar-drafts.md. Owner Mac
+retest pending.
+
+## Previous (2026-12-30)
 
 PDF compactness CI fix (TASK-476, DONE): CI 52750416149 on v0.8.4
 failed pdf_reports (80 rows 3 pages, 152 rows 6 pages) although the
