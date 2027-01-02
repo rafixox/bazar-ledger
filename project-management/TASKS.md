@@ -483,3 +483,24 @@ For each substantial task, add or link a detail section:
 
   Released in v0.8.6 with TASK-477 evidence above; owner Mac
   retest pending.
+
+- [x] TASK-479 `DONE` - Owner screenshot 2027-01-02: live ledger
+  showed huge stacked cards, about 2.5 sales visible, at a normal
+  desktop width. Root cause: the card fallback triggered at a
+  896px ledger panel and maximized ledger was ignored in the
+  stacked layout under 1100px, so the ledger fell below the
+  counter. Fix: ledger density follows panel width; dense table
+  default, compact columns at panel 896px and 672px, stacked
+  cards only at panel 560px or below; maximized counter/ledger
+  stays maximized when stacked (split still stacks both).
+  Payments, master, reports rows audited dense with no card
+  fallback; profile and price tables compact at 900px.
+  Real-app screenshots with fictional dummy data at 1920, 1600,
+  1366, 1100, 900, 800, split, maximized, Extra large, Bangla and
+  English, dark, and narrow-panel cards:
+  docs/screenshots/ledger-dense-900-bangla.png,
+  ledger-dense-split-bangla.png,
+  ledger-dense-extra-large-bangla.png,
+  ledger-cards-narrow-panel-bangla.png.
+  Evidence: phase-reports/2027-01-02-ledger-panel-density.md.
+  Released in v0.8.7; owner Mac retest pending.

@@ -210,7 +210,7 @@ describe("2026-12-27 combined round", () => {
   it("ledger never truncates names, items, or amounts", () => {
     expect(styles).toContain("overflow: visible; text-overflow: clip; white-space: normal;");
     expect(styles).toContain(".ledger-line { display: block;");
-    expect(styles).toContain("@media (max-width: 760px)");
+    expect(styles).toContain("@media (max-width: 560px)");
     expect(styles).toContain("content: attr(data-label);");
   });
 });
@@ -480,5 +480,34 @@ describe("button feedback, snackbar, drafts (2027-01-02)", () => {
     expect(styles).toContain(".draft-dialog { width: min(46rem, 96vw);");
     expect(styles).toContain(".draft-row { grid-template-columns: minmax(0, 1fr); }");
     expect(styles).toContain(".sale-actions button { flex: 1 1 8rem; }");
+  });
+});
+
+describe("ledger panel density (owner screenshot 2027-01-02)", () => {
+  const layer = styles.slice(styles.indexOf("Ledger density follows the panel"));
+  it("dense table first, compact columns, cards only truly narrow panel", () => {
+    expect(layer).toContain(".ledger { container-type: inline-size; }");
+    expect(layer).toContain("@container (max-width: 56rem)");
+    expect(layer).toContain("table-layout: fixed");
+    expect(layer).toContain("@container (max-width: 42rem)");
+    expect(layer).toContain("@container (max-width: 35rem)");
+    // Card fallback lives only in the 35rem block, not at 56rem.
+    const compact = layer.slice(layer.indexOf("@container (max-width: 56rem)"), layer.indexOf("@container (max-width: 35rem)"));
+    expect(compact).not.toContain("display: block; width: 100%");
+    expect(compact).not.toContain(".ledger-table thead { display: none; }");
+    const cards = layer.slice(layer.indexOf("@container (max-width: 35rem)"));
+    expect(cards).toContain(".ledger-table thead { display: none; }");
+    expect(cards).toContain("content: attr(data-label)");
+  });
+  it("no window-width card rule above 560px remains for the ledger", () => {
+    expect(styles).not.toContain("@media (max-width: 760px) {\n  .ledger-table");
+    expect(styles).toContain("@media (max-width: 560px) {\n  .ledger-table thead");
+  });
+  it("profile and price tables compact instead of stacking", () => {
+    expect(layer).toContain(".profile-table, .price-table { font-size:");
+    expect(layer).toContain(".price-table { width: 100%; table-layout: fixed; }");
+    expect(layer).toContain(
+      ".counter-layout.mode-ledger .counter-slot,\n  .counter-layout.mode-counter .ledger-slot { display: none; }",
+    );
   });
 });

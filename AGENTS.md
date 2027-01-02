@@ -221,3 +221,10 @@ Never claim a build, test, deployment, sync, or migration succeeded unless it wa
   Search/filter inputs and the New sale counter workspace stay
   inline. Dialogs trap Tab, Escape/backdrop cancel, focus returns
   to the opener, body scrolls inside only, no visible scrollbar.
+- Ledger density follows panel width (owner, 2027-01-02): the live
+  ledger is a dense table at normal desktop and split-panel widths;
+  columns compact first (panel 896px, then 672px); stacked cards
+  only when the ledger panel itself is 560px or narrower. Never a
+  window-width card rule above 560px. A maximized counter or ledger
+  stays maximized in the stacked layout; only split mode stacks
+  both panels.

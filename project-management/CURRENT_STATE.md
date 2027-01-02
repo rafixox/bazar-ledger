@@ -1,7 +1,19 @@
 # Current Project State
 
-Last updated: 2027-01-02 (v0.8.6 button feedback, snackbar, drafts)
+Last updated: 2027-01-02 (v0.8.7 ledger panel density)
 ## Latest (2027-01-02)
+
+Ledger panel density (TASK-479): owner screenshot showed huge
+stacked ledger cards at normal width. Card fallback moved from an
+896px panel to 560px; columns compact at 896px and 672px panel;
+maximized ledger/counter stays maximized in the stacked layout.
+Payments/master/reports audited dense, profile/price tables
+compact at 900px. Real-app screenshots 1920/1600/1366/1100/900/
+800, split, maximized, Extra large, Bangla/English, dark, narrow
+cards. Report: phase-reports/2027-01-02-ledger-panel-density.md.
+Released in v0.8.7; owner Mac retest pending.
+
+## Previous (2027-01-02)
 
 Button feedback, top-right snackbar, proper messages, sale drafts
 (TASK-477/TASK-478): shared ActionButton Done/Try again, snackbar

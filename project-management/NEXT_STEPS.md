@@ -134,3 +134,11 @@ Cancel asks, empty Cancel silent; Adjust commission 400 on gross
 1517.82 saves, above gross shows Bangla message under the field;
 button Done/Try again; snackbar top right success and error in
 Bangla and English, small window.
+
+## v0.8.7 owner retest
+
+Update in-app; split view at normal Mac window shows dense ledger
+table, not huge cards; maximize ledger at about 900px wide shows
+dense rows; drag the split divider narrower and wider, columns
+compact before cards appear; cards only when the ledger panel is
+very narrow; Bangla/English, dark, Extra large text.

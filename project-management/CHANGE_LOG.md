@@ -383,3 +383,9 @@ change. Not merged, tagged, or released.
   snackbar, proper Bangla/English messages, commission error fix,
   sale drafts (schema v13). See
   phase-reports/2027-01-02-button-snackbar-drafts.md.
+
+- 2027-01-02 v0.8.7: ledger density follows panel width; dense
+  table at normal and split widths, compact columns first, stacked
+  cards only at a 560px-or-narrower ledger panel; maximized ledger
+  stays maximized under 1100px. See
+  phase-reports/2027-01-02-ledger-panel-density.md.

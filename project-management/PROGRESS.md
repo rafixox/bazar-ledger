@@ -1,6 +1,19 @@
 # Project Progress
 
-Last updated: 2026-12-30 (v0.8.4 manual commission reason removed)
+Last updated: 2027-01-02 (v0.8.7 ledger panel density)
+
+## 2027-01-02 ledger panel density (v0.8.7)
+
+TASK-479 DONE: dense ledger table by panel width, compact columns
+at 896px/672px panel, stacked cards only at 560px panel or below,
+maximized panel stays maximized when stacked. Payments, master,
+reports audited dense; profile/price tables compact at 900px.
+Real-app dummy screenshots at 1920, 1600, 1366, 1100, 900, 800,
+split/maximized/Extra large/Bangla/English/dark/narrow cards in
+docs/screenshots/ledger-*.png. Report:
+phase-reports/2027-01-02-ledger-panel-density.md. Owner Mac
+retest pending.
+
 
 ## 2026-12-30 restore preview dialog (v0.8.3)
 

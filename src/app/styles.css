@@ -598,7 +598,7 @@ main > div[hidden] { display: none; }
 @media (min-width: 1501px) {
   .ledger-table th:nth-child(1), .ledger-table td:nth-child(1) { width: 7%; }
   .ledger-table th:nth-child(2), .ledger-table td:nth-child(2) { width: 18%; }
-  .ledger-table th:nth-child(3), .ledger-table td:nth-child(3) { width: 18%; }
+  .ledger-table th:nth-child(3), .ledger-table td:nth-child(3) { width: 15%; }
   .ledger-table th:nth-child(4), .ledger-table td:nth-child(4) { width: 14%; }
   .ledger-table th:nth-child(5), .ledger-table td:nth-child(5) { width: 10%; }
   .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 9%; }
@@ -1729,8 +1729,8 @@ textarea { min-height: calc(var(--control-h) * 2); }
 .cell-datetime { white-space: normal; overflow-wrap: anywhere; }
 .master-row-text, .master-row-meta, .payments-summary-due { overflow-wrap: anywhere; }
 
-/* Small windows: ledger rows become stacked cards with labels. */
-@media (max-width: 760px) {
+/* Truly narrow windows: ledger rows become stacked cards. */
+@media (max-width: 560px) {
   .ledger-table thead { display: none; }
   .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td {
     display: block; width: 100%;
@@ -2811,7 +2811,7 @@ button.party-identity:focus-visible {
   .ledger .ledger-item-filter { flex: 1 1 160px; width: auto; }
   .pagination-range { width: auto; margin-right: auto; }
 }
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   .ledger-table thead { display: none; }
   .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td {
     display: block;
@@ -2892,7 +2892,7 @@ tr.voided .cell-total-amount, li.voided > .row-end strong { text-decoration: lin
 .ledger-table th:nth-child(1), .ledger-table td:nth-child(1),
 .ledger-table th:nth-child(5), .ledger-table td:nth-child(5),
 .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { display: table-cell; }
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   .ledger-table th:nth-child(1), .ledger-table td:nth-child(1),
   .ledger-table th:nth-child(5), .ledger-table td:nth-child(5),
   .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { display: block; }
@@ -2963,7 +2963,7 @@ input, select, textarea, .picker-button, .search-input, button.ghost, .checkbox-
 .ledger-table th:nth-child(5), .ledger-table td:nth-child(5) { width: 14%; }
 .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 9%; }
 .ledger-table .cell-date-main, .ledger-table .cell-datetime small { white-space: nowrap; }
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   .ledger-table .cell-date-main, .ledger-table .cell-datetime small { white-space: normal; }
 }
 .party-name-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: 0; }
@@ -3539,8 +3539,34 @@ textarea { min-height: calc(var(--field-h) * 2); }
 .ledger-facts > span { white-space: nowrap; }
 .ledger-facts > span + span::before { content: "·"; margin-right: var(--space-2); color: var(--muted); }
 
+/* Ledger density follows the panel, not the window (owner
+   screenshot 2027-01-02: huge stacked cards, 2.5 sales visible).
+   Dense table is the default at normal desktop and split-panel
+   widths; columns compact first; stacked cards only when the
+   ledger panel itself is truly narrow (35rem / 560px). */
 .ledger { container-type: inline-size; }
 @container (max-width: 56rem) {
+  .ledger-table { table-layout: fixed; font-size: calc(12.5px * var(--font-scale, 1)); }
+  .ledger-table thead th, .ledger-table tbody td { padding-inline: 4px; }
+  .ledger-table th:nth-child(1), .ledger-table td:nth-child(1) { width: calc(5rem * var(--font-scale, 1)); }
+  .ledger-table th:nth-child(2), .ledger-table td:nth-child(2),
+  .ledger-table th:nth-child(3), .ledger-table td:nth-child(3) { width: 15%; }
+  .ledger-table th:nth-child(4), .ledger-table td:nth-child(4) { width: auto; }
+  .ledger-table th:nth-child(5), .ledger-table td:nth-child(5) { width: calc(6rem * var(--font-scale, 1)); }
+  .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: calc(6.75rem * var(--font-scale, 1)); }
+  .ledger-table .party-identity { gap: 4px; }
+  .ledger-facts > span { white-space: normal; }
+}
+@container (max-width: 42rem) {
+  .ledger-table { font-size: calc(12px * var(--font-scale, 1)); }
+  .ledger-table th:nth-child(1), .ledger-table td:nth-child(1) { width: calc(4.75rem * var(--font-scale, 1)); }
+  .ledger-table th:nth-child(2), .ledger-table td:nth-child(2),
+  .ledger-table th:nth-child(3), .ledger-table td:nth-child(3) { width: 14%; }
+  .ledger-table th:nth-child(5), .ledger-table td:nth-child(5) { width: calc(5.5rem * var(--font-scale, 1)); }
+  .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: calc(6.25rem * var(--font-scale, 1)); }
+  .ledger-table .party-avatar { width: calc((var(--space-4) + var(--space-2)) * var(--font-scale, 1)) !important; height: calc((var(--space-4) + var(--space-2)) * var(--font-scale, 1)) !important; }
+}
+@container (max-width: 35rem) {
   .ledger-table thead { display: none; }
   .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td { display: block; width: 100%; }
   .ledger-table tr { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2); margin-bottom: var(--space-2); background: var(--surface); }
@@ -3551,9 +3577,38 @@ textarea { min-height: calc(var(--field-h) * 2); }
   .ledger-table .cell-actions { text-align: right; width: 100%; }
   .ledger-facts > span { white-space: normal; }
 }
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   .ledger-table th:nth-child(6), .ledger-table td:nth-child(6) { width: 100%; }
   .ledger-facts > span { white-space: normal; }
+}
+/* Other tables audit (2027-01-02): payments, master, reports and
+   profit are dense list rows with no card fallback; profile and
+   price tables compact columns instead of stacking or scrolling. */
+/* Maximized panel stays maximized in the stacked layout too:
+   only split mode stacks both panels (owner screenshot
+   2027-01-02: maximized ledger fell below the counter). */
+@media (max-width: 1100px) {
+  .counter-layout.mode-ledger .counter-slot,
+  .counter-layout.mode-counter .ledger-slot { display: none; }
+}
+@media (max-width: 1400px) {
+  .shell.text-extra-large .counter-layout.mode-ledger .counter-slot,
+  .shell.text-extra-large .counter-layout.mode-counter .ledger-slot { display: none; }
+}
+@media (max-width: 1280px) {
+  .shell.text-large .counter-layout.mode-ledger .counter-slot,
+  .shell.text-large .counter-layout.mode-counter .ledger-slot { display: none; }
+}
+@media (max-width: 900px) {
+  .profile-table, .price-table { font-size: calc(12.5px * var(--font-scale, 1)); }
+  .profile-table th, .profile-table td,
+  .price-table th, .price-table td { padding-inline: 4px; }
+  .profile-sales-table th:nth-child(1), .profile-sales-table td:nth-child(1) { width: 15%; }
+  .profile-sales-table th:nth-child(2), .profile-sales-table td:nth-child(2) { width: 22%; }
+  .profile-sales-table th:nth-child(3), .profile-sales-table td:nth-child(3) { width: 30%; }
+  .profile-sales-table th:nth-child(4), .profile-sales-table td:nth-child(4) { width: 13%; }
+  .profile-sales-table th:nth-child(5), .profile-sales-table td:nth-child(5) { width: 20%; }
+  .price-table { width: 100%; table-layout: fixed; }
 }
 
 /* Price change graph (owner 2026-12-30): custom SVG in the design

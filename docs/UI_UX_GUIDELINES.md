@@ -252,3 +252,14 @@ visible scrollbars, custom controls only, Bangla/English labels.
   time. Resume restores every field and warns plainly when a party,
   item, or unit has gone inactive or merged. Edit sale has no draft
   actions.
+
+## Ledger density by panel width (owner rule, 2027-01-02)
+
+Huge stacked ledger cards at a normal desktop width are a bug.
+The live ledger is a dense table by default; density follows the
+ledger panel width, not the window. Columns compact first at a
+896px panel and again at 672px; stacked cards with full labels
+appear only at a 560px-or-narrower panel. A maximized ledger or
+counter stays maximized at small widths; only split mode stacks
+both panels. Other tables (payments, master, reports, profiles)
+stay dense rows and compact columns instead of card fallbacks.
