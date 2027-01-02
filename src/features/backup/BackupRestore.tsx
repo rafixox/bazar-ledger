@@ -20,6 +20,7 @@ import { useBusy } from "../../shared/ui/useBusy";
 import { BackupRestoreDialog } from "../../shared/backup/BackupPreviewCard";
 import { EmptyState, SectionHeader } from "../../shared/ui/Section";
 import { DownloadIcon, ShieldIcon, UploadIcon } from "../../shared/ui/icons";
+import { ActionButton } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -99,7 +100,7 @@ export function BackupRestore({
           </p>
         </div>
         <div className="action-row">
-          <button
+          <ActionButton
             type="button"
             className="primary"
             disabled={busy}
@@ -107,7 +108,7 @@ export function BackupRestore({
               void run(async () => {
                 const result = await api.backupToFile();
                 if (result) {
-                  notify(`${t.backup}: ${result.path}`, false, {
+                  notify(`${t.backupSaved}: ${result.path}`, false, {
                     label: t.openFile,
                     run: () => void api.openFile(result.path),
                   });
@@ -117,7 +118,7 @@ export function BackupRestore({
             }
           >
             <DownloadIcon size={14} /> {t.backupToFile}
-          </button>
+          </ActionButton>
           <button
             type="button"
             className="ghost"

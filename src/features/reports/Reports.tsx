@@ -43,6 +43,7 @@ import { PartyIdentity } from "../../shared/party/PartyAvatar";
 import { ProfitPanel } from "../arot/ProfitPanel";
 import { PriceHistoryPanel } from "./PriceHistoryPanel";
 import { Tabs, tabId, tabPanelId } from "../../shared/ui/Tabs";
+import { ActionButton } from "../../shared/ui/ActionButton";
 export { BackupPreviewCard } from "../../shared/backup/BackupPreviewCard";
 
 interface Props {
@@ -201,7 +202,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                   ? ` ${t.lastBackup}: ${formatDisplayDateTime(dayClose.last_backup_at, locale, dateFormat, timeFormat)}${dayClose.backup_age_days !== null && dayClose.backup_age_days > 0 ? ` · ${formatCount(dayClose.backup_age_days)} ${t.daysOld}` : ""}`
                   : ""}
               </span>
-              <button
+              <ActionButton
                 type="button"
                 className={dayClose.backup_status === "recent" ? "ghost" : "primary"}
                 disabled={busy}
@@ -213,7 +214,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
                 }
               >
                 <DownloadIcon size={14} /> {t.backupToFile}
-              </button>
+              </ActionButton>
               <button
                 type="button"
                 className="ghost"
@@ -349,7 +350,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
         <DatePicker label={t.from} value={from} onChange={setFrom} locale={locale} dateFormat={dateFormat} todayLabel={t.today} max={to} field="from" error={dateRange(from, to) ? t.valDateRange : undefined} previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         <DatePicker label={t.to} value={to} onChange={setTo} locale={locale} dateFormat={dateFormat} todayLabel={t.today} min={from} field="to" previousMonthLabel={t.previousMonth} nextMonthLabel={t.nextMonth} previousYearLabel={t.previousYear} nextYearLabel={t.nextYear} />
         </div>
-        <button
+        <ActionButton
           className="primary"
           onClick={() =>
             void (async () => {
@@ -362,7 +363,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           }
         >
           {t.itemActivity}
-        </button>
+        </ActionButton>
         <ul className="rows compact-rows">
           {activity.slice(activityPage * pageSize, (activityPage + 1) * pageSize).map((row) => (
             <li key={`${row.item_name}-${row.unit_name}`}>
@@ -419,7 +420,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
         />
         </div>
         <div className="action-row">
-        <button
+        <ActionButton
           className="primary"
           disabled={busy}
           onClick={() => {
@@ -442,7 +443,7 @@ export function Reports({ t, locale, dateFormat, timeFormat, date, dashboard, di
           }}
         >
           {t.partyLedger}
-        </button>
+        </ActionButton>
         <button
           className="ghost"
           disabled={busy || !ledgerParty}

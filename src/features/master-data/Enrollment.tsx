@@ -23,6 +23,7 @@ import {
   type FieldErrors,
 } from "../../shared/validation/validation";
 import { AlertIcon } from "../../shared/ui/icons";
+import { ActionButton } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -161,7 +162,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
           </small>
         </span>
         {party.active ? (
-          <button
+          <ActionButton feedback={false}
             type="button"
             className="primary compact-action"
             onClick={() => {
@@ -175,7 +176,7 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
             }}
           >
             {t.useExisting}
-          </button>
+          </ActionButton>
         ) : (
           <button
             type="button"
@@ -299,9 +300,9 @@ export function Enrollment({ t, locale = "en", dateFormat, kind, date, onEnrolle
         </div>
       )}
       <div className="enroll-actions">
-        <button className="primary" type="submit" disabled={saving || blocked}>
+        <ActionButton className="primary" type="submit" disabled={saving || blocked}>
           {kind === "farmer" ? t.enrollFarmer : t.enrollWholesaler}
-        </button>
+        </ActionButton>
         <button
           className="ghost"
           type="button"

@@ -66,3 +66,17 @@ date range.
   enrolled time show full date and time. Business date, daily
   report date, and date-range pickers stay date only. Internal
   storage, backup files, and CSV stay ISO.
+
+## Proper localized messages (owner, 2027-01-02)
+
+Rust stays the validation authority, but raw backend text never
+reaches the operator. The Tauri boundary emits one error code, and
+the frontend maps audited validation/conflict/domain details to a
+plain sentence in the app language: full Bangla in Bangla UI, full
+English in English UI, no `validation:` prefix, no mixed-language
+leak. SQL, UUID, and storage details stay hidden behind the localized
+headline. Unknown details in Bangla show the Bangla headline only.
+Completed actions say what happened (Sale saved, Draft saved,
+Changes saved), not the button name. A stale preview error clears
+the moment sale inputs change, so corrected values never sit beside
+an old error.

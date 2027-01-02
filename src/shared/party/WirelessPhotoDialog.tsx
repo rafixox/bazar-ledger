@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import type { MessageKey } from "../i18n/messages";
 import { useModalFocus } from "../ui/useModalFocus";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ActionButton } from "../ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -116,9 +117,9 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
               <button type="button" className="ghost danger" disabled={busy} onClick={() => setConfirmDiscard(true)}>
                 {t.discardPhoto}
               </button>
-              <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>
+              <ActionButton type="button" className="primary" disabled={busy} onClick={() => void accept()}>
                 {t.wirelessAccept}
-              </button>
+              </ActionButton>
             </div>
           </>
         ) : state === "expired" || state === "disconnected" ? (
@@ -126,7 +127,7 @@ export function WirelessPhotoDialog({ t, kind, targetId, onAccepted, onClose, no
             <p role="status">{state === "disconnected" ? t.wirelessPhoneDisconnected : t.wirelessExpired}</p>
             <div className="dialog-actions">
               <button type="button" className="ghost" onClick={close}>{t.cancel}</button>
-              <button type="button" className="primary" onClick={() => void start()}>{t.wirelessStartAgain}</button>
+              <ActionButton type="button" className="primary" onClick={() => void start()}>{t.wirelessStartAgain}</ActionButton>
             </div>
           </>
         ) : (

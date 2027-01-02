@@ -60,6 +60,29 @@ export interface SalePreview {
   lines: SalePreviewLine[]; missing_kg_count: number; can_save: boolean;
   warnings: string[];
 }
+export interface SaleDraftLineInput {
+  item_id: string | null; unit_id: string | null;
+  quantity: string; unit_price: string; manual_price: boolean;
+}
+export interface SaleDraftInput {
+  id: string | null; farmer_id: string | null; wholesaler_id: string | null;
+  business_date: string; note: string; manual_commission: string;
+  lines: SaleDraftLineInput[];
+}
+export interface SaleDraftLine {
+  item_id: string | null; item_name: string | null; item_active: boolean;
+  unit_id: string | null; unit_name: string | null; unit_active: boolean;
+  quantity: string; unit_price: string; manual_price: boolean;
+}
+export interface SaleDraft {
+  id: string;
+  farmer_id: string | null; farmer_name: string | null; farmer_code: string | null;
+  farmer_active: boolean; farmer_merged: boolean;
+  wholesaler_id: string | null; wholesaler_name: string | null; wholesaler_code: string | null;
+  wholesaler_active: boolean; wholesaler_merged: boolean;
+  business_date: string; note: string; manual_commission: string;
+  lines: SaleDraftLine[]; total: string; created_at: string; updated_at: string;
+}
 export interface OperatorEntryInput {
   kind: string; category: string; amount: string; business_date: string;
   method: string; reference: string | null; note: string | null;
@@ -212,7 +235,7 @@ export interface Diagnostics {
 export interface BackupCounts {
   parties: number; items: number; sales: number; payments: number; ledger_entries: number;
   farmers: number; wholesalers: number; farmer_payments: number; wholesaler_receipts: number; party_photos: number;
-  receipt_photos?: number; operator_entries?: number; khajna_payouts?: number;
+  receipt_photos?: number; operator_entries?: number; khajna_payouts?: number; sale_drafts?: number;
 }
 export interface BackupSummary {
   counts: BackupCounts; turnover: string; received: string; paid: string;
@@ -462,6 +485,9 @@ export const api = {
     call<KhajnaPayout>("void_khajna_payout", { id, reason }),
   profitReport: (from: string, to: string) =>
     call<ProfitReport>("profit_report", { from, to }),
+  saveSaleDraft: (input: SaleDraftInput) => call<SaleDraft>("save_sale_draft", { input }),
+  listSaleDrafts: () => call<SaleDraft[]>("list_sale_drafts"),
+  deleteSaleDraft: (id: string) => call<void>("delete_sale_draft", { id }),
   recordSale: (input: RecordSaleInput) => call<Sale>("record_sale", { input }),
   listSales: (
     businessDate: string | null,

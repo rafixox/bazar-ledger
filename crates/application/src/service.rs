@@ -3,8 +3,9 @@ use crate::{
     AppError, ArotSettings, AuthStatus, CreateParty, Dashboard, DayClose, Diagnostics, DueFollowUp,
     DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout, KhajnaPayoutInput,
     LedgerEntryView, OperatorEntry, OperatorEntryInput, Page, PartyProfile, PartyView, PaymentView,
-    PriceHistory, PriceRuleView, ProfitReport, RecordPayment, RecordSale, SalePreview,
-    SalePreviewLine, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile, UnitView,
+    PriceHistory, PriceRuleView, ProfitReport, RecordPayment, RecordSale, SaleDraftInput,
+    SaleDraftView, SalePreview, SalePreviewLine, SaleView, SetPriceRule, SetupInput, SetupResult,
+    StoreProfile, UnitView,
 };
 use bazar_domain::{
     resolve_price, ChargeBasis, CommissionMode, Money, Party, PartyKind, Payment, Quantity, Sale,
@@ -543,6 +544,94 @@ impl LedgerService {
                 })
             })
             .cloned())
+    }
+
+    pub fn save_sale_draft(&self, mut input: SaleDraftInput) -> Result<SaleDraftView, AppError> {
+        validate_date(&input.business_date)?;
+        input.note = input.note.trim().to_string();
+        input.manual_commission = input.manual_commission.trim().to_string();
+        if input.note.chars().count() > 500 {
+            return Err(AppError::Validation("note is too long".to_string()));
+        }
+        if input.lines.is_empty() || input.lines.len() > 50 {
+            return Err(AppError::Validation(
+                "draft must have between 1 and 50 lines".to_string(),
+            ));
+        }
+        if !input.manual_commission.is_empty() {
+            let amount = Money::parse(&input.manual_commission)?;
+            if amount.is_negative() {
+                return Err(AppError::Validation(
+                    "manual commission must be 0 or more".to_string(),
+                ));
+            }
+        }
+        let mut has_content = input.farmer_id.is_some()
+            || input.wholesaler_id.is_some()
+            || !input.note.is_empty()
+            || !input.manual_commission.is_empty();
+        for line in &mut input.lines {
+            line.quantity = line.quantity.trim().to_string();
+            line.unit_price = line.unit_price.trim().to_string();
+            if line.quantity.chars().count() > 32 || line.unit_price.chars().count() > 32 {
+                return Err(AppError::Validation("draft number is too long".to_string()));
+            }
+            if !line.quantity.is_empty() {
+                Quantity::parse(&line.quantity)?;
+            }
+            if !line.unit_price.is_empty() {
+                let price = Money::parse(&line.unit_price)?;
+                if price.is_negative() {
+                    return Err(AppError::Validation(
+                        "unit price must not be negative".to_string(),
+                    ));
+                }
+            }
+            has_content |= line.item_id.is_some()
+                || line.unit_id.is_some()
+                || !line.quantity.is_empty()
+                || !line.unit_price.is_empty();
+        }
+        if !has_content {
+            return Err(AppError::Validation("draft is empty".to_string()));
+        }
+        if let Some(id) = input.farmer_id {
+            if self.store.get_party(id)?.kind != PartyKind::Farmer {
+                return Err(AppError::Validation(
+                    "sale requires a farmer and a wholesaler".to_string(),
+                ));
+            }
+        }
+        if let Some(id) = input.wholesaler_id {
+            if self.store.get_party(id)?.kind != PartyKind::Wholesaler {
+                return Err(AppError::Validation(
+                    "sale requires a farmer and a wholesaler".to_string(),
+                ));
+            }
+        }
+        let items = self.store.list_items("")?;
+        let units = self.store.list_units()?;
+        for line in &input.lines {
+            if let Some(id) = line.item_id {
+                if !items.iter().any(|item| item.id == id) {
+                    return Err(AppError::NotFound(format!("item {id}")));
+                }
+            }
+            if let Some(id) = line.unit_id {
+                if !units.iter().any(|unit| unit.id == id) {
+                    return Err(AppError::NotFound(format!("unit {id}")));
+                }
+            }
+        }
+        self.store.save_sale_draft(input)
+    }
+
+    pub fn list_sale_drafts(&self) -> Result<Vec<SaleDraftView>, AppError> {
+        self.store.list_sale_drafts()
+    }
+
+    pub fn delete_sale_draft(&self, id: Uuid) -> Result<(), AppError> {
+        self.store.delete_sale_draft(id)
     }
 
     pub fn record_sale(&self, input: RecordSale) -> Result<SaleView, AppError> {

@@ -48,6 +48,7 @@ import {
   requiredText,
   type FieldErrors,
 } from "../../shared/validation/validation";
+import { ActionButton } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -396,9 +397,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
             }}
           />
         )}
-        <button type="button" className="primary" onClick={openPrimary}>
+        <ActionButton feedback={false} type="button" className="primary" onClick={openPrimary}>
           <PlusIcon size={15} /> {primaryLabel}
-        </button>
+        </ActionButton>
       </div>
 
       {(tab === "farmer" || tab === "wholesaler") && (
@@ -870,9 +871,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
-                  <button className="primary" type="submit" disabled={busy}>
+                  <ActionButton className="primary" type="submit" disabled={busy}>
                     {editingItem ? t.edit : t.addItem}
-                  </button>
+                  </ActionButton>
                 </div>
               </form>
             )}
@@ -944,9 +945,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
-                  <button className="primary" type="submit" disabled={busy}>
+                  <ActionButton className="primary" type="submit" disabled={busy}>
                     {editingUnit ? t.edit : t.addUnit}
-                  </button>
+                  </ActionButton>
                 </div>
               </form>
             )}
@@ -992,7 +993,7 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                 <TextField label={t.kgPerPack} field="kgValue" numeric="quantity" required value={kgValue} onChange={setKgValue} />
                 <div className="dialog-actions">
                   <button type="button" className="ghost" onClick={() => closeDialog()}>{t.cancel}</button>
-                  <button className="primary" type="submit" disabled={busy}>{t.saveKgWeight}</button>
+                  <ActionButton className="primary" type="submit" disabled={busy}>{t.saveKgWeight}</ActionButton>
                 </div>
               </form>
             )}
@@ -1082,9 +1083,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
-                  <button className="primary" type="submit" disabled={busy}>
+                  <ActionButton className="primary" type="submit" disabled={busy}>
                     {t.setPrice}
-                  </button>
+                  </ActionButton>
                 </div>
               </form>
             )}
@@ -1161,9 +1162,9 @@ export function MasterData({ t, locale = "en", dateFormat, date, farmers, wholes
                   <button type="button" className="ghost" onClick={() => closeDialog()}>
                     {t.cancel}
                   </button>
-                  <button type="submit" className="danger-solid" disabled={busy}>
+                  <ActionButton type="submit" className="danger-solid" disabled={busy}>
                     {t.merge}
-                  </button>
+                  </ActionButton>
                 </div>
               </form>
             )}

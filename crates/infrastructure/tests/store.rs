@@ -193,7 +193,7 @@ fn persistence_backup_and_restore() {
         store.backup_to(&backup).expect("backup");
         assert_eq!(
             bazar_infrastructure::backup::verify_backup(&backup).expect("verify"),
-            12
+            13
         );
         service
             .create_party(CreateParty {
@@ -346,7 +346,7 @@ fn schema_v3_migration_drops_sync_tables_and_keeps_business_data() {
     let reopened = SqliteStore::open(&db_path).expect("reopen migrates");
     assert_eq!(
         reopened.diagnostics().expect("diagnostics").schema_version,
-        12
+        13
     );
     assert_eq!(
         reopened.get_party(farmer_id).expect("party survives").name,
@@ -385,7 +385,7 @@ fn backup_file_round_trip_import_and_corruption_safety() {
     let manifest = store_a.export_backup_file(&backup_path).expect("export");
     assert_eq!(manifest.counts.parties, 2);
     assert_eq!(manifest.counts.sales, 1);
-    assert_eq!(manifest.schema_version, 12);
+    assert_eq!(manifest.schema_version, 13);
 
     let store_b = Arc::new(SqliteStore::open(&dir.join("other.db")).expect("store b"));
     let service_b = LedgerService::new(store_b.clone());

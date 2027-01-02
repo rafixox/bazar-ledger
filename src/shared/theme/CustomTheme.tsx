@@ -12,6 +12,7 @@ import {
   parseHex,
   type Hsl,
 } from "./palette";
+import { ActionButton, reportActionResult } from "../ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -318,17 +319,18 @@ export function CustomTheme({ t, customColor, onApply, modeLabel }: Props) {
               )}
             </div>
             <div className="theme-editor-actions">
-              <button
+              <ActionButton
                 type="button"
                 className="primary"
                 disabled={hexError}
                 onClick={() => {
                   onApply(draftHex);
+                  reportActionResult("success");
                   closeDialog();
                 }}
               >
                 {t.apply}
-              </button>
+              </ActionButton>
               <button type="button" className="ghost" onClick={closeDialog}>
                 {t.cancel}
               </button>

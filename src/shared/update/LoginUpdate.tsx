@@ -12,6 +12,7 @@ import {
   shouldOfferUpdate,
   type UpdatePhase,
 } from "./updateState";
+import { ActionButton } from "../ui/ActionButton";
 
 export function LoginUpdate({ t }: { t: Record<MessageKey, string> }) {
   const [version, setVersion] = useState("");
@@ -92,13 +93,13 @@ export function LoginUpdate({ t }: { t: Record<MessageKey, string> }) {
           </strong>
           {phase === "available" && (
             <span className="login-update-actions">
-              <button type="button" className="primary" onClick={() => void install()}>{t.updateNow}</button>
+              <ActionButton type="button" className="primary" onClick={() => void install()}>{t.updateNow}</ActionButton>
               <button type="button" className="ghost" onClick={() => setPhase("idle")}>{t.later}</button>
             </span>
           )}
           {phase === "ready" && (
             <span className="login-update-actions">
-              <button type="button" className="primary" onClick={() => void relaunch()}>{t.restartNow}</button>
+              <ActionButton type="button" className="primary" onClick={() => void relaunch()}>{t.restartNow}</ActionButton>
               <button type="button" className="ghost" onClick={() => setPhase("idle")}>{t.later}</button>
             </span>
           )}

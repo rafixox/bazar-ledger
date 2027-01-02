@@ -125,3 +125,12 @@ Update in-app; edit profile dialog and dirty cancel; advance amount fully visibl
 ## v0.7.3 owner retest
 
 Set prices trash: cancel/Escape keeps price, Delete set price removes, Undo restores. Stop party/item/unit, remove photo, cancel sale/payment, disconnect cloud, reset color, discard dirty dialog: each asks once with exact wording.
+
+## v0.8.6 owner retest
+
+Update in-app; New sale Cancel/Drafts/Save draft/Save sale; save a
+draft, close and reopen the app, resume it, discard one; unsaved
+Cancel asks, empty Cancel silent; Adjust commission 400 on gross
+1517.82 saves, above gross shows Bangla message under the field;
+button Done/Try again; snackbar top right success and error in
+Bangla and English, small window.

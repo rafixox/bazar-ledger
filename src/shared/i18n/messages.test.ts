@@ -56,8 +56,8 @@ describe("i18n", () => {
   });
   it("localizes errors and hides SQL and UUID details", () => {
     const bn = messages("bn");
-    expect(errorText("conflict: item Potato already exists", bn)).toContain(
-      bn.errorConflict,
+    expect(errorText("conflict: item Potato already exists", bn)).toBe(
+      "Potato পণ্য আগেই আছে। দাম ও ইতিহাস একসাথে রাখতে আগের পণ্য ব্যবহার করুন।",
     );
     const storage = errorText(
       "storage: UNIQUE constraint failed: units.market_id, units.name",
@@ -68,6 +68,21 @@ describe("i18n", () => {
     expect(
       errorText("not_found: party 123e4567-e89b-12d3-a456-426614174000", bn),
     ).toBe(bn.errorNotFound);
+  });
+  it("proper localized messages: no raw validation prefix in Bangla or English", () => {
+    const bn = messages("bn");
+    const en = messages("en");
+    const raw = "validation: validation: commission cannot be more than the sale total";
+    expect(errorText(raw, bn)).toBe(bn.errCommissionTooMuch);
+    expect(errorText(raw, bn)).not.toContain("validation");
+    expect(errorText(raw, bn)).not.toContain("commission cannot");
+    expect(errorText(raw, en)).toBe(en.errCommissionTooMuch);
+    expect(errorText("validation: kg weight is missing for Pineapple in Crate; set kg per unit or a pack kg weight before saving", bn)).toContain("Pineapple");
+    expect(errorText("validation: kg weight is missing for Pineapple in Crate; set kg per unit or a pack kg weight before saving", bn)).toContain("কেজি ওজন");
+    expect(errorText("validation: Rahim is inactive and cannot be used in a new sale", bn)).toContain("বন্ধ আছে");
+    expect(errorText("validation: some new English detail", bn)).toBe(bn.errorValidation);
+    expect(errorText("validation: some new English detail", en)).toBe("Some new English detail.");
+    expect(errorText("validation: too many wrong tries; wait 30 seconds and try again", bn)).toContain("৩০");
   });
   it("has no corrupted replacement characters", () => {
     for (const locale of ["en", "bn"] as const) {

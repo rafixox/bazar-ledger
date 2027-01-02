@@ -748,3 +748,58 @@ fn edit_keeps_original_mode_and_cancel_reverses() {
         .expect("profit");
     assert_eq!(report.commission_income.to_string(), "0.00");
 }
+
+#[test]
+#[allow(clippy::panic)]
+fn manual_commission_owner_case_and_bounds_all_modes_bases() {
+    for mode in [CommissionMode::PerProduct, CommissionMode::FullSale] {
+        for basis in [ChargeBasis::Percent, ChargeBasis::PerKg] {
+            let f = fixture();
+            let mut configured = settings_mode(mode, Some((basis, "5")));
+            configured.khajna_enabled = true;
+            configured.khajna_basis = ChargeBasis::Percent;
+            configured.khajna_rate = "1".to_string();
+            configured.khajna_recipient_name = "Dummy Bazar Samity".to_string();
+            f.service
+                .update_arot_settings(configured)
+                .expect("settings");
+            // Owner case: 12.34 crate x 123 = 1517.82, no kg weight for
+            // the pack unit, manual commission 400. Percent settings do
+            // not need kg; a manual amount must also work when the
+            // configured basis is per-kg because the amount is explicit.
+            for amount in ["400", "1517.82"] {
+                let mut input = sale_input(&f, "12.34", "123");
+                input.commission_override_amount = Some(amount.to_string());
+                let preview = f
+                    .service
+                    .preview_sale(input.clone())
+                    .unwrap_or_else(|error| panic!("{mode:?} {basis:?} {amount}: {error}"));
+                assert_eq!(preview.gross_total.to_string(), "1517.82");
+                assert_eq!(
+                    preview.commission_total.to_string(),
+                    if amount == "400" { "400.00" } else { amount }
+                );
+                assert_eq!(preview.khajna_total.to_string(), "15.18");
+                let sale = f
+                    .service
+                    .record_sale(input)
+                    .unwrap_or_else(|error| panic!("save {mode:?} {basis:?} {amount}: {error}"));
+                assert_eq!(sale.commission_total, preview.commission_total);
+                assert_eq!(sale.farmer_net_total, preview.farmer_net_total);
+            }
+            let mut too_much = sale_input(&f, "12.34", "123");
+            too_much.commission_override_amount = Some("1517.83".to_string());
+            let error = f
+                .service
+                .preview_sale(too_much.clone())
+                .expect_err("above gross preview");
+            assert!(
+                error
+                    .to_string()
+                    .contains("commission cannot be more than the sale total"),
+                "{error}"
+            );
+            assert!(f.service.record_sale(too_much).is_err());
+        }
+    }
+}

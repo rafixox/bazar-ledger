@@ -10,6 +10,7 @@ import {
   requiredText,
   type FieldErrors,
 } from "../validation/validation";
+import { ActionButton } from "./ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -156,9 +157,9 @@ export function ReasonDialog({
             >
               {t.cancel}
             </button>
-            <button className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={busy}>
+            <ActionButton className={danger ? "primary danger-solid" : "primary"} type="submit" disabled={busy}>
               {confirmLabel ?? t.confirm}
-            </button>
+            </ActionButton>
           </div>
         </form>
       </div>

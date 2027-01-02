@@ -378,3 +378,8 @@ change. Not merged, tagged, or released.
 - 2026-12-28 v0.7.2: profile edit dialog, wireless QR disconnect/rescan, segmented outline removal, Backup drawer, sign-in restore, instant entry/create-login prompt. See phase-reports/2026-12-28-edit-dialog-backup-drawer.md.
 
 - 2026-12-28 v0.7.3: destructive confirmation audit, exact confirm dialogs, Undo for set price/stopped party/sale line.
+
+- 2027-01-02 v0.8.6: button success/failure animation, top-right
+  snackbar, proper Bangla/English messages, commission error fix,
+  sale drafts (schema v13). See
+  phase-reports/2027-01-02-button-snackbar-drafts.md.

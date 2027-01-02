@@ -4,7 +4,7 @@ use bazar_application::{
     KhajnaPayoutInput, LedgerEntryView, LedgerService, OperatorEntry, OperatorEntryInput, Page,
     PartyPhoto, PartyProfile, PartyView, PaymentView, PriceHistory, PriceRuleView, ProfitReport,
     RecordPayment,
-    RecordSale, SalePreview, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
+    RecordSale, SaleDraftInput, SaleDraftView, SalePreview, SaleView, SetPriceRule, SetupInput, SetupResult, StoreProfile,
     UnitView,
 };
 use bazar_domain::{ChargeBasis, PartyKind};
@@ -119,7 +119,7 @@ fn dialog_title(locale: Option<&str>, english: &str, bangla: &str) -> String {
 }
 
 pub(crate) fn map_error(error: AppError) -> String {
-    format!("{}: {}", error.code(), error)
+    format!("{}: {}", error.code(), error.detail())
 }
 
 #[tauri::command]
@@ -774,6 +774,27 @@ fn profit_report(
 ) -> Result<ProfitReport, String> {
     require_unlocked(&state)?;
     state.service.profit_report(&from, &to).map_err(map_error)
+}
+
+#[tauri::command]
+fn save_sale_draft(
+    state: State<'_, AppState>,
+    input: SaleDraftInput,
+) -> Result<SaleDraftView, String> {
+    require_unlocked(&state)?;
+    state.service.save_sale_draft(input).map_err(map_error)
+}
+
+#[tauri::command]
+fn list_sale_drafts(state: State<'_, AppState>) -> Result<Vec<SaleDraftView>, String> {
+    require_unlocked(&state)?;
+    state.service.list_sale_drafts().map_err(map_error)
+}
+
+#[tauri::command]
+fn delete_sale_draft(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    require_unlocked(&state)?;
+    state.service.delete_sale_draft(id).map_err(map_error)
 }
 
 #[tauri::command]
@@ -1495,6 +1516,9 @@ pub fn run() {
             update_khajna_payout,
             void_khajna_payout,
             profit_report,
+            save_sale_draft,
+            list_sale_drafts,
+            delete_sale_draft,
             record_sale,
             list_sales,
             void_sale,

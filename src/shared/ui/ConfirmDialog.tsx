@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MessageKey } from "../i18n/messages";
 import { useModalFocus } from "./useModalFocus";
+import { ActionButton } from "./ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -60,9 +61,9 @@ export function ConfirmDialog({ t, title, body, confirmLabel, busy = false, onCa
           <button ref={cancelRef} type="button" className="ghost" disabled={busy} onClick={onCancel}>
             {t.cancel}
           </button>
-          <button type="button" className="primary danger-solid" disabled={busy} onClick={onConfirm}>
+          <ActionButton type="button" className="primary danger-solid" disabled={busy} onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>

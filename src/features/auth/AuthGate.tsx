@@ -7,6 +7,7 @@ import { BackupRestoreDialog } from "../../shared/backup/BackupPreviewCard";
 import { LoginUpdate } from "../../shared/update/LoginUpdate";
 import type { DateFormatPreference } from "../../shared/date/dateFormat";
 import type { ThemePreference } from "../../shared/theme/theme";
+import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
 
 type T = Record<MessageKey, string>;
 
@@ -53,6 +54,7 @@ export function AuthGate(props: Props) {
     }
   };
   const fail = (errs: Record<string, string>) => {
+    if (Object.keys(errs).length > 0) reportActionResult("failure");
     setErrors(errs);
     focusFirst(errs);
     return Object.keys(errs).length === 0;
@@ -82,11 +84,12 @@ export function AuthGate(props: Props) {
         username: username.trim(),
         password,
       });
+      reportActionResult("success");
       setPendingStatus(result.status);
       setSavedCode(result.recovery_code);
       setMode("code");
     } catch (error) {
-      setErrors({ form: errorText(error, t) });
+      reportActionResult("failure"); setErrors({ form: errorText(error, t) });
     } finally {
       setBusy(false);
     }
@@ -94,6 +97,7 @@ export function AuthGate(props: Props) {
 
   const doLogin = async () => {
     if (!hasCredentials) {
+      reportActionResult("failure");
       setErrors({ form: t.noAccountSignIn });
       return;
     }
@@ -103,9 +107,9 @@ export function AuthGate(props: Props) {
     if (!fail(errs)) return;
     setBusy(true);
     try {
-      props.onUnlocked(await api.login(username.trim(), password, true));
+      const result = await api.login(username.trim(), password, true); reportActionResult("success"); props.onUnlocked(result);
     } catch (error) {
-      setErrors({ form: errorText(error, t) });
+      reportActionResult("failure"); setErrors({ form: errorText(error, t) });
       setPassword("");
     } finally {
       setBusy(false);
@@ -123,11 +127,12 @@ export function AuthGate(props: Props) {
         recoveryCode.trim(),
         password,
       );
+      reportActionResult("success");
       setPendingStatus(null);
       setSavedCode(result.recovery_code);
       setMode("code");
     } catch (error) {
-      setErrors({ form: errorText(error, t) });
+      reportActionResult("failure"); setErrors({ form: errorText(error, t) });
     } finally {
       setBusy(false);
     }
@@ -245,7 +250,7 @@ export function AuthGate(props: Props) {
             </button>
           )}
           {mode === "code" ? (
-            <button
+            <ActionButton feedback={false}
               type="button"
               className="primary auth-primary"
               onClick={() => {
@@ -254,11 +259,11 @@ export function AuthGate(props: Props) {
               }}
             >
               {t.recoverySavedButton}
-            </button>
+            </ActionButton>
           ) : (
-            <button type="submit" className="primary auth-primary" disabled={busy}>
+            <ActionButton type="submit" className="primary auth-primary" disabled={busy}>
               {mode === "login" ? t.loginButton : mode === "create" ? t.createLogin : t.resetPassword}
-            </button>
+            </ActionButton>
           )}
         </div>
 

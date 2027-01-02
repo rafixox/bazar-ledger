@@ -2,8 +2,8 @@ use crate::{
     AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
     DuplicateCheck, ItemActivity, ItemUnitKg, ItemView, KhajnaPayout, KhajnaPayoutInput,
     LedgerEntryView, LoginResult, OperatorEntry, OperatorEntryInput, Page, PartyPhoto,
-    PartyProfile, PartyView, PaymentView, PriceHistory, PriceRuleView, ProfitReport, SaleView,
-    SetupInput, SetupResult, StoreProfile, UnitView,
+    PartyProfile, PartyView, PaymentView, PriceHistory, PriceRuleView, ProfitReport,
+    SaleDraftInput, SaleDraftView, SaleView, SetupInput, SetupResult, StoreProfile, UnitView,
 };
 use bazar_domain::{ChargeBasis, Money, Party, PartyKind, Payment, PriceRule, Sale, Weight};
 use uuid::Uuid;
@@ -133,6 +133,9 @@ pub trait Store: Send + Sync {
     fn item_name(&self, id: Uuid) -> Result<String, AppError>;
     fn unit_name(&self, id: Uuid) -> Result<String, AppError>;
     fn get_sale(&self, id: Uuid) -> Result<SaleView, AppError>;
+    fn save_sale_draft(&self, input: SaleDraftInput) -> Result<SaleDraftView, AppError>;
+    fn list_sale_drafts(&self) -> Result<Vec<SaleDraftView>, AppError>;
+    fn delete_sale_draft(&self, id: Uuid) -> Result<(), AppError>;
     fn post_sale(
         &self,
         sale: Sale,

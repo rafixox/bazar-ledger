@@ -15,6 +15,16 @@ pub enum AppError {
     Storage(String),
 }
 impl AppError {
+    pub fn detail(&self) -> String {
+        match self {
+            Self::Domain(error) => error.to_string(),
+            Self::NotFound(detail)
+            | Self::Validation(detail)
+            | Self::Conflict(detail)
+            | Self::Storage(detail) => detail.clone(),
+        }
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             Self::Domain(_) => "domain",

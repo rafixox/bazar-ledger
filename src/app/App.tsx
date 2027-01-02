@@ -78,6 +78,8 @@ import {
   XIcon,
 } from "../shared/ui/icons";
 import type { PartyKind } from "../shared/api/client";
+import { SnackbarStack, type SnackbarKind, type SnackbarNotice } from "../shared/ui/Snackbar";
+import { ActionButton, reportActionResult } from "../shared/ui/ActionButton";
 
 type View = "counter" | "master" | "payments" | "reports" | "backup";
 type PanelMode = "split" | "counter" | "ledger";
@@ -142,7 +144,8 @@ export function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [copyFallback, setCopyFallback] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; error: boolean; action?: { label: string; run: () => void } | undefined } | null>(null);
+  const [notices, setNotices] = useState<SnackbarNotice[]>([]);
+  const noticeIdRef = useRef(0);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const dateBeforeEditRef = useRef<string | null>(null);
   const [layout, setLayout] = useState(storedLayout);
@@ -224,8 +227,22 @@ export function App() {
     );
   };
 
-  const notify = useCallback((text: string, error = false, action?: { label: string; run: () => void }) => {
-    setNotice({ text, error, action });
+  const notify = useCallback((
+    text: string,
+    error = false,
+    action?: { label: string; run: () => void },
+    options?: { kind?: SnackbarKind; actionResult?: boolean },
+  ) => {
+    const kind = options?.kind ?? (error ? "error" : "success");
+    if (options?.actionResult !== false && kind !== "info") {
+      reportActionResult(kind === "error" ? "failure" : "success");
+    }
+    noticeIdRef.current += 1;
+    const notice: SnackbarNotice = { id: noticeIdRef.current, text, kind, action };
+    setNotices((current) => [...current.slice(-2), notice]);
+  }, []);
+  const dismissNotice = useCallback((id: number) => {
+    setNotices((current) => current.filter((notice) => notice.id !== id));
   }, []);
 
   useEffect(() => {
@@ -235,15 +252,6 @@ export function App() {
     window.addEventListener("bazar-copy-fallback", onCopyFallback);
     return () => window.removeEventListener("bazar-copy-fallback", onCopyFallback);
   }, []);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(
-      () => setNotice(null),
-      notice.error ? 12000 : 5000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const autoDateRef = useRef(todayIso());
   useEffect(() => {
@@ -283,7 +291,7 @@ export function App() {
     setRefreshKey((key) => key + 1);
     const failed = results.find((result) => result.status === "rejected");
     if (failed && failed.status === "rejected") {
-      notify(errorText(failed.reason, messages(locale)), true);
+      notify(errorText(failed.reason, messages(locale)), true, undefined, { actionResult: false });
     }
   }, [date, locale, notify, unlocked]);
 
@@ -634,21 +642,7 @@ export function App() {
         </div>
 
       {!isDesktop() && <div className="notice error" role="alert">{t.desktopRequired}</div>}
-      {notice && (
-        <div className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
-          <span className="notice-icon" aria-hidden="true">{notice.error ? "!" : "✓"}</span>
-          <span className="notice-text">{notice.text}</span>
-          {notice.action && (
-            <button type="button" className="notice-action" onClick={() => { notice.action?.run(); setNotice(null); }}>
-              {notice.action.label}
-            </button>
-          )}
-          <button type="button" className="notice-close" aria-label={t.dismiss} title={t.dismiss} onClick={() => setNotice(null)}>
-            <XIcon size={13} />
-          </button>
-        </div>
-      )}
-
+      <SnackbarStack notices={notices} dismissLabel={t.dismiss} onDismiss={dismissNotice} />
       {confirmDiscardSettings && (
         <ConfirmDialog
           t={t}
@@ -668,7 +662,7 @@ export function App() {
             <h3>{t.copyFailed}</h3>
             <textarea className="copy-fallback" readOnly value={copyFallback} rows={10} autoFocus onFocus={(event) => event.target.select()} />
             <div className="dialog-actions">
-              <button type="button" className="primary" onClick={() => setCopyFallback(null)}>{t.cancel}</button>
+              <ActionButton type="button" className="primary" onClick={() => setCopyFallback(null)}>{t.cancel}</ActionButton>
             </div>
           </div>
         </div>
@@ -704,6 +698,7 @@ export function App() {
                 t={t}
                 locale={locale}
                 dateFormat={dateFormat}
+                timeFormat={timeFormat}
                 date={date}
                 farmers={farmers}
                 wholesalers={wholesalers}
@@ -712,6 +707,8 @@ export function App() {
                 onSaved={refresh}
                 notify={notify}
                 editing={editingSale}
+                onResumeDraftDate={setDate}
+                refreshKey={refreshKey}
                 onCancelEdit={() => {
                   setEditingSale(null);
                   if (dateBeforeEditRef.current) {
@@ -1038,7 +1035,7 @@ export function App() {
               )}
               {settingsTab === "arot" && (
                 <section className="settings-panel" id="settings-panel-arot" role="tabpanel" aria-labelledby="settings-tab-arot">
-                  <ArotSettings t={t} notify={notify} />
+                  <ArotSettings t={t} notify={notify} onSaved={refresh} />
                 </section>
               )}
               {settingsTab === "store" && isDesktop() && (
@@ -1054,8 +1051,9 @@ export function App() {
               <TextField label={t.ownerName} field="ownerName" value={storeDraft.owner_name} onChange={(v) => setStoreDraft({ ...storeDraft, owner_name: v })} />
               <TextField label={t.storePhone} field="storePhone" inputMode="tel" numeric="phone" value={storeDraft.phone} error={storePhoneTouched ? (() => { const key = optionalPhone(storeDraft.phone); return key ? t[key] : undefined; })() : undefined} onBlur={() => setStorePhoneTouched(true)} onChange={(v) => setStoreDraft({ ...storeDraft, phone: v })} />
               <TextField label={t.storeAddress} field="storeAddress" value={storeDraft.address} onChange={(v) => setStoreDraft({ ...storeDraft, address: v })} />
-              <button type="button" className="primary" onClick={() => void (async () => {
+              <ActionButton type="button" className="primary" onClick={() => void (async () => {
                 if (optionalPhone(storeDraft.phone)) {
+                  reportActionResult("failure");
                   setStorePhoneTouched(true);
                   requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-field="storePhone"] input')?.focus());
                   return;
@@ -1068,9 +1066,9 @@ export function App() {
                     address: storeDraft.address.trim() || null,
                   }));
                   setSettingsError("");
-                  notify(t.saveStoreProfile);
-                } catch (error) { setSettingsError(errorText(error, t)); }
-              })()}>{t.saveStoreProfile}</button>
+                  notify(t.storeProfileSaved);
+                } catch (error) { reportActionResult("failure"); setSettingsError(errorText(error, t)); }
+              })()}>{t.saveStoreProfile}</ActionButton>
                 </section>
               )}
               {settingsTab === "security" && isDesktop() && authStatus && (
@@ -1113,17 +1111,17 @@ export function App() {
               <TextField label={t.currentPassword} field="currentPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="current-password" value={passwordDraft.current} onChange={(v) => setPasswordDraft({ ...passwordDraft, current: v })} />
               <TextField label={t.newPassword} field="newPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="new-password" value={passwordDraft.next} error={passwordDraft.next && passwordDraft.next.length < 8 ? t.valPasswordShort : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, next: v })} />
               <TextField label={t.confirmPassword} field="confirmPassword" type={showSettingsPassword ? "text" : "password"} autoComplete="new-password" value={passwordDraft.confirm} error={passwordDraft.confirm && passwordDraft.confirm !== passwordDraft.next ? t.valPasswordMatch : undefined} onChange={(v) => setPasswordDraft({ ...passwordDraft, confirm: v })} />
-              <button type="button" className="primary" onClick={() => void (async () => {
-                if (passwordDraft.next.length < 8) { setSettingsError(t.valPasswordShort); return; }
-                if (passwordDraft.next !== passwordDraft.confirm) { setSettingsError(t.valPasswordMatch); return; }
+              <ActionButton type="button" className="primary" onClick={() => void (async () => {
+                if (passwordDraft.next.length < 8) { reportActionResult("failure"); setSettingsError(t.valPasswordShort); return; }
+                if (passwordDraft.next !== passwordDraft.confirm) { reportActionResult("failure"); setSettingsError(t.valPasswordMatch); return; }
                 try {
                   await api.changePassword(passwordDraft.current, passwordDraft.next);
                   setPasswordDraft({ current: "", next: "", confirm: "" });
                   try { setAuthStatus(await api.authStatus()); } catch { /* keep last status */ }
                   setSettingsError("");
-                  notify(t.changePassword);
-                } catch (error) { setSettingsError(errorText(error, t)); }
-              })()}>{t.changePassword}</button>
+                  notify(t.passwordChanged);
+                } catch (error) { reportActionResult("failure"); setSettingsError(errorText(error, t)); }
+              })()}>{t.changePassword}</ActionButton>
               {settingsError && <p className="notice error" role="alert">{settingsError}</p>}
                   <p className="hint">{t.recoveryNote}</p>
               </>

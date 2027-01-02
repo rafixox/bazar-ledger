@@ -89,10 +89,11 @@ fn strip_sessions(path: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Cloud copies never carry photos or login credentials: party and
-/// receipt/operator/payout photos, app users (password and recovery
-/// hashes), and sessions are removed from the cloud snapshot only.
-/// A local backup file keeps photos and login, as documented.
+/// Cloud copies never carry photos, login credentials, or unfinished
+/// sale drafts: party and receipt/operator/payout photos, app users
+/// (password and recovery hashes), sessions, and device-local drafts
+/// are removed from the cloud snapshot only. A local backup file
+/// keeps photos, login, and drafts, as documented.
 fn strip_cloud_private(path: &Path) -> Result<(), AppError> {
     let conn = Connection::open(path).map_err(storage)?;
     for table in [
@@ -100,6 +101,8 @@ fn strip_cloud_private(path: &Path) -> Result<(), AppError> {
         "receipt_photos",
         "auth_sessions",
         "app_users",
+        "sale_draft_lines",
+        "sale_drafts",
     ] {
         let exists: i64 = conn
             .query_row(
@@ -384,6 +387,8 @@ pub struct BackupCounts {
     pub operator_entries: i64,
     #[serde(default)]
     pub khajna_payouts: i64,
+    #[serde(default)]
+    pub sale_drafts: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -524,6 +529,16 @@ fn counts(conn: &Connection) -> Result<BackupCounts, AppError> {
         .and_then(|exists| {
             if exists > 0 {
                 count("khajna_payouts")
+            } else {
+                Ok(0)
+            }
+        })?,
+        sale_drafts: count_where(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='sale_drafts'",
+        )
+        .and_then(|exists| {
+            if exists > 0 {
+                count("sale_drafts")
             } else {
                 Ok(0)
             }

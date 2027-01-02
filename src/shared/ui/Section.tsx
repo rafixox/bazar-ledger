@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ActionButton } from "./ActionButton";
 
 /** One section header pattern for every workspace panel. */
 export function SectionHeader({
@@ -54,9 +55,9 @@ export function EmptyState({
       {(actionLabel || secondaryLabel) && (
         <span className="empty-state-actions">
           {actionLabel && onAction && (
-            <button type="button" className="primary" onClick={onAction}>
+            <ActionButton feedback={false} type="button" className="primary" onClick={onAction}>
               {actionLabel}
-            </button>
+            </ActionButton>
           )}
           {secondaryLabel && onSecondary && (
             <button type="button" className="ghost" onClick={onSecondary}>

@@ -11,6 +11,7 @@ import {
 import { focusField } from "../validation/validation";
 import { AlertIcon, ShieldIcon } from "../ui/icons";
 import { useModalFocus } from "../ui/useModalFocus";
+import { ActionButton } from "../ui/ActionButton";
 
 /** Restore confirmation dialog (owner screenshot 2026-12-30): backup
  * file details open over the page, never expand inline and push the
@@ -43,6 +44,7 @@ export function BackupRestoreDialog({ t, locale, dateFormat, timeFormat, title, 
     [t.farmerPayments, summary.counts.farmer_payments],
     [t.wholesalerReceipts, summary.counts.wholesaler_receipts],
     [t.photo, summary.counts.party_photos ?? 0],
+    [t.drafts, summary.counts.sale_drafts ?? 0],
   ] as const;
   const money = [
     [t.turnoverAll, current.turnover, summary.turnover],
@@ -116,7 +118,8 @@ export function BackupRestoreDialog({ t, locale, dateFormat, timeFormat, title, 
       </div>
       <div className="action-row dialog-actions">
         <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</button>
-        <button
+        <ActionButton
+          type="button"
           className="primary danger-solid"
           disabled={busy}
           onClick={() => {
@@ -129,7 +132,7 @@ export function BackupRestoreDialog({ t, locale, dateFormat, timeFormat, title, 
           }}
         >
           {t.restoreThisBackup}
-        </button>
+        </ActionButton>
       </div>
     </div>
     </div>

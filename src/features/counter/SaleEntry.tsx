@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api,
+  isDesktop,
   type Item,
   type Party,
   type PartyKind,
   type Sale,
+  type SaleDraft,
   type SalePreview,
   type Unit,
 } from "../../shared/api/client";
@@ -23,7 +25,13 @@ import { useModalFocus } from "../../shared/ui/useModalFocus";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { LeafIcon, PlusIcon, ScaleIcon, StoreIcon, TagIcon, XIcon } from "../../shared/ui/icons";
 import { Enrollment } from "../master-data/Enrollment";
-import type { DateFormatPreference } from "../../shared/date/dateFormat";
+import {
+  formatDisplayDate,
+  formatDisplayDateTime,
+  formatDisplayTime,
+  type DateFormatPreference,
+  type TimeFormatPreference,
+} from "../../shared/date/dateFormat";
 import { partyOption } from "../../shared/party/partyBalance";
 import { commissionDetailLabel } from "../../shared/arot/commission";
 import { InputDialog } from "../../shared/ui/InputDialog";
@@ -37,6 +45,7 @@ import {
   requiredText,
   type FieldErrors,
 } from "../../shared/validation/validation";
+import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
 
 interface LineDraft {
   id: number;
@@ -52,14 +61,22 @@ interface Props {
   t: Record<MessageKey, string>;
   locale?: Locale;
   dateFormat?: DateFormatPreference | undefined;
+  timeFormat?: TimeFormatPreference | undefined;
   date: string;
   farmers: Party[];
   wholesalers: Party[];
   items: Item[];
   units: Unit[];
   onSaved: () => Promise<void>;
-  notify: (message: string, error?: boolean, action?: { label: string; run: () => void }) => void;
+  notify: (
+    message: string,
+    error?: boolean,
+    action?: { label: string; run: () => void },
+    options?: { kind?: "success" | "error" | "info"; actionResult?: boolean },
+  ) => void;
   editing: Sale | null;
+  onResumeDraftDate?: (date: string) => void;
+  refreshKey?: number;
   onCancelEdit: () => void;
   headerAction?: ReactNode;
 }
@@ -78,10 +95,23 @@ function newLine(partial: Partial<LineDraft> = {}): LineDraft {
   };
 }
 
+
+function draftSnapshot(values: {
+  farmerId: string;
+  wholesalerId: string;
+  date: string;
+  note: string;
+  manualCommission: string;
+  lines: Array<{ itemId: string; unitId: string; quantity: string; unitPrice: string; manualPrice: boolean }>;
+}): string {
+  return JSON.stringify(values);
+}
+
 export function SaleEntry({
   t,
   locale = "en",
   dateFormat,
+  timeFormat,
   date,
   farmers,
   wholesalers,
@@ -90,6 +120,8 @@ export function SaleEntry({
   onSaved,
   notify,
   editing,
+  onResumeDraftDate,
+  refreshKey = 0,
   onCancelEdit,
   headerAction,
 }: Props) {
@@ -119,6 +151,18 @@ export function SaleEntry({
   const [adjustAmount, setAdjustAmount] = useState("");
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [previewError, setPreviewError] = useState("");
+  const [drafts, setDrafts] = useState<SaleDraft[]>([]);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState("");
+  const [draftBaseline, setDraftBaseline] = useState("");
+  const [draftStaleWarning, setDraftStaleWarning] = useState("");
+  const [confirmCancelSale, setConfirmCancelSale] = useState(false);
+  const [pendingResume, setPendingResume] = useState<SaleDraft | null>(null);
+  const [discardDraftTarget, setDiscardDraftTarget] = useState<SaleDraft | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [adjustError, setAdjustError] = useState("");
+  const [adjustSaving, setAdjustSaving] = useState(false);
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
   const validation = useValidation([
@@ -184,6 +228,8 @@ export function SaleEntry({
     setAddLineId(lineId);
   }
 
+  const draftsPanelRef = useModalFocus<HTMLDivElement>(() => setDraftsOpen(false), draftsOpen);
+  const pendingResumePanelRef = useModalFocus<HTMLDivElement>(() => setPendingResume(null), pendingResume !== null);
   const quickEnrollPanelRef = useModalFocus<HTMLDivElement>(closeQuickEnroll, quickEnroll !== null);
   const addPanelRef = useModalFocus<HTMLDivElement>(closeAdd, addKind !== null);
 
@@ -245,6 +291,206 @@ export function SaleEntry({
       : sum;
   }, 0);
 
+
+  const currentSnapshot = draftSnapshot({
+    farmerId,
+    wholesalerId,
+    date,
+    note,
+    manualCommission,
+    lines: lines.map((line) => ({
+      itemId: line.itemId,
+      unitId: line.unitId,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      manualPrice: line.manualPrice,
+    })),
+  });
+  const formEmpty =
+    !farmerId &&
+    !wholesalerId &&
+    !note.trim() &&
+    !manualCommission.trim() &&
+    lines.every((line) => !line.itemId && !line.unitId && !line.quantity.trim() && !line.unitPrice.trim());
+  const formDirty = !editing && !formEmpty && currentSnapshot !== draftBaseline;
+
+  async function refreshDrafts() {
+    if (!isDesktop()) return;
+    try {
+      setDrafts(await api.listSaleDrafts());
+    } catch (error) {
+      notify(errorText(error, t), true, undefined, { actionResult: false });
+    }
+  }
+
+  useEffect(() => {
+    void refreshDrafts();
+    // Reload after restore/import/settings refresh too; save,
+    // discard, and sale refresh the list after their own changes.
+  }, [refreshKey]);
+
+  function clearSaleForm() {
+    setFarmerId("");
+    setWholesalerId("");
+    setNote("");
+    setManualCommission("");
+    setManualReason("");
+    setLines([newLine()]);
+    setPreview(null);
+    setPreviewError("");
+    setServerField(undefined);
+    setDraftId(null);
+    setDraftSavedAt("");
+    setDraftBaseline("");
+    setDraftStaleWarning("");
+    validation.reset();
+    focusField("farmer");
+  }
+
+  async function saveDraft(): Promise<boolean> {
+    if (formEmpty) {
+      notify(t.draftEmpty, true);
+      return false;
+    }
+    if (!isDesktop()) {
+      notify(t.desktopRequired, true);
+      return false;
+    }
+    setSavingDraft(true);
+    try {
+      const saved = await api.saveSaleDraft({
+        id: draftId,
+        farmer_id: farmerId || null,
+        wholesaler_id: wholesalerId || null,
+        business_date: date,
+        note: note.trim(),
+        manual_commission: manualCommission.trim(),
+        lines: lines.map((line) => ({
+          item_id: line.itemId || null,
+          unit_id: line.unitId || null,
+          quantity: line.quantity.trim(),
+          unit_price: line.unitPrice.trim(),
+          manual_price: line.manualPrice,
+        })),
+      });
+      setDraftId(saved.id);
+      setDraftSavedAt(saved.updated_at);
+      setDraftBaseline(currentSnapshot);
+      await refreshDrafts();
+      notify(
+        `${draftId ? t.draftUpdated : t.draftSaved} · ${formatDisplayTime(saved.updated_at, locale, timeFormat)}`,
+      );
+      return true;
+    } catch (error) {
+      notify(errorText(error, t), true);
+      return false;
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  function cancelSaleEntry() {
+    if (formEmpty) {
+      clearSaleForm();
+      return;
+    }
+    if (!formDirty) {
+      clearSaleForm();
+      return;
+    }
+    setConfirmCancelSale(true);
+  }
+
+  function resumeDraft(draft: SaleDraft) {
+    const resumedLines = draft.lines.length
+      ? draft.lines.map((line) =>
+          newLine({
+            itemId: line.item_id ?? "",
+            unitId: line.unit_id ?? "",
+            quantity: line.quantity,
+            unitPrice: line.unit_price,
+            manualPrice: line.manual_price,
+            suggestedPrice: false,
+          }),
+        )
+      : [newLine()];
+    setFarmerId(draft.farmer_id ?? "");
+    setWholesalerId(draft.wholesaler_id ?? "");
+    setNote(draft.note);
+    setManualCommission(draft.manual_commission);
+    setManualReason("");
+    setLines(resumedLines);
+    setDraftId(draft.id);
+    setDraftSavedAt(draft.updated_at);
+    setDraftBaseline(
+      draftSnapshot({
+        farmerId: draft.farmer_id ?? "",
+        wholesalerId: draft.wholesaler_id ?? "",
+        date: draft.business_date,
+        note: draft.note,
+        manualCommission: draft.manual_commission,
+        lines: resumedLines.map((line) => ({
+          itemId: line.itemId,
+          unitId: line.unitId,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          manualPrice: line.manualPrice,
+        })),
+      }),
+    );
+    const stale: string[] = [];
+    if (draft.farmer_id && (!draft.farmer_active || draft.farmer_merged)) {
+      stale.push(fill(t.draftInactive, { name: draft.farmer_name ?? t.farmer }));
+    }
+    if (draft.wholesaler_id && (!draft.wholesaler_active || draft.wholesaler_merged)) {
+      stale.push(fill(t.draftInactive, { name: draft.wholesaler_name ?? t.wholesaler }));
+    }
+    for (const line of draft.lines) {
+      if (line.item_id && !line.item_active) {
+        stale.push(fill(t.draftItemInactive, { name: line.item_name ?? t.item }));
+      }
+      if (line.unit_id && !line.unit_active) {
+        stale.push(fill(t.draftItemInactive, { name: line.unit_name ?? t.unit }));
+      }
+    }
+    setDraftStaleWarning(
+      stale.length ? fill(t.draftStaleWarning, { details: stale.join("; ") }) : "",
+    );
+    setPreview(null);
+    setPreviewError("");
+    setServerField(undefined);
+    validation.reset();
+    onResumeDraftDate?.(draft.business_date);
+    setDraftsOpen(false);
+    setPendingResume(null);
+    notify(t.draftResumed, false, undefined, { kind: "info", actionResult: false });
+    focusField(!draft.farmer_id ? "farmer" : !draft.wholesaler_id ? "wholesaler" : `quantity-${resumedLines[0]?.id ?? ""}`);
+  }
+
+  function requestResumeDraft(draft: SaleDraft) {
+    if (formDirty && draft.id !== draftId) {
+      setPendingResume(draft);
+      return;
+    }
+    resumeDraft(draft);
+  }
+
+  async function discardDraft(draft: SaleDraft) {
+    try {
+      await api.deleteSaleDraft(draft.id);
+      if (draft.id === draftId) {
+        setDraftId(null);
+        setDraftSavedAt("");
+        setDraftBaseline("");
+      }
+      setDiscardDraftTarget(null);
+      await refreshDrafts();
+      notify(t.draftDiscarded);
+    } catch (error) {
+      notify(errorText(error, t), true);
+    }
+  }
+
   useEffect(() => {
     const ready =
       farmerId &&
@@ -255,6 +501,9 @@ export function SaleEntry({
       setPreviewError("");
       return;
     }
+    // Inputs changed: an old preview error must not stay on screen
+    // beside the corrected values while the new preview loads.
+    setPreviewError("");
     let live = true;
     const timer = window.setTimeout(() => {
       void api
@@ -289,7 +538,7 @@ export function SaleEntry({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [farmerId, wholesalerId, lines, date, note, editing, manualCommission, manualReason, t]);
+  }, [farmerId, wholesalerId, lines, date, note, editing, manualCommission, manualReason, t, refreshKey]);
 
   async function suggestPrice(line: LineDraft, forWholesalerId: string) {
     if (!line.itemId || !line.unitId || !forWholesalerId || line.manualPrice) return;
@@ -377,7 +626,19 @@ export function SaleEntry({
       const sale = editing
         ? await api.editSale(editing.id, input, reason ?? "")
         : await api.recordSale(input);
-      notify(`${t.saveSale}: ${formatMoney(sale.total)} (${sale.id.slice(0, 8)})`);
+      notify(`${t.saleSaved}: ${formatMoney(sale.total)} (${sale.id.slice(0, 8)})`);
+      if (!editing && draftId) {
+        try {
+          await api.deleteSaleDraft(draftId);
+        } catch (error) {
+          notify(errorText(error, t), true, undefined, { actionResult: false });
+        }
+        setDraftId(null);
+        setDraftSavedAt("");
+        setDraftBaseline("");
+        setDraftStaleWarning("");
+        void refreshDrafts();
+      }
       const kept = newLine({
         itemId: lines[0]?.itemId ?? "",
         unitId: lines[0]?.unitId ?? "",
@@ -635,6 +896,7 @@ export function SaleEntry({
             className="ghost"
             onClick={() => {
               setAdjustAmount(manualCommission);
+              setAdjustError("");
               setAdjustOpen(true);
             }}
           >
@@ -658,6 +920,15 @@ export function SaleEntry({
         {preview && preview.missing_kg_count > 0 && (
           <p className="hint">{t.missingKgWarning}</p>
         )}
+        {!editing && draftStaleWarning && (
+          <p className="draft-stale-warning" role="alert">{draftStaleWarning}</p>
+        )}
+        {!editing && draftId && draftSavedAt && (
+          <p className="sale-draft-indicator" role="status">
+            {fill(t.draftSavedAt, { time: formatDisplayDateTime(draftSavedAt, locale, dateFormat, timeFormat) })}
+            {formDirty ? ` · ${t.unsavedChanges}` : ""}
+          </p>
+        )}
         <div className="sale-footer">
           <div className="total-row">
             <span>{t.total}</span>
@@ -674,18 +945,43 @@ export function SaleEntry({
               <button type="button" className="ghost" onClick={() => setConfirmDiscard(false)}>
                 {t.keepEditing}
               </button>
-              <button
+              <ActionButton
                 type="button"
                 className="danger-solid"
                 onClick={() => { setConfirmDiscard(false); onCancelEdit(); }}
               >
                 {t.discard}
-              </button>
+              </ActionButton>
             </span>
+          ) : editing ? (
+            <ActionButton className="primary" disabled={saving} type="submit">
+              {t.saveChanges}
+            </ActionButton>
           ) : (
-            <button className="primary" disabled={saving} type="submit">
-              {editing ? t.saveChanges : t.saveSale}
-            </button>
+            <span className="sale-actions">
+              <button type="button" className="ghost" onClick={cancelSaleEntry}>
+                {t.cancelSaleEntry}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                aria-haspopup="dialog"
+                onClick={() => { setDraftsOpen(true); void refreshDrafts(); }}
+              >
+                {t.drafts} ({formatCount(drafts.length)})
+              </button>
+              <ActionButton
+                type="button"
+                className="ghost"
+                disabled={savingDraft || saving}
+                onClick={() => void saveDraft()}
+              >
+                {t.saveDraft}
+              </ActionButton>
+              <ActionButton className="primary" disabled={saving} type="submit">
+                {t.saveSale}
+              </ActionButton>
+            </span>
           )}
         </div>
       </form>
@@ -811,7 +1107,7 @@ export function SaleEntry({
               )}
               <div className="action-row dialog-actions">
                 <button type="button" className="ghost" onClick={closeAdd}>{t.cancel}</button>
-                <button type="submit" className="primary">{addKind === "item" ? t.addItem : t.addUnit}</button>
+                <ActionButton type="submit" className="primary">{addKind === "item" ? t.addItem : t.addUnit}</ActionButton>
               </div>
             </form>
           </div>
@@ -848,26 +1144,190 @@ export function SaleEntry({
           />
         );
       })()}
+      {draftsOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDraftsOpen(false);
+          }}
+        >
+          <div
+            ref={draftsPanelRef}
+            tabIndex={-1}
+            className="modal-panel draft-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.draftListTitle}
+          >
+            <div className="draft-dialog-head">
+              <div>
+                <h3>{t.draftListTitle} ({formatCount(drafts.length)})</h3>
+                <p>{t.draftListHelp}</p>
+              </div>
+              <button
+                type="button"
+                className="ghost icon-action"
+                aria-label={t.cancel}
+                title={t.cancel}
+                onClick={() => setDraftsOpen(false)}
+              >
+                <XIcon />
+              </button>
+            </div>
+            <div className="draft-list">
+              {drafts.length === 0 ? (
+                <p className="hint">{t.noDrafts}</p>
+              ) : drafts.map((draft) => {
+                const itemsText = draft.lines
+                  .map((line) => [line.item_name, line.quantity, line.unit_name].filter(Boolean).join(" "))
+                  .filter(Boolean)
+                  .join("; ");
+                return (
+                  <article className="draft-row" key={draft.id}>
+                    <div className="draft-row-main">
+                      <span className="draft-row-parties">
+                        {draft.farmer_name ?? t.draftFarmerMissing}
+                        {draft.farmer_code ? ` (${draft.farmer_code})` : ""}
+                        {" → "}
+                        {draft.wholesaler_name ?? t.draftWholesalerMissing}
+                        {draft.wholesaler_code ? ` (${draft.wholesaler_code})` : ""}
+                      </span>
+                      <span className="draft-row-items">{itemsText || t.draftItemsMissing}</span>
+                      <span className="draft-row-meta">
+                        {fill(t.draftSaleDate, { date: formatDisplayDate(draft.business_date, locale, dateFormat) })}
+                        {" · "}
+                        {fill(t.draftSavedTime, { time: formatDisplayDateTime(draft.updated_at, locale, dateFormat, timeFormat) })}
+                      </span>
+                    </div>
+                    <div className="draft-row-side">
+                      <span className="draft-row-total">{formatMoney(draft.total)}</span>
+                      <span className="draft-row-actions">
+                        <button type="button" className="ghost" onClick={() => setDiscardDraftTarget(draft)}>
+                          {t.discardDraft}
+                        </button>
+                        <ActionButton feedback={false} type="button" className="primary" onClick={() => requestResumeDraft(draft)}>
+                          {t.resumeDraft}
+                        </ActionButton>
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingResume && (
+        <div className="modal-backdrop confirm-backdrop" role="presentation">
+          <div
+            ref={pendingResumePanelRef}
+            tabIndex={-1}
+            className="modal-panel confirm-panel"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={t.resumeDraftTitle}
+          >
+            <h3>{t.resumeDraftTitle}</h3>
+            <p>{t.resumeDraftBody}</p>
+            <div className="action-row dialog-actions">
+              <button type="button" className="ghost" autoFocus onClick={() => setPendingResume(null)}>
+                {t.cancel}
+              </button>
+              <ActionButton
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  const draft = pendingResume;
+                  setPendingResume(null);
+                  resumeDraft(draft);
+                }}
+              >
+                {t.discardCurrentAndResume}
+              </ActionButton>
+              <ActionButton
+                type="button"
+                className="primary"
+                onClick={() => void (async () => {
+                  const draft = pendingResume;
+                  if (await saveDraft()) resumeDraft(draft);
+                })()}
+              >
+                {t.saveCurrentAndResume}
+              </ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmCancelSale && (
+        <ConfirmDialog
+          t={t}
+          title={draftId ? t.discardDraftChangesTitle : t.discardUnsavedSaleTitle}
+          body={draftId ? t.discardDraftChangesBody : t.discardUnsavedSaleBody}
+          confirmLabel={draftId ? t.discardChangesAction : t.discard}
+          onCancel={() => setConfirmCancelSale(false)}
+          onConfirm={() => {
+            setConfirmCancelSale(false);
+            clearSaleForm();
+            reportActionResult("success");
+          }}
+        />
+      )}
+      {discardDraftTarget && (
+        <ConfirmDialog
+          t={t}
+          title={t.discardDraftTitle}
+          body={fill(t.discardDraftBody, {
+            farmer: discardDraftTarget.farmer_name ?? t.draftFarmerMissing,
+            wholesaler: discardDraftTarget.wholesaler_name ?? t.draftWholesalerMissing,
+            total: formatMoney(discardDraftTarget.total),
+            time: formatDisplayDateTime(discardDraftTarget.updated_at, locale, dateFormat, timeFormat),
+          })}
+          confirmLabel={t.discardDraft}
+          onCancel={() => setDiscardDraftTarget(null)}
+          onConfirm={() => void discardDraft(discardDraftTarget)}
+        />
+      )}
       {adjustOpen && (
         <InputDialog
           t={t}
           title={t.adjustCommission}
           subtitle={t.adjustCommissionHelp}
           primaryLabel={t.saveAdjustment}
+          busy={adjustSaving}
           onCancel={() => setAdjustOpen(false)}
           onSubmit={(event) => {
             event.preventDefault();
+            const amount = parseDecimalInput(adjustAmount);
+            const gross = preview ? parseDecimalInput(preview.gross_total) : total;
+            if (adjustAmount.trim() && (!Number.isFinite(amount) || amount < 0)) {
+              setAdjustError(t.errManualCommissionNegative);
+              reportActionResult("failure");
+              return;
+            }
+            if (adjustAmount.trim() && Number.isFinite(gross) && gross > 0 && amount > gross) {
+              setAdjustError(t.errCommissionTooMuch);
+              reportActionResult("failure");
+              return;
+            }
+            setAdjustError("");
             if (!adjustAmount.trim()) {
               setManualCommission("");
               setManualReason("");
-              setAdjustOpen(false);
-              return;
+            } else {
+              setManualCommission(adjustAmount.trim());
+              // Amount only: no reason asked. A historical reason on an
+              // edited sale stays as saved; new adjustments carry none.
+              if (!editing) setManualReason("");
             }
-            setManualCommission(adjustAmount.trim());
-            // Amount only: no reason asked. A historical reason on an
-            // edited sale stays as saved; new adjustments carry none.
-            if (!editing) setManualReason("");
-            setAdjustOpen(false);
+            // The adjustment is applied now; keep the dialog briefly
+            // so the primary button check/Done state is visible.
+            setAdjustSaving(true);
+            reportActionResult("success");
+            window.setTimeout(() => {
+              setAdjustSaving(false);
+              setAdjustOpen(false);
+            }, 650);
           }}
         >
           <TextField
@@ -876,16 +1336,21 @@ export function SaleEntry({
             numeric="money"
             autoFocus
             value={adjustAmount}
-            onChange={setAdjustAmount}
+            error={adjustError || undefined}
+            onChange={(value) => { setAdjustAmount(value); setAdjustError(""); }}
           />
           {manualCommission.trim() && (
             <button
               type="button"
               className="ghost"
+              disabled={adjustSaving}
               onClick={() => {
                 setManualCommission("");
                 setManualReason("");
+                setAdjustAmount("");
+                setAdjustError("");
                 setAdjustOpen(false);
+                notify(t.changesSaved, false, undefined, { actionResult: false });
               }}
             >
               {t.clearAdjustment}

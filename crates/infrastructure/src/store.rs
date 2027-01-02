@@ -1,7 +1,7 @@
 use crate::schema::{
     MIGRATION_V1, MIGRATION_V10, MIGRATION_V11, MIGRATION_V11_COLUMNS, MIGRATION_V12_COLUMNS,
-    MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V8,
-    MIGRATION_V9, SCHEMA_VERSION,
+    MIGRATION_V13, MIGRATION_V2, MIGRATION_V3, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7,
+    MIGRATION_V8, MIGRATION_V9, SCHEMA_VERSION,
 };
 use bazar_application::{
     AppError, ArotSettings, AuthStatus, Dashboard, DayClose, Diagnostics, DueFollowUp,
@@ -9,8 +9,8 @@ use bazar_application::{
     KhajnaPayout, KhajnaPayoutInput, LedgerDetail, LedgerDetailLine, LedgerEntryView,
     OperatorEntry, OperatorEntryInput, Page, PartyPhoto, PartyProfile, PartyView, PaymentView,
     PriceHistory, PriceHistoryPoint, PriceRuleView, ProfilePriceRule, ProfileTotals,
-    ProfitCategoryTotal, ProfitPartyTotal, ProfitReport, SaleLineView, SaleView, SetupInput,
-    SetupResult, Store, StoreProfile, UnitView,
+    ProfitCategoryTotal, ProfitPartyTotal, ProfitReport, SaleDraftInput, SaleDraftLineView,
+    SaleDraftView, SaleLineView, SaleView, SetupInput, SetupResult, Store, StoreProfile, UnitView,
 };
 use bazar_domain::{
     names_are_similar, normalize_party_name, normalize_phone, opening_balance_entry, payment_entry,
@@ -178,6 +178,9 @@ impl SqliteStore {
             }
             if current < 12 {
                 Self::apply_migration_columns(&tx, MIGRATION_V12_COLUMNS)?;
+            }
+            if current < 13 {
+                tx.execute_batch(MIGRATION_V13).map_err(storage)?;
             }
             tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
                 .map_err(storage)?;
@@ -510,6 +513,110 @@ impl SqliteStore {
             .as_mut()
             .ok_or_else(|| AppError::Storage("database is closed".to_string()))?;
         f(conn)
+    }
+
+    fn sale_draft_view(conn: &Connection, id: Uuid) -> Result<SaleDraftView, AppError> {
+        type DraftRow = (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            String,
+            String,
+            String,
+            String,
+            String,
+        );
+        let row: DraftRow = conn
+            .query_row(
+                "SELECT d.farmer_id,pf.name,pf.code,pf.active,pf.merged_into_id,d.wholesaler_id,pw.name,pw.code,pw.active,pw.merged_into_id,d.business_date,d.note,d.manual_commission,d.created_at,d.updated_at FROM sale_drafts d LEFT JOIN parties pf ON pf.id=d.farmer_id LEFT JOIN parties pw ON pw.id=d.wholesaler_id WHERE d.id=?1",
+                params![id.to_string()],
+                |row| Ok((
+                    row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?,
+                    row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?,
+                    row.get(10)?, row.get(11)?, row.get(12)?, row.get(13)?, row.get(14)?,
+                )),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or_else(|| AppError::NotFound(format!("sale draft {id}")))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT l.item_id,i.name,i.active,l.unit_id,u.name,u.active,l.quantity,l.unit_price,l.manual_price FROM sale_draft_lines l LEFT JOIN items i ON i.id=l.item_id LEFT JOIN units u ON u.id=l.unit_id WHERE l.draft_id=?1 ORDER BY l.position",
+            )
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map(params![id.to_string()], |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<i64>>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, i64>(8)?,
+                ))
+            })
+            .map_err(storage)?;
+        let mut lines = Vec::new();
+        let mut total = Money::zero();
+        for row in rows {
+            let (
+                item_id,
+                item_name,
+                item_active,
+                unit_id,
+                unit_name,
+                unit_active,
+                quantity,
+                unit_price,
+                manual_price,
+            ) = row.map_err(storage)?;
+            if let (Ok(qty), Ok(price)) = (Quantity::parse(&quantity), Money::parse(&unit_price)) {
+                if !price.is_negative() {
+                    total = total + qty.total(price);
+                }
+            }
+            lines.push(SaleDraftLineView {
+                item_id: item_id.as_deref().map(parse_uuid).transpose()?,
+                item_name,
+                item_active: item_active.unwrap_or(0) != 0,
+                unit_id: unit_id.as_deref().map(parse_uuid).transpose()?,
+                unit_name,
+                unit_active: unit_active.unwrap_or(0) != 0,
+                quantity,
+                unit_price,
+                manual_price: manual_price != 0,
+            });
+        }
+        Ok(SaleDraftView {
+            id,
+            farmer_id: row.0.as_deref().map(parse_uuid).transpose()?,
+            farmer_name: row.1,
+            farmer_code: row.2,
+            farmer_active: row.3.unwrap_or(0) != 0,
+            farmer_merged: row.4.is_some(),
+            wholesaler_id: row.5.as_deref().map(parse_uuid).transpose()?,
+            wholesaler_name: row.6,
+            wholesaler_code: row.7,
+            wholesaler_active: row.8.unwrap_or(0) != 0,
+            wholesaler_merged: row.9.is_some(),
+            business_date: row.10,
+            note: row.11,
+            manual_commission: row.12,
+            lines,
+            total,
+            created_at: row.13,
+            updated_at: row.14,
+        })
     }
 
     fn party_balance(conn: &Connection, party_id: Uuid) -> Result<Money, AppError> {
@@ -3087,6 +3194,104 @@ impl Store for SqliteStore {
             .optional()
             .map_err(storage)?
             .ok_or_else(|| AppError::NotFound(format!("unit {id}")))
+        })
+    }
+
+    fn save_sale_draft(&self, input: SaleDraftInput) -> Result<SaleDraftView, AppError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction().map_err(storage)?;
+            let ts = now();
+            let id = input.id.unwrap_or_else(Uuid::new_v4);
+            if input.id.is_some() {
+                let changed = tx
+                    .execute(
+                        "UPDATE sale_drafts SET farmer_id=?1,wholesaler_id=?2,business_date=?3,note=?4,manual_commission=?5,updated_at=?6 WHERE id=?7",
+                        params![
+                            input.farmer_id.map(|v| v.to_string()),
+                            input.wholesaler_id.map(|v| v.to_string()),
+                            input.business_date,
+                            input.note,
+                            input.manual_commission,
+                            ts,
+                            id.to_string()
+                        ],
+                    )
+                    .map_err(storage)?;
+                if changed == 0 {
+                    return Err(AppError::NotFound(format!("sale draft {id}")));
+                }
+                tx.execute(
+                    "DELETE FROM sale_draft_lines WHERE draft_id=?1",
+                    params![id.to_string()],
+                )
+                .map_err(storage)?;
+            } else {
+                tx.execute(
+                    "INSERT INTO sale_drafts(id,market_id,farmer_id,wholesaler_id,business_date,note,manual_commission,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",
+                    params![
+                        id.to_string(),
+                        self.market_id().to_string(),
+                        input.farmer_id.map(|v| v.to_string()),
+                        input.wholesaler_id.map(|v| v.to_string()),
+                        input.business_date,
+                        input.note,
+                        input.manual_commission,
+                        ts
+                    ],
+                )
+                .map_err(storage)?;
+            }
+            for (position, line) in input.lines.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO sale_draft_lines(draft_id,position,item_id,unit_id,quantity,unit_price,manual_price) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                    params![
+                        id.to_string(),
+                        position as i64,
+                        line.item_id.map(|v| v.to_string()),
+                        line.unit_id.map(|v| v.to_string()),
+                        line.quantity,
+                        line.unit_price,
+                        if line.manual_price { 1 } else { 0 }
+                    ],
+                )
+                .map_err(storage)?;
+            }
+            tx.commit().map_err(storage)?;
+            Self::sale_draft_view(conn, id)
+        })
+    }
+
+    fn list_sale_drafts(&self) -> Result<Vec<SaleDraftView>, AppError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT id FROM sale_drafts ORDER BY updated_at DESC, created_at DESC")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(0))
+                .map_err(storage)?;
+            let mut drafts = Vec::new();
+            for row in rows {
+                drafts.push(Self::sale_draft_view(
+                    conn,
+                    parse_uuid(&row.map_err(storage)?)?,
+                )?);
+            }
+            Ok(drafts)
+        })
+    }
+
+    fn delete_sale_draft(&self, id: Uuid) -> Result<(), AppError> {
+        self.with_conn(|conn| {
+            let changed = conn
+                .execute(
+                    "DELETE FROM sale_drafts WHERE id=?1",
+                    params![id.to_string()],
+                )
+                .map_err(storage)?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("sale draft {id}")));
+            }
+            Ok(())
         })
     }
 

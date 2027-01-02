@@ -225,3 +225,30 @@ Reports has a Profit tab; day close and footer show net profit and
 khajna owed. Same tokens: fields 42px, primary 44px, secondary 38px,
 compact 36/37/32px, dense table controls 34px, radius max 4px, no
 visible scrollbars, custom controls only, Bangla/English labels.
+
+## Button result, snackbar, sale drafts (owner, 2027-01-02)
+
+- Major action buttons share one ActionButton root. On success the
+  clicked/submitted button briefly shows a check and Done with a
+  success tint; on failure it shows Try again with a danger tint and
+  a short shake, then returns to its exact label. The save itself is
+  never delayed. Keyboard form submit counts. Reduced motion removes
+  shake/pop and keeps label/tint. The snackbar status/alert announces
+  the result to screen readers.
+- Completed-action messages are a snackbar stack at the top right:
+  taller and wider than the old bottom notice, readable text, icon,
+  close button, and an action button where one exists (Undo, Open).
+  Success, error, and info are distinct tinted surfaces, never a
+  giant solid red block. At most three stack; hover/focus pauses
+  auto-dismiss. Small windows use full width at the top with margin.
+  Inline form errors stay in place under their field; they are not
+  snackbars.
+- New sale actions: Save sale primary, Save draft secondary, Cancel
+  quiet, plus Drafts (count). Empty or already-saved forms cancel
+  silently; unsaved typing asks an exact discard confirmation with
+  safe Cancel focused. Drafts persist in the local database across
+  restart and lock, show a saved-time indicator, and open in a list
+  dialog with farmer, wholesaler, items, total, sale date, and saved
+  time. Resume restores every field and warns plainly when a party,
+  item, or unit has gone inactive or merged. Edit sale has no draft
+  actions.

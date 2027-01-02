@@ -424,3 +424,18 @@ reproduced at local hour 12). Date column 118pt plus guard test;
 commission/khajna PDF detail compacted to one equation row each,
 sample farmer ledger 7 pages to 3. Cargo 103, frontend 183.
 Detail: phase-reports/2026-12-30-pdf-compact-ci.md
+
+## 2027-01-02 button feedback, snackbar, proper messages, sale drafts
+
+TASK-477/TASK-478 implemented for v0.8.6: shared ActionButton
+success Done/failure Try again, top-right taller/wider snackbar
+stack, proper localized messages with no raw validation leak,
+commission root cause fixed (stale preview error, fixed-position
+inline notice, double error prefix; Rust bounds proven below,
+equal, above gross in both modes and bases). Sale drafts schema
+v13: Save sale primary, Save draft secondary, Cancel quiet with
+exact unsaved confirmation, multiple drafts in local DB across
+restart/lock, no ledger/balance/report/profit effect, list dialog,
+resume/discard confirmations, stale warning. Cargo 107, frontend
+195, fmt/clippy/lint/typecheck/build clean. Detail:
+phase-reports/2027-01-02-button-snackbar-drafts.md

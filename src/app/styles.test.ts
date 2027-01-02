@@ -450,3 +450,35 @@ describe("text field height balance (owner 2026-12-30)", () => {
     expect(styles).toContain(".auth-card input[type] { min-height: var(--auth-field-h); }");
   });
 });
+
+
+describe("button feedback, snackbar, drafts (2027-01-02)", () => {
+  it("snackbar is top right, taller and wider, stacked, small full width", () => {
+    expect(styles).toContain(".snackbar-stack {");
+    expect(styles).toContain("position: fixed; top: var(--space-4); right: var(--space-4); z-index: 300;");
+    expect(styles).toContain("width: min(30rem, calc(100vw - 2rem))");
+    expect(styles).toContain("min-height: calc(3.5rem * var(--font-scale, 1))");
+    expect(styles).toContain(".snackbar-success");
+    expect(styles).toContain(".snackbar-error");
+    expect(styles).toContain(".snackbar-info");
+    expect(styles).toContain(".snackbar-stack { top: var(--space-2); right: var(--space-2); left: var(--space-2); width: auto; }");
+  });
+  it("inline notice is not a fixed snackbar and error is not a giant red block", () => {
+    const layer = styles.slice(styles.lastIndexOf("Button result, snackbar, sale drafts"));
+    expect(layer).toContain(".notice {\n  position: static;");
+    expect(layer).toContain("background: color-mix(in srgb, var(--danger) 7%, var(--surface));");
+    expect(layer).not.toContain(".notice.error { background: var(--danger);");
+  });
+  it("action button success/failure and reduced motion", () => {
+    expect(styles).toContain(".action-button.action-success");
+    expect(styles).toContain(".action-button.action-failure");
+    expect(styles).toContain("animation: action-shake 360ms ease-in-out;");
+    expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(styles).toContain("animation: none !important;");
+  });
+  it("draft list and sale actions wrap at small width", () => {
+    expect(styles).toContain(".draft-dialog { width: min(46rem, 96vw);");
+    expect(styles).toContain(".draft-row { grid-template-columns: minmax(0, 1fr); }");
+    expect(styles).toContain(".sale-actions button { flex: 1 1 8rem; }");
+  });
+});

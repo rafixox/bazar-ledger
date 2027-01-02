@@ -460,3 +460,20 @@ For each substantial task, add or link a detail section:
   kg parenthetical, daily zero arot rows omitted. Sample farmer
   ledger with commission: 7 pages to 3. Evidence:
   phase-reports/2026-12-30-pdf-compact-ci.md. Released in v0.8.5.
+
+- [ ] TASK-477 `IN_PROGRESS` - Owner feedback 2027-01-02: primary
+  button success/failure animation, snackbar top right taller/wider,
+  proper localized messages with no raw validation leak, and manual
+  commission 400 on gross 1517.82 (Full sale 5 percent, missing kg)
+  investigation. Screenshots, full tests, CI, patch release, and
+  updater verification required before DONE.
+
+- [ ] TASK-478 `IN_PROGRESS` - Sale drafts: Save sale primary,
+  Save draft secondary, quiet Cancel with exact unsaved-discard
+  confirmation (empty form silent). Multiple drafts persist in the
+  local database across restart and lock, never touch ledger,
+  balances, reports, or profit. Draft list dialog shows farmer,
+  wholesaler, items, total, sale date, and saved time; resume and
+  discard confirm, stale parties/items/prices revalidate with a
+  plain warning, edit-sale stays separate. Bangla/English, keyboard,
+  small Extra large, button animation and top-right snackbar apply.

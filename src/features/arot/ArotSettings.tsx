@@ -4,6 +4,7 @@ import { errorText, type MessageKey } from "../../shared/i18n/messages";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { TextField } from "../../shared/validation/Field";
+import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
 
 const DEFAULTS: ArotSettingsData = {
   commission_mode: "per_product",
@@ -21,9 +22,11 @@ const DEFAULTS: ArotSettingsData = {
 export function ArotSettings({
   t,
   notify,
+  onSaved,
 }: {
   t: Record<MessageKey, string>;
   notify: (message: string) => void;
+  onSaved?: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<ArotSettingsData>(DEFAULTS);
   const [error, setError] = useState("");
@@ -54,6 +57,7 @@ export function ArotSettings({
   async function save() {
     setTouched(true);
     if (draft.khajna_enabled && Number(draft.khajna_rate || "0") > 0 && !draft.khajna_recipient_name.trim()) {
+      reportActionResult("failure");
       requestAnimationFrame(() =>
         document.querySelector<HTMLInputElement>('[data-field="khajnaRecipient"] input')?.focus(),
       );
@@ -69,7 +73,9 @@ export function ArotSettings({
       setDraft(saved);
       setError("");
       notify(t.arotSaved);
+      await onSaved?.();
     } catch (err) {
+      reportActionResult("failure");
       setError(errorText(err, t));
     }
   }
@@ -180,9 +186,9 @@ export function ArotSettings({
         </p>
       )}
       <div className="button-row">
-        <button type="button" className="primary" onClick={() => void save()}>
+        <ActionButton type="button" className="primary" onClick={() => void save()}>
           {t.saveArotRates}
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

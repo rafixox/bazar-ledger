@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode, RefObject } from "react";
 import type { MessageKey } from "../i18n/messages";
 import { useModalFocus } from "./useModalFocus";
+import { ActionButton } from "./ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -64,9 +65,9 @@ export function InputDialog({
           <button type="button" className="ghost" disabled={busy} onClick={onCancel}>
             {t.cancel}
           </button>
-          <button type="submit" className="primary" disabled={busy}>
+          <ActionButton type="submit" className="primary" disabled={busy}>
             {primaryLabel}
-          </button>
+          </ActionButton>
         </div>
       </form>
     </div>

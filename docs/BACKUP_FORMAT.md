@@ -73,3 +73,14 @@ with commission calculation `per_product` as before. Full-sale sales
 keep their one header commission snapshot in the backup. Cloud copies strip party photos, receipt/operator/
 payout photos, sessions, and app users (password/recovery hashes)
 before upload; local backup files keep photos and login.
+
+## Sale drafts in backups (schema v13)
+
+Sale drafts live in their own `sale_drafts` / `sale_draft_lines`
+tables, separate from transactions and ledger entries, so a draft
+never changes balances, reports, or profit until the sale is saved.
+Local backup files include drafts and the preview counts them;
+restoring brings them back. Cloud copies strip drafts with photos,
+sessions, and login hashes: a draft is unfinished work on one
+computer, not shared ledger data. Backups from before schema v13
+preview with 0 drafts and migrate on import.

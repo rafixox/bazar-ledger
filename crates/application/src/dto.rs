@@ -139,6 +139,65 @@ pub struct RecordSale {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleDraftLineInput {
+    pub item_id: Option<Uuid>,
+    pub unit_id: Option<Uuid>,
+    pub quantity: String,
+    pub unit_price: String,
+    #[serde(default)]
+    pub manual_price: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleDraftInput {
+    #[serde(default)]
+    pub id: Option<Uuid>,
+    pub farmer_id: Option<Uuid>,
+    pub wholesaler_id: Option<Uuid>,
+    pub business_date: String,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub manual_commission: String,
+    pub lines: Vec<SaleDraftLineInput>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleDraftLineView {
+    pub item_id: Option<Uuid>,
+    pub item_name: Option<String>,
+    pub item_active: bool,
+    pub unit_id: Option<Uuid>,
+    pub unit_name: Option<String>,
+    pub unit_active: bool,
+    pub quantity: String,
+    pub unit_price: String,
+    pub manual_price: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaleDraftView {
+    pub id: Uuid,
+    pub farmer_id: Option<Uuid>,
+    pub farmer_name: Option<String>,
+    pub farmer_code: Option<String>,
+    pub farmer_active: bool,
+    pub farmer_merged: bool,
+    pub wholesaler_id: Option<Uuid>,
+    pub wholesaler_name: Option<String>,
+    pub wholesaler_code: Option<String>,
+    pub wholesaler_active: bool,
+    pub wholesaler_merged: bool,
+    pub business_date: String,
+    pub note: String,
+    pub manual_commission: String,
+    pub lines: Vec<SaleDraftLineView>,
+    pub total: Money,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaleLineView {
     pub id: Uuid,
     pub item_id: Uuid,

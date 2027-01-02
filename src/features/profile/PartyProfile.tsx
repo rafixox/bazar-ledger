@@ -59,6 +59,7 @@ import {
   commissionDetailLabel,
   commissionModeLabel,
 } from "../../shared/arot/commission";
+import { ActionButton } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -327,14 +328,14 @@ export function PartyProfile({
           >
             {t.editDetails}
           </button>
-          <button
+          <ActionButton feedback={false}
             type="button"
             className="primary"
             aria-haspopup="dialog"
             onClick={() => { moneyValidation.reset(); setPanel("payment"); }}
           >
             {farmer ? t.recordPaymentFor : t.recordReceiptFor}
-          </button>
+          </ActionButton>
           <button
             type="button"
             className="ghost"
@@ -816,7 +817,7 @@ export function PartyProfile({
                       editCommissionBasis ? editCommissionRate.trim() || "0" : null,
                     );
                   }
-                  notify(t.editDetails);
+                  notify(t.changesSaved);
                   setConfirmDiscardEdit(false);
                   setEditOpen(false);
                   await onChanged();
@@ -918,9 +919,9 @@ export function PartyProfile({
                   <button type="button" className="ghost" disabled={busy} onClick={requestCloseEdit}>
                     {t.cancel}
                   </button>
-                  <button className="primary" type="submit" disabled={busy}>
+                  <ActionButton className="primary" type="submit" disabled={busy}>
                     {t.saveChanges}
-                  </button>
+                  </ActionButton>
                 </>
               )}
             </div>

@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 pub const MIGRATION_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS markets (
@@ -486,3 +486,33 @@ pub const MIGRATION_V12_COLUMNS: &[(&str, &str, &str)] = &[
         "TEXT NOT NULL DEFAULT 'per_product'",
     ),
 ];
+
+/// Sale drafts (owner, 2027-01-02): unfinished counter work kept in
+/// the local database across restart and lock. Drafts are separate
+/// from transactions and ledger entries, so they never change
+/// balances, reports, or profit until the operator saves the sale.
+pub const MIGRATION_V13: &str = r#"
+CREATE TABLE IF NOT EXISTS sale_drafts (
+    id TEXT PRIMARY KEY,
+    market_id TEXT NOT NULL REFERENCES markets(id),
+    farmer_id TEXT REFERENCES parties(id),
+    wholesaler_id TEXT REFERENCES parties(id),
+    business_date TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    manual_commission TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sale_drafts_updated
+    ON sale_drafts(updated_at DESC);
+CREATE TABLE IF NOT EXISTS sale_draft_lines (
+    draft_id TEXT NOT NULL REFERENCES sale_drafts(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    item_id TEXT REFERENCES items(id),
+    unit_id TEXT REFERENCES units(id),
+    quantity TEXT NOT NULL DEFAULT '',
+    unit_price TEXT NOT NULL DEFAULT '',
+    manual_price INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (draft_id, position)
+);
+"#;

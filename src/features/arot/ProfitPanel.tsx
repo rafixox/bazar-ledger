@@ -25,6 +25,7 @@ import { SearchableSelect } from "../../shared/ui/SearchableSelect";
 import { ChartIcon } from "../../shared/ui/icons";
 import { TextField } from "../../shared/validation/Field";
 import { ReceiptPhotoDialog } from "../../shared/party/ReceiptPhotoDialog";
+import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -129,10 +130,11 @@ export function ProfitPanel({ t, locale, dateFormat, refreshKey, onChanged, noti
         await api.createOperatorEntry(input);
       }
       setEntryDraft(null);
-      notify(entryDraft.kind === "expense" ? t.saveExpense : t.saveOtherIncome);
+      notify(entryDraft.kind === "expense" ? t.expenseSaved : t.otherIncomeSaved);
       await load();
       await onChanged();
     } catch (err) {
+      reportActionResult("failure");
       setError(errorText(err, t));
     }
   }
@@ -155,10 +157,11 @@ export function ProfitPanel({ t, locale, dateFormat, refreshKey, onChanged, noti
         await api.createKhajnaPayout(input);
       }
       setPayoutDraft(null);
-      notify(t.saveKhajnaPayout);
+      notify(t.khajnaPayoutSaved);
       await load();
       await onChanged();
     } catch (err) {
+      reportActionResult("failure");
       setError(errorText(err, t));
     }
   }
@@ -237,7 +240,7 @@ export function ProfitPanel({ t, locale, dateFormat, refreshKey, onChanged, noti
       )}
 
       <div className="action-row">
-        <button type="button" className="primary" onClick={() => setEntryDraft(emptyEntry("expense"))}>{t.addExpense}</button>
+        <ActionButton feedback={false} type="button" className="primary" onClick={() => setEntryDraft(emptyEntry("expense"))}>{t.addExpense}</ActionButton>
         <button type="button" className="ghost" onClick={() => setEntryDraft(emptyEntry("other_income"))}>{t.addOtherIncome}</button>
         <button type="button" className="ghost" onClick={() => setPayoutDraft(emptyPayout())}>{t.recordKhajnaPayout}</button>
       </div>

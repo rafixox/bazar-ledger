@@ -49,6 +49,7 @@ import {
   WalletIcon,
   XIcon,
 } from "../../shared/ui/icons";
+import { ActionButton } from "../../shared/ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -289,7 +290,7 @@ export function Payments({
                   reference: reference.trim() || null,
                   business_date: date,
                 });
-                notify(`${selected.name}: ${formatMoney(payment.amount)}`);
+                notify(`${kind === "farmer" ? t.paymentSaved : t.receiptSaved}: ${selected.name} · ${formatMoney(payment.amount)}`);
                 setAmount("");
                 setReference("");
                 paymentValidation.reset();
@@ -379,9 +380,9 @@ export function Payments({
               onBlur={() => paymentValidation.touch("reference")}
               onChange={setReference}
             />
-            <button className="primary payments-save" type="submit" disabled={busy}>
+            <ActionButton className="primary payments-save" type="submit" disabled={busy}>
               {saveLabel}
-            </button>
+            </ActionButton>
           </form>
         </section>
       )}
@@ -405,7 +406,7 @@ export function Payments({
                   date,
                   openingReference,
                 );
-                notify(t.openingBalance);
+                notify(t.openingSaved);
                 setOpeningAmount("");
                 setOpeningReference("");
                 openingValidation.reset();
@@ -449,9 +450,9 @@ export function Payments({
               onBlur={() => openingValidation.touch("reference")}
               onChange={setOpeningReference}
             />
-            <button className="primary payments-save" type="submit" disabled={busy}>
+            <ActionButton className="primary payments-save" type="submit" disabled={busy}>
               {t.saveOpeningBalance}
-            </button>
+            </ActionButton>
           </form>
         </section>
       )}
@@ -655,7 +656,7 @@ export function Payments({
                 editing.business_date,
                 reason,
               );
-              notify(t.edit);
+              notify(t.changesSaved);
               setEditing(null);
             })
           }

@@ -232,6 +232,7 @@ export function fieldForRustError(error: unknown): string | undefined {
   if (!raw.startsWith("validation:") && !raw.startsWith("domain:")) {
     return undefined;
   }
+  if (raw.includes("commission")) return "manualCommission";
   if (raw.includes("quantity")) return "quantity";
   if (raw.includes("unit price") || raw.includes("price")) return "unitPrice";
   if (raw.includes("amount")) return "amount";

@@ -162,7 +162,7 @@ describe("login", () => {
     await user.type(screen.getByLabelText(new RegExp(t.username)), "owner1");
     await user.type(container.querySelector('[data-field="password"] input') as HTMLInputElement, "secret123");
     await user.type(container.querySelector('[data-field="confirm"] input') as HTMLInputElement, "secret123");
-    await user.click(screen.getByRole("button", { name: t.createLogin }));
+    await user.click(await screen.findByRole("button", { name: t.createLogin }, { timeout: 3000 }));
     expect(await screen.findByText("ABCD1234EFGH5678")).toBeTruthy();
     expect(completeSetup).toHaveBeenCalledWith(expect.objectContaining({ store_name: "Rahim Traders", username: "owner1" }));
     await user.click(screen.getByRole("button", { name: t.recoverySavedButton }));

@@ -12,6 +12,7 @@ import {
   shouldOfferUpdate,
   type UpdatePhase,
 } from "./updateState";
+import { ActionButton } from "../ui/ActionButton";
 
 interface Props {
   t: Record<MessageKey, string>;
@@ -124,9 +125,9 @@ export function UpdateSettings({ t, currentVersion, visible, onAvailableChange }
       )}
       {phase === "available" && update ? (
         <div className="update-actions">
-          <button type="button" className="primary update-now" onClick={() => void install()}>
+          <ActionButton type="button" className="primary update-now" onClick={() => void install()}>
             {t.updateNow}
-          </button>
+          </ActionButton>
           <button type="button" className="ghost" onClick={() => setPhase("idle")}>
             {t.later}
           </button>
@@ -144,9 +145,9 @@ export function UpdateSettings({ t, currentVersion, visible, onAvailableChange }
         </div>
       ) : phase === "ready" ? (
         <div className="update-actions">
-          <button type="button" className="primary update-now" onClick={() => void relaunch()}>
+          <ActionButton type="button" className="primary update-now" onClick={() => void relaunch()}>
             {t.restartNow}
-          </button>
+          </ActionButton>
           <button type="button" className="ghost" onClick={() => setPhase("idle")}>
             {t.later}
           </button>

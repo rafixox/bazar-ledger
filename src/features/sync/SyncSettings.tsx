@@ -13,6 +13,7 @@ import { TextField } from "../../shared/validation/Field";
 import { ConfirmDialog, fill } from "../../shared/ui/ConfirmDialog";
 import { formatDisplayDate, storedDateFormat } from "../../shared/date/dateFormat";
 import { useModalFocus } from "../../shared/ui/useModalFocus";
+import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
 
 
 /** Cloud download preview as a proper dialog (owner rule 2026-12-30):
@@ -38,9 +39,9 @@ function SyncPreviewDialog({ t, preview, busy, onCancel, onConfirm }: {
         </div>
         <div className="action-row dialog-actions">
           <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</button>
-          <button type="button" className="primary danger-solid" disabled={busy} onClick={onConfirm}>
+          <ActionButton type="button" className="primary danger-solid" disabled={busy} onClick={onConfirm}>
             {t.syncConfirmDownload}
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>
@@ -104,6 +105,7 @@ export function SyncSettings({
     try {
       await action();
     } catch (err) {
+      reportActionResult("failure");
       setError(errorText(err, t));
     } finally {
       setBusy(false);
@@ -140,7 +142,7 @@ export function SyncSettings({
               <TextField label={provider === "google-drive" ? t.syncClientSecret : t.syncAppSecret} field="syncClientSecret" type="password" value={clientSecret} onChange={setClientSecret} />
             </>
           )}
-          <button
+          <ActionButton
             type="button"
             className="primary"
             disabled={busy}
@@ -156,7 +158,7 @@ export function SyncSettings({
             }
           >
             {provider === "google-drive" ? t.syncConnectGoogle : provider === "dropbox" ? t.syncConnectDropbox : provider === "onedrive" ? t.syncConnectOnedrive : t.syncConnectWebdav}
-          </button>
+          </ActionButton>
         </>
       ) : (
         <>
@@ -200,7 +202,7 @@ export function SyncSettings({
             />
           )}
           <div className="action-row">
-            <button
+            <ActionButton
               type="button"
               className="primary"
               disabled={busy}
@@ -216,7 +218,7 @@ export function SyncSettings({
               }
             >
               {t.syncUploadNow}
-            </button>
+            </ActionButton>
             <button
               type="button"
               className="ghost"

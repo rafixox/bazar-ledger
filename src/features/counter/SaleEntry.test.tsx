@@ -43,6 +43,9 @@ vi.mock("../../shared/api/client", () => ({
     })),
     recordSale: vi.fn(),
     editSale: vi.fn(),
+    listSaleDrafts: vi.fn(async () => []),
+    saveSaleDraft: vi.fn(),
+    deleteSaleDraft: vi.fn(async () => undefined),
     checkPartyDuplicates: vi.fn(async () => ({ exact: [], warnings: [] })),
     createParty: vi.fn(),
     updateParty: vi.fn(),
@@ -234,7 +237,10 @@ describe("SaleEntry", () => {
     expect(screen.queryByLabelText(/Reason/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "800" } });
     fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
-    expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull(),
+    );
     await vi.waitFor(() =>
       expect(vi.mocked(api.previewSale)).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -338,7 +344,7 @@ describe("SaleEntry add-from-search", () => {
     await user.keyboard("New Person");
     await user.click(screen.getByRole("option", { name: /Add farmer “New Person”/ }));
     expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("New Person");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     await vi.waitFor(() => expect(farmerInput.value).toBe("New Person"));
     expect(screen.getByRole("option", { name: /Add farmer “New Person”/ })).toBeTruthy();
     expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("7");
@@ -379,5 +385,105 @@ describe("SaleEntry add-from-search", () => {
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText(/Quantity/)),
     );
+  });
+});
+
+
+describe("SaleEntry drafts and actions", () => {
+  const item = { id: "item-1", name: "Pineapple", active: true, revision: 1 };
+  const unit = { id: "unit-1", name: "Crate", symbol: "crate", active: true, revision: 1 };
+  function renderDraftCounter(notify = vi.fn()) {
+    return render(
+      <SaleEntry
+        t={messages("en")}
+        date="2027-01-02"
+        farmers={[farmer]}
+        wholesalers={[wholesaler]}
+        items={[item]}
+        units={[unit]}
+        onSaved={vi.fn(async () => undefined)}
+        notify={notify}
+        editing={null}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+  }
+
+  it("Save sale primary, Save draft secondary, Cancel quiet; empty silent, unsaved confirms", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    renderDraftCounter();
+    expect(screen.getByRole("button", { name: "Save sale" }).className).toContain("primary");
+    expect(screen.getByRole("button", { name: "Save draft" }).className).toContain("ghost");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "12.34" } });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Discard this unsaved sale?" });
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBe(document.activeElement);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12.34");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("");
+  });
+
+  it("saves, lists, resumes, and discards a draft with exact values", async () => {
+    const user = userEvent.setup();
+    const draft = {
+      id: "draft-1",
+      farmer_id: null, farmer_name: null, farmer_code: null, farmer_active: false, farmer_merged: false,
+      wholesaler_id: null, wholesaler_name: null, wholesaler_code: null, wholesaler_active: false, wholesaler_merged: false,
+      business_date: "2027-01-02", note: "morning lot", manual_commission: "400",
+      lines: [{ item_id: null, item_name: null, item_active: false, unit_id: null, unit_name: null, unit_active: false, quantity: "12.34", unit_price: "123", manual_price: true }],
+      total: "1517.82", created_at: "2027-01-02T04:48:00Z", updated_at: "2027-01-02T04:48:00Z",
+    };
+    vi.mocked(api.listSaleDrafts).mockResolvedValueOnce([]).mockResolvedValue([draft]);
+    vi.mocked(api.saveSaleDraft).mockResolvedValue(draft);
+    vi.mocked(api.deleteSaleDraft).mockResolvedValue(undefined);
+    const notify = vi.fn();
+    renderDraftCounter(notify);
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "12.34" } });
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "123" } });
+    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: "morning lot" } });
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await vi.waitFor(() => expect(api.saveSaleDraft).toHaveBeenCalledWith(expect.objectContaining({
+      business_date: "2027-01-02",
+      note: "morning lot",
+      lines: [expect.objectContaining({ quantity: "12.34", unit_price: "123" })],
+    })));
+    expect(await screen.findByText(/Draft saved/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Drafts \(1\)/ }));
+    const list = screen.getByRole("dialog", { name: "Saved drafts" });
+    expect(within(list).getByText(/Farmer not chosen/)).toBeTruthy();
+    expect(within(list).getByText(/৳1,517.82/)).toBeTruthy();
+    await user.click(within(list).getByRole("button", { name: "Resume" }));
+    expect((screen.getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("12.34");
+    expect((screen.getByLabelText(/Note/) as HTMLInputElement).value).toBe("morning lot");
+    vi.mocked(api.listSaleDrafts).mockResolvedValueOnce([draft]).mockResolvedValue([]);
+    await user.click(screen.getByRole("button", { name: /Drafts \(1\)/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Saved drafts" })).getByRole("button", { name: "Discard draft" }));
+    const confirm = screen.getByRole("alertdialog", { name: "Discard this draft?" });
+    expect(within(confirm).getByText(/No saved sale or balance will change/)).toBeTruthy();
+    await user.click(within(confirm).getByRole("button", { name: "Discard draft" }));
+    await vi.waitFor(() => expect(api.deleteSaleDraft).toHaveBeenCalledWith("draft-1"));
+  });
+
+  it("Adjust commission rejects above gross and accepts 400 on 1517.82", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    renderDraftCounter();
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "12.34" } });
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "123" } });
+    await user.click(screen.getByRole("button", { name: "Adjust commission" }));
+    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "1517.83" } });
+    await user.click(screen.getByRole("button", { name: "Save adjustment" }));
+    expect(await screen.findByText(/Commission cannot be more than the sale total/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Adjust commission" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Manual commission/), { target: { value: "400" } });
+    await user.click(await screen.findByRole("button", { name: "Save adjustment" }, { timeout: 3000 }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Adjust commission" })).toBeNull());
+    expect(screen.getByText(/Commission: ৳400.00/)).toBeTruthy();
   });
 });

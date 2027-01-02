@@ -4,6 +4,7 @@ import { FieldError } from "../validation/Field";
 import { useCloseOtherPopovers } from "./usePopover";
 import { PortalPopover, insidePortalPopover } from "./PortalPopover";
 import { PartyAvatar } from "../party/PartyAvatar";
+import { ActionButton } from "./ActionButton";
 
 export interface SelectOption {
   value: string;
@@ -367,7 +368,7 @@ export function SearchableSelect({
               <li className="picker-empty">
                 <span>{options.length === 0 ? emptyText : (noMatchText ?? emptyText)}</span>
                 {options.length === 0 && emptyActionLabel && onEmptyAction && (
-                  <button
+                  <ActionButton feedback={false}
                     type="button"
                     className="primary picker-empty-action"
                     onMouseDown={(event) => event.preventDefault()}
@@ -378,7 +379,7 @@ export function SearchableSelect({
                     }}
                   >
                     {emptyActionLabel}
-                  </button>
+                  </ActionButton>
                 )}
                 {options.length > 0 && query && (
                   <button
