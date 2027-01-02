@@ -17,7 +17,14 @@ payment ledger path. No third wholesaler button; advance note
 stored as payment reference; edited sales get no post-sale
 buttons. Cargo 108, frontend 214. Report:
 phase-reports/2027-01-02-post-sale-farmer-payment.md.
-Released in v0.8.9; owner Mac retest pending.
+Released in v0.8.9 (commit f95cb3c; CI 53283291554 success;
+Release 53283477115 success; published Latest
+2027-01-02T10:28:31Z; updater latest.json 0.8.9, 11 platforms,
+11 signed; Mac DMG 22,413,187 bytes SHA-256
+37ae56102b0e32a597d54ca0622cfd2015306ce249ea9ed2425b3e16887901c7;
+Windows setup 7,508,337 bytes SHA-256
+5592fe13d5139e339f2db929cacc32887b6269ebbc300de034a160d42863e987;
+both OS-unsigned, BLK-012). Owner Mac retest pending.
 
 ## Previous (2027-01-02)
 

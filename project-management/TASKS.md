@@ -537,4 +537,6 @@ For each substantial task, add or link a detail section:
   pay-farmer-now-dialog.png, add-advance-payment-dialog.png,
   post-sale-payment-small-extra.png. Evidence:
   phase-reports/2027-01-02-post-sale-farmer-payment.md. Released
-  in v0.8.9; owner Mac retest pending.
+  in v0.8.9 (commit f95cb3c; CI 53283291554 success; Release
+  53283477115 success; published Latest; updater 0.8.9, 11
+  signed); owner Mac retest pending.
