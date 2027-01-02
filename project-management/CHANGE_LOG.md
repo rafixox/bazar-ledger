@@ -1,5 +1,14 @@
 # Change Log
 
+## 2027-01-02 - v0.8.9 post-sale farmer payment, no raw IDs
+
+- No raw internal ID is shown anywhere in the UI; sale messages
+  name the farmer and amount, and F/W party codes stay.
+- After a sale is saved, Pay farmer now opens with the farmer net
+  prefilled beside gross, commission, and due before/after, and
+  Add advance payment pays any farmer ahead of the next sale.
+  Both save proper ledger payments in Bangla and English.
+
 ## 2027-01-02 - v0.8.8 inline commission
 
 - No commission dialog. New sale percent and amount fields update

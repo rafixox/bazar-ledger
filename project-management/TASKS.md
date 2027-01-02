@@ -519,3 +519,22 @@ For each substantial task, add or link a detail section:
   53277549548 success attempt 2 after macOS queue cancel/rerun;
   published Latest; updater 0.8.8, 11 signed); owner Mac retest
   pending.
+
+- [x] TASK-481 `DONE` - Owner screenshot 2027-01-02: sale-saved
+  snackbar showed raw short ID (6de5ac17). Removed all four
+  user-facing raw sale-ID displays (sale snackbar, edit-reason
+  title, cancelled snackbar, cancel confirmation); F/W business
+  codes kept; guard test src/app/noRawIds.test.ts. Sale success
+  now offers Pay farmer now (farmer net prefilled, editable,
+  method/date, gross/commission/net/due before/after/wholesaler/
+  items) and Add advance payment (any farmer picker, amount/
+  method/date/note, current and after balance), Bangla/English,
+  both saving proper farmer payments through the existing ledger
+  path. No third wholesaler button (clutter; credit is normal).
+  Advance note stored as payment reference, no schema migration.
+  Edited sales get no post-sale buttons. Cargo 108, frontend 214, screenshots
+  docs/screenshots/sale-success-actions-*.png,
+  pay-farmer-now-dialog.png, add-advance-payment-dialog.png,
+  post-sale-payment-small-extra.png. Evidence:
+  phase-reports/2027-01-02-post-sale-farmer-payment.md. Released
+  in v0.8.9; owner Mac retest pending.

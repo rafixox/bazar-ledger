@@ -3,11 +3,16 @@ import { XIcon } from "./icons";
 
 export type SnackbarKind = "success" | "error" | "info";
 
+export interface SnackbarAction {
+  label: string;
+  run: () => void;
+}
+
 export interface SnackbarNotice {
   id: number;
   text: string;
   kind: SnackbarKind;
-  action?: { label: string; run: () => void } | undefined;
+  action?: SnackbarAction | SnackbarAction[] | undefined;
 }
 
 function SnackbarItem({
@@ -20,7 +25,14 @@ function SnackbarItem({
   onDismiss: (id: number) => void;
 }) {
   const [paused, setPaused] = useState(false);
-  const remainingRef = useRef(notice.kind === "error" ? 12000 : 6000);
+  const actions = notice.action
+    ? Array.isArray(notice.action)
+      ? notice.action
+      : [notice.action]
+    : [];
+  const remainingRef = useRef(
+    notice.kind === "error" ? 12000 : actions.length > 0 ? 15000 : 6000,
+  );
   const startedRef = useRef(Date.now());
 
   useEffect(() => {
@@ -38,7 +50,7 @@ function SnackbarItem({
 
   return (
     <div
-      className={`snackbar snackbar-${notice.kind}`}
+      className={`snackbar snackbar-${notice.kind}${actions.length > 1 ? " snackbar-multi-action" : ""}`}
       role={notice.kind === "error" ? "alert" : "status"}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -49,17 +61,22 @@ function SnackbarItem({
         {notice.kind === "error" ? "!" : notice.kind === "info" ? "i" : "✓"}
       </span>
       <span className="snackbar-text">{notice.text}</span>
-      {notice.action && (
-        <button
-          type="button"
-          className="snackbar-action"
-          onClick={() => {
-            notice.action?.run();
-            onDismiss(notice.id);
-          }}
-        >
-          {notice.action.label}
-        </button>
+      {actions.length > 0 && (
+        <span className="snackbar-actions">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className="snackbar-action"
+              onClick={() => {
+                action.run();
+                onDismiss(notice.id);
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </span>
       )}
       <button
         type="button"

@@ -69,4 +69,30 @@ describe("SnackbarStack", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0]!);
     expect(dismiss).toHaveBeenCalledWith(1);
   });
+
+  it("shows two sale-success actions and runs only the chosen one", () => {
+    const dismiss = vi.fn();
+    const pay = vi.fn();
+    const advance = vi.fn();
+    render(
+      <SnackbarStack
+        dismissLabel="Dismiss"
+        onDismiss={dismiss}
+        notices={[{
+          id: 9,
+          text: "Sale saved: Rahim · Farmer net ৳36.00",
+          kind: "success",
+          action: [
+            { label: "Pay farmer now", run: pay },
+            { label: "Add advance payment", run: advance },
+          ],
+        }]}
+      />,
+    );
+    expect(screen.getByText(/Sale saved/).closest(".snackbar")?.className).toContain("snackbar-multi-action");
+    fireEvent.click(screen.getByRole("button", { name: "Add advance payment" }));
+    expect(advance).toHaveBeenCalledTimes(1);
+    expect(pay).not.toHaveBeenCalled();
+    expect(dismiss).toHaveBeenCalledWith(9);
+  });
 });

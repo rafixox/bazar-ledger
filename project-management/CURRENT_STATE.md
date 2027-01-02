@@ -1,7 +1,25 @@
 # Current Project State
 
-Last updated: 2027-01-02 (v0.8.8 inline commission)
+Last updated: 2027-01-02 (v0.8.9 post-sale farmer payment)
 ## Latest (2027-01-02)
+
+Post-sale farmer payment and no raw IDs (TASK-481): owner
+screenshot showed raw short ID (6de5ac17) in the sale-saved
+snackbar. All four user-facing raw sale-ID displays removed
+(sale snackbar, edit-reason title, cancelled snackbar, cancel
+confirmation); F/W business codes kept; guard test
+src/app/noRawIds.test.ts. Sale success offers Pay farmer now
+(farmer net prefilled, editable, method/date, gross/commission/
+net/due before/after/wholesaler/items) and Add advance payment
+(any farmer picker, amount/method/date/note, current and after
+balance), Bangla/English, saving through the existing farmer
+payment ledger path. No third wholesaler button; advance note
+stored as payment reference; edited sales get no post-sale
+buttons. Cargo 108, frontend 214. Report:
+phase-reports/2027-01-02-post-sale-farmer-payment.md.
+Released in v0.8.9; owner Mac retest pending.
+
+## Previous (2027-01-02)
 
 Inline commission (TASK-480): Adjust dialog removed. New sale shows
 Commission (%) and Commission amount fields plus Add commission;

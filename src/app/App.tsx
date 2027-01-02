@@ -78,7 +78,7 @@ import {
   XIcon,
 } from "../shared/ui/icons";
 import type { PartyKind } from "../shared/api/client";
-import { SnackbarStack, type SnackbarKind, type SnackbarNotice } from "../shared/ui/Snackbar";
+import { SnackbarStack, type SnackbarAction, type SnackbarKind, type SnackbarNotice } from "../shared/ui/Snackbar";
 import { ActionButton, reportActionResult } from "../shared/ui/ActionButton";
 
 type View = "counter" | "master" | "payments" | "reports" | "backup";
@@ -230,7 +230,7 @@ export function App() {
   const notify = useCallback((
     text: string,
     error = false,
-    action?: { label: string; run: () => void },
+    action?: SnackbarAction | SnackbarAction[],
     options?: { kind?: SnackbarKind; actionResult?: boolean },
   ) => {
     const kind = options?.kind ?? (error ? "error" : "success");

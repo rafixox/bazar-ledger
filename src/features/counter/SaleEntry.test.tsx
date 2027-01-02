@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages, setMoneyLocale } from "../../shared/i18n/messages";
@@ -54,6 +54,7 @@ vi.mock("../../shared/api/client", () => ({
       warnings: [],
     })),
     recordSale: vi.fn(),
+    recordPayment: vi.fn(async (input: { amount: string }) => ({ amount: input.amount })),
     editSale: vi.fn(),
     listSaleDrafts: vi.fn(async () => []),
     saveSaleDraft: vi.fn(),
@@ -597,5 +598,70 @@ describe("SaleEntry drafts and actions", () => {
     renderDraftCounter();
     expect(await screen.findByText(/Settings rate ৳2.00 per kg/)).toBeTruthy();
     expect(screen.getByText(/same commission as a percent/)).toBeTruthy();
+  });
+});
+
+describe("SaleEntry post-sale farmer payment", () => {
+  it("sale success has no raw id and offers pay now plus advance", async () => {
+    const notify = vi.fn();
+    vi.mocked(api.listSaleDrafts).mockResolvedValue([]);
+    vi.mocked(api.recordSale).mockResolvedValue({
+      id: "6de5ac17-0000-4000-8000-000000000000",
+      farmer_id: farmer.id, farmer_name: farmer.name, farmer_code: farmer.code,
+      wholesaler_id: wholesaler.id, wholesaler_name: wholesaler.name, wholesaler_code: wholesaler.code,
+      business_date: "2027-01-02", created_at: "2027-01-02T10:00:00Z",
+      total: "4000.00", commission_total: "1000.00", farmer_net_total: "3000.00",
+      status: "posted", revision: 1, note: null,
+      lines: [{
+        id: "line-1", item_id: "item-1", item_name: "Pineapple", unit_id: "unit-1",
+        unit_name: "Crate", quantity: "10", unit_price: "400.00", line_total: "4000.00",
+      }],
+      farmer_has_photo: false, wholesaler_has_photo: false,
+    });
+    render(
+      <SaleEntry
+        t={messages("en")}
+        date="2027-01-02"
+        farmers={[{ ...farmer, balance: "1000.00" }]}
+        wholesalers={[wholesaler]}
+        items={[{ id: "item-1", name: "Pineapple", active: true, revision: 1 }]}
+        units={[{ id: "unit-1", name: "Crate", symbol: "crate", active: true, revision: 1 }]}
+        onSaved={vi.fn(async () => undefined)}
+        notify={notify}
+        editing={null}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+    const boxes = screen.getAllByRole("combobox");
+    fireEvent.focus(boxes[0]!);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Rahim/ }));
+    fireEvent.focus(boxes[1]!);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Akter/ }));
+    fireEvent.focus(boxes[2]!);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Pineapple/ }));
+    fireEvent.focus(boxes[3]!);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Crate/ }));
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(/Unit price/), { target: { value: "400" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save sale" }));
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    const [text, error, actions] = notify.mock.calls[0] as [
+      string,
+      boolean,
+      Array<{ label: string; run: () => void }>,
+    ];
+    expect(text).toBe("Sale saved: Rahim · Farmer net ৳3,000.00");
+    expect(text).not.toContain("6de5ac17");
+    expect(error).toBe(false);
+    expect(actions.map((action) => action.label)).toEqual([
+      "Pay farmer now",
+      "Add advance payment",
+    ]);
+    act(() => actions[0]!.run());
+    const dialog = screen.getByRole("dialog", { name: "Pay farmer now" });
+    expect((within(dialog).getByLabelText(/Amount/) as HTMLInputElement).value).toBe("3000.00");
+    expect(dialog.textContent).toContain("Payable due: ৳1,000.00");
+    expect(dialog.textContent).toContain("Payable due: ৳4,000.00");
+    expect(dialog.textContent).not.toContain("6de5ac17");
   });
 });

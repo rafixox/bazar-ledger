@@ -111,6 +111,63 @@ fn sale_payment_partial_and_dashboard_reconcile() {
 }
 
 #[test]
+fn post_sale_full_payment_then_advance_reconciles_ledger_profile_and_due() {
+    let (_store, service, farmer, wholesaler, item, unit) = seeded();
+    let sale = record_sale(&service, farmer, wholesaler, item, unit);
+    assert_eq!(sale.farmer_net_total.to_string(), "4000.00");
+
+    // Pay farmer now: the full farmer net from the saved sale.
+    service
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: sale.farmer_net_total.to_string(),
+            method: "cash".to_string(),
+            reference: None,
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("pay full net");
+    let profile = service
+        .party_profile(farmer, None, None, "", 25, 0)
+        .expect("profile after full payment");
+    assert_eq!(profile.totals.current_balance.to_string(), "0.00");
+
+    // Add advance payment: extra money stays as farmer advance.
+    service
+        .record_payment(RecordPayment {
+            party_kind: PartyKind::Farmer,
+            party_id: farmer,
+            direction: PaymentDirection::PaidToFarmer,
+            amount: "700".to_string(),
+            method: "mobile_banking".to_string(),
+            reference: Some("advance note".to_string()),
+            business_date: "2026-12-26".to_string(),
+        })
+        .expect("advance payment");
+
+    let ledger = service.party_ledger(farmer).expect("ledger");
+    assert_eq!(
+        ledger.last().expect("entry").running_balance.to_string(),
+        "-700.00"
+    );
+    let profile = service
+        .party_profile(farmer, None, None, "", 25, 0)
+        .expect("profile after advance");
+    assert_eq!(profile.totals.current_balance.to_string(), "-700.00");
+    assert_eq!(profile.totals.payments_total.to_string(), "4700.00");
+    let dashboard = service.dashboard("2026-12-26").expect("dashboard");
+    assert_eq!(dashboard.paid.to_string(), "4700.00");
+    assert_eq!(dashboard.farmer_payable.to_string(), "-700.00");
+    let follow_up = service.due_follow_up("2026-12-26").expect("due follow up");
+    assert_eq!(follow_up.farmer_advance_total.to_string(), "700.00");
+    assert!(follow_up
+        .entries
+        .iter()
+        .all(|entry| entry.party_id != farmer));
+}
+
+#[test]
 fn price_rule_precedence_applies_in_sale() {
     let (_store, service, farmer, wholesaler, item, unit) = seeded();
     service

@@ -94,7 +94,7 @@ export function LiveLedger({
     await run(async () => {
       try {
         await api.voidSale(sale.id, reason);
-        notify(`${t.voided}: ${sale.id.slice(0, 8)}`);
+        notify(fill(t.saleCancelledMessage, { farmer: sale.farmer_name, amount: formatMoney(sale.total) }));
         setVoiding(null);
         await onChanged();
       } catch (error) {
@@ -307,7 +307,7 @@ export function LiveLedger({
         <ReasonDialog
           t={t}
           title={t.cancelSale}
-          body={fill(t.cancelSaleBody, { id: voiding.id.slice(0, 8), amount: formatMoney(voiding.total) })}
+          body={fill(t.cancelSaleBody, { farmer: voiding.farmer_name, wholesaler: voiding.wholesaler_name, amount: formatMoney(voiding.total) })}
           confirmLabel={t.cancelSale}
           reasonLabel={t.voidReason}
           danger

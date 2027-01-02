@@ -1,6 +1,17 @@
 # Project Progress
 
-Last updated: 2027-01-02 (v0.8.8 inline commission)
+Last updated: 2027-01-02 (v0.8.9 post-sale farmer payment)
+
+## 2027-01-02 post-sale farmer payment (v0.8.9)
+
+TASK-481 DONE: no raw internal IDs in UI (four displays removed,
+F/W codes kept, guard test); sale success Pay farmer now and Add
+advance payment dialogs, Bangla/English, proper ledger entries,
+full/partial/advance-due/advance-settled/cancel tests, Rust
+reconciliation test, screenshots EN/Bangla dark/dialogs/small
+Extra. Cargo 108, frontend 214. Report:
+phase-reports/2027-01-02-post-sale-farmer-payment.md. Released
+in v0.8.9; owner Mac retest pending.
 
 ## 2027-01-02 inline commission (v0.8.8)
 

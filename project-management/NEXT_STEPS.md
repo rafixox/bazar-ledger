@@ -12,20 +12,20 @@
    `docs/BACKUP_FORMAT.md`
 
 
-## Immediate (2026-12-30)
+## Immediate (2027-01-02)
 
-TASK-476 PDF compactness CI fix, released in v0.8.5. Sebastian Mac
-retest: update in-app, export a farmer ledger PDF and daily summary
-with commission/khajna rates set, check compact rows and page count.
-TASK-475 manual commission reason removed, released in v0.8.4.
-Sebastian Mac retest: update in-app, New sale, Adjust commission,
-confirm amount only with no reason field, save adjustment. Also
-TASK-474: Restore backup on login opens proper dialog, Cancel/Escape
-leave login unchanged, restore dummy after exporting real first.
-Confirm Settings shows v0.8.4. Then
-TASK-472 commission modes retest: he sets commission mode/rates and
-bazar khajna rates/recipient in Settings -> Arot; defaults off/0,
-mode per product.
+TASK-481 post-sale farmer payment and no raw IDs, released in
+v0.8.9. Sebastian Mac retest: update in-app, save a new sale and
+confirm the snackbar shows farmer name and farmer net with no raw
+ID plus Pay farmer now and Add advance payment; pay full and
+partial, add advance to a farmer with due and a settled farmer,
+cancel a dialog with no entry, cancel/edit a sale with names and
+amounts only. Bangla/English, dark/light, small Extra large.
+Earlier retests still pending: v0.8.8 inline commission, v0.8.7
+ledger density, v0.8.6 drafts/snackbar/button animation, v0.8.5
+compact PDFs, arot rates/pack weights with his own market numbers,
+real-phone Wi-Fi camera. Blockers unchanged: BLK-009 PRD missing,
+BLK-012 OS signing certificates, live cloud provider setup.
 
 ## Product shape (do not regress)
 

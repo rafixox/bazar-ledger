@@ -62,12 +62,15 @@ export function commissionDetailLabel(
  */
 function scaledDecimal(value: string, scale: number): bigint | null {
   const text = canonicalDecimalInput(value);
-  const match = /^(\d+)(?:\.(\d+))?$|^\.(\d+)$/.exec(text);
+  const match = /^(-?)(\d+)(?:\.(\d+))?$|^(-?)\.(\d+)$/.exec(text);
   if (!match) return null;
-  const whole = match[1] ?? "0";
-  const fraction = match[2] ?? match[3] ?? "";
+  const whole = match[2] ?? "0";
+  const fraction = match[3] ?? match[5] ?? "";
   if (fraction.length > scale) return null;
-  return BigInt(whole) * 10n ** BigInt(scale) + BigInt(fraction.padEnd(scale, "0") || "0");
+  const scaled =
+    BigInt(whole) * 10n ** BigInt(scale) +
+    BigInt(fraction.padEnd(scale, "0") || "0");
+  return match[1] === "-" || match[4] === "-" ? -scaled : scaled;
 }
 
 function formatScaled(value: bigint, scale: number, fixed = false): string {
@@ -130,4 +133,20 @@ export function grossFromSaleLines(
     totalPaisa += divideRound(quantityMilli * pricePaisa, 1000n);
   }
   return any ? formatScaled(totalPaisa, 2, true) : "0.00";
+}
+
+/** Exact money addition for balance previews; Rust records the entry. */
+export function addMoneyAmounts(left: string, right: string): string {
+  const a = scaledDecimal(left, 2);
+  const b = scaledDecimal(right, 2);
+  if (a === null || b === null) return left;
+  return formatScaled(a + b, 2, true);
+}
+
+/** Balance after paying a farmer: due falls, extra becomes advance. */
+export function balanceAfterFarmerPayment(balance: string, amount: string): string {
+  const current = scaledDecimal(balance, 2);
+  const paid = scaledDecimal(amount, 2);
+  if (current === null || paid === null) return balance;
+  return formatScaled(current - paid, 2, true);
 }

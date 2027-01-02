@@ -110,7 +110,10 @@ minutes) live in the drawer and Settings. Details are in
   filled in.
 - Keeps farmer payments and wholesaler receipts separate, labeled in
   words with the direction, with opening balances for people who already
-  owe or are owed money. Partial payments are normal.
+  owe or are owed money. Partial payments are normal. After a sale is
+  saved, Pay farmer now opens with the farmer net prefilled and Add
+  advance payment pays any farmer ahead of the next sale; both write
+  proper ledger entries.
 - Shows each party's profile and ledger with a running balance: what is
   payable or outstanding first, then selling or buying history, payments,
   and items. Empty sections say so and point to the next step.

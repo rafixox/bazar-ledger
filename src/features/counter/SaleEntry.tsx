@@ -54,6 +54,11 @@ import {
   type FieldErrors,
 } from "../../shared/validation/validation";
 import { ActionButton, reportActionResult } from "../../shared/ui/ActionButton";
+import type { SnackbarAction } from "../../shared/ui/Snackbar";
+import {
+  PostSalePaymentDialog,
+  type PostSalePaymentContext,
+} from "./PostSalePaymentDialog";
 
 interface LineDraft {
   id: number;
@@ -79,7 +84,7 @@ interface Props {
   notify: (
     message: string,
     error?: boolean,
-    action?: { label: string; run: () => void },
+    action?: SnackbarAction | SnackbarAction[],
     options?: { kind?: "success" | "error" | "info"; actionResult?: boolean },
   ) => void;
   editing: Sale | null;
@@ -176,6 +181,10 @@ export function SaleEntry({
   const [pendingResume, setPendingResume] = useState<SaleDraft | null>(null);
   const [discardDraftTarget, setDiscardDraftTarget] = useState<SaleDraft | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [postSalePayment, setPostSalePayment] = useState<{
+    mode: "pay" | "advance";
+    context: PostSalePaymentContext;
+  } | null>(null);
   const suggestSeq = useRef(new Map<number, number>());
   const [serverField, setServerField] = useState<string | undefined>(undefined);
   const validation = useValidation([
@@ -895,6 +904,8 @@ export function SaleEntry({
     }
     savingRef.current = true;
     setSaving(true);
+    const farmerBalanceBeforeSale =
+      farmers.find((party) => party.id === farmerId)?.balance ?? "0.00";
     try {
       const input = {
         farmer_id: farmerId,
@@ -915,7 +926,25 @@ export function SaleEntry({
       const sale = editing
         ? await api.editSale(editing.id, input, reason ?? "")
         : await api.recordSale(input);
-      notify(`${t.saleSaved}: ${formatMoney(sale.total)} (${sale.id.slice(0, 8)})`);
+      if (editing) {
+        notify(`${t.changesSaved}: ${sale.farmer_name} · ${formatMoney(sale.total)}`);
+      } else {
+        const context: PostSalePaymentContext = { sale, farmerBalanceBeforeSale };
+        notify(
+          `${t.saleSaved}: ${sale.farmer_name} · ${t.farmerNet} ${formatMoney(sale.farmer_net_total ?? sale.total)}`,
+          false,
+          [
+            {
+              label: t.payFarmerNow,
+              run: () => setPostSalePayment({ mode: "pay", context }),
+            },
+            {
+              label: t.addAdvancePayment,
+              run: () => setPostSalePayment({ mode: "advance", context }),
+            },
+          ],
+        );
+      }
       if (!editing && draftId) {
         try {
           await api.deleteSaleDraft(draftId);
@@ -1640,10 +1669,24 @@ export function SaleEntry({
           onConfirm={() => void discardDraft(discardDraftTarget)}
         />
       )}
+      {postSalePayment && (
+        <PostSalePaymentDialog
+          key={`${postSalePayment.mode}-${postSalePayment.context.sale.id}`}
+          t={t}
+          locale={locale}
+          dateFormat={dateFormat}
+          mode={postSalePayment.mode}
+          context={postSalePayment.context}
+          farmers={farmers}
+          onClose={() => setPostSalePayment(null)}
+          onSaved={onSaved}
+          notify={notify}
+        />
+      )}
       {editReasonOpen && editing && (
         <ReasonDialog
           t={t}
-          title={`${t.edit}: ${editing.id.slice(0, 8)}`}
+          title={`${t.editSale}: ${editing.farmer_name} · ${formatMoney(editing.total)}`}
           reasonLabel={t.editReason}
           busy={saving}
           onCancel={() => setEditReasonOpen(false)}

@@ -9,6 +9,7 @@ interface Props {
   subtitle?: string | undefined;
   primaryLabel: string;
   busy?: boolean;
+  className?: string;
   formRef?: RefObject<HTMLFormElement | null> | undefined;
   onCancel: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -28,6 +29,7 @@ export function InputDialog({
   subtitle,
   primaryLabel,
   busy = false,
+  className,
   formRef,
   onCancel,
   onSubmit,
@@ -49,7 +51,7 @@ export function InputDialog({
           panelRef.current = node;
           if (formRef) formRef.current = node;
         }}
-        className="modal-panel input-dialog"
+        className={`modal-panel input-dialog${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  addMoneyAmounts,
+  balanceAfterFarmerPayment,
   commissionAmountFromPercent,
   commissionExceedsGross,
   commissionPercentFromAmount,
@@ -26,5 +28,15 @@ describe("inline commission decimal math", () => {
 
   it("Bangla digits parse as canonical decimals", () => {
     expect(commissionAmountFromPercent("১৫১৭.৮২", "১০")).toBe("151.78");
+  });
+});
+
+describe("farmer balance preview math", () => {
+  it("adds sale net to earlier due and subtracts payment exactly", () => {
+    expect(addMoneyAmounts("1000.00", "3800.00")).toBe("4800.00");
+    expect(addMoneyAmounts("-250.00", "3800.00")).toBe("3550.00");
+    expect(balanceAfterFarmerPayment("4800.00", "3800.00")).toBe("1000.00");
+    expect(balanceAfterFarmerPayment("500.00", "700.00")).toBe("-200.00");
+    expect(balanceAfterFarmerPayment("0.00", "250.00")).toBe("-250.00");
   });
 });

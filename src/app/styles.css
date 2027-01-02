@@ -3719,6 +3719,19 @@ textarea { min-height: calc(var(--field-h) * 2); }
   color: var(--danger);
 }
 .snackbar-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.snackbar-actions { display: contents; }
+.snackbar-multi-action {
+  display: grid; align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.snackbar-multi-action .snackbar-icon { grid-column: 1; grid-row: 1; }
+.snackbar-multi-action .snackbar-text { grid-column: 2; grid-row: 1; }
+.snackbar-multi-action .snackbar-close { grid-column: 3; grid-row: 1; }
+.snackbar-multi-action .snackbar-actions {
+  grid-column: 2 / 4; grid-row: 2;
+  display: flex; flex-wrap: wrap; gap: var(--gap-button);
+}
+.snackbar-multi-action .snackbar-action { flex: 1 1 10rem; }
 .snackbar-action {
   flex: none; min-height: var(--control-h); padding: 0 var(--space-3);
   border: 1px solid var(--border-strong); border-radius: var(--radius);
@@ -3796,4 +3809,75 @@ textarea { min-height: calc(var(--field-h) * 2); }
   .sale-actions { justify-content: stretch; }
   .sale-actions button { flex: 1 1 8rem; }
   .sale-actions .ghost { flex-basis: 6rem; }
+}
+
+/* Post-sale farmer payment dialogs (owner, 2027-01-02). */
+.post-sale-payment-dialog {
+  width: min(34rem, 94vw); max-height: 92vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.post-sale-payment-dialog .input-dialog-head,
+.post-sale-payment-dialog .dialog-actions { flex: none; }
+.post-sale-payment-dialog .input-dialog-body {
+  overflow-y: auto; min-height: 0; padding: 2px;
+}
+.post-sale-summary {
+  display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+.post-sale-summary div {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: var(--space-4); min-width: 0;
+}
+.post-sale-summary dt { color: var(--muted); }
+.post-sale-summary dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.post-sale-summary .post-sale-items dd { font-weight: 600; }
+.post-sale-help { margin: 0; color: var(--muted); line-height: 1.45; }
+.post-sale-date-note { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 560px) {
+  .post-sale-date-note { grid-template-columns: minmax(0, 1fr); }
+  .post-sale-summary div { align-items: flex-start; }
+}
+
+@media (min-width: 560px) {
+  .post-sale-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .post-sale-summary div { display: grid; gap: 2px; align-content: start; }
+  .post-sale-summary dd { text-align: left; }
+  .post-sale-summary .post-sale-items { grid-column: 1 / -1; }
+}
+.post-sale-payment-dialog .input-dialog-body { gap: var(--space-2); }
+.post-sale-summary { padding: var(--space-2) var(--space-3); gap: var(--space-1) var(--space-4); }
+@media (max-height: 650px) {
+  .post-sale-payment-dialog .input-dialog-head { margin-bottom: var(--space-2); }
+  .post-sale-payment-dialog .input-dialog-body { gap: var(--space-1); }
+  .post-sale-payment-dialog .dialog-actions { margin-top: var(--space-2); }
+  .post-sale-summary dt, .post-sale-summary dd {
+    font-size: calc(13px * var(--font-scale, 1)); line-height: 1.25;
+  }
+}
+
+@media (max-height: 650px) and (min-width: 700px) {
+  .post-sale-pay { width: min(46rem, 96vw); }
+  .post-sale-pay .input-dialog-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-content: start;
+  }
+  .post-sale-pay .post-sale-summary {
+    grid-column: 1; grid-row: 1 / span 4; grid-template-columns: 1fr;
+  }
+  .post-sale-pay .post-sale-summary div {
+    display: flex; justify-content: space-between; gap: var(--space-3);
+  }
+  .post-sale-pay .post-sale-summary dd { text-align: right; }
+  .post-sale-pay .input-dialog-body > :not(.post-sale-summary) { grid-column: 2; }
+}
+
+@media (max-height: 650px) {
+  .post-sale-payment-dialog { padding: var(--space-3); }
+  .post-sale-summary { gap: 2px var(--space-4); }
+  .post-sale-payment-dialog .payments-methods button {
+    padding-inline: var(--space-2);
+    font-size: calc(13px * var(--font-scale, 1));
+  }
 }
